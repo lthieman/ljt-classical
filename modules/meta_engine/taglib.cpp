@@ -775,6 +775,7 @@ static void ReadMetaFromId3v2( ID3v2::Tag* tag, demux_meta_t* p_demux_meta, vlc_
     SET( "TPE2", AlbumArtist );
     SET( "TCMP", Compilation );
     SET_EXTRA( "USLT", "Lyrics" );
+    SET_EXTRA( "TCOM", "Composer" );
 
 #undef SET_EXTRA
 #undef SET
