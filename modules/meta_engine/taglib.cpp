@@ -837,6 +837,7 @@ static void ReadMetaFromXiph( Ogg::XiphComment* tag, demux_meta_t* p_demux_meta,
     SET( "COMPILATION", Compilation );
 
     SET_EXTRA( "MUSICBRAINZ_ALBUMID", VLC_META_EXTRA_MB_ALBUMID );
+    SET_EXTRA( "COMPOSER", "Composer" );
 #undef SET
 #undef SET_EXTRA
 
