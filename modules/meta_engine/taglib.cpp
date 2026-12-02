@@ -902,6 +902,13 @@ static void ReadMetaFromMP4( MP4::Tag* tag, demux_meta_t *p_demux_meta, vlc_meta
     SET("----:com.apple.iTunes:MusicBrainz Track Id", TrackID );
     SET_EXTRA("----:com.apple.iTunes:MusicBrainz Album Id", VLC_META_EXTRA_MB_ALBUMID );
     SET_EXTRA("\251wrt", "Composer" );
+    SET_EXTRA("\251wrk", "Work" );
+    SET_EXTRA("\251mvn", "MovementName" );
+    SET_EXTRA("----:com.apple.iTunes:CONDUCTOR", "Conductor" );
+    if( tag->contains("\251mvi") )
+        vlc_meta_SetExtra( p_meta, "MovementNumber", std::to_string( tag->item("\251mvi").toInt() ).c_str() );
+    if( tag->contains("\251mvc") )
+        vlc_meta_SetExtra( p_meta, "MovementTotal", std::to_string( tag->item("\251mvc").toInt() ).c_str() );
 
 #undef SET
 #undef SET_EXTRA
