@@ -776,6 +776,10 @@ static void ReadMetaFromId3v2( ID3v2::Tag* tag, demux_meta_t* p_demux_meta, vlc_
     SET( "TCMP", Compilation );
     SET_EXTRA( "USLT", "Lyrics" );
     SET_EXTRA( "TCOM", "Composer" );
+    SET_EXTRA( "TPE3", "Conductor" );
+    SET_EXTRA( "TIT1", "Grouping" );
+    SET_EXTRA( "MVNM", "MovementName" );
+    SET_EXTRA( "MVIN", "MovementNumber" );
 
 #undef SET_EXTRA
 #undef SET
