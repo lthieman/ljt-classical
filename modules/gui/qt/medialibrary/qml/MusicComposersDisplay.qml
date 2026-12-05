@@ -32,6 +32,9 @@ Widgets.PageLoader {
         name: "all",
         default: true,
         component: composersComponent
+    }, {
+        name: "works",
+        component: worksComponent
     }]
 
     property int displayMarginBeginning: 0
@@ -59,6 +62,38 @@ Widgets.PageLoader {
 
                 sortOrder: composersPage.sort.order
                 sortCriteria: composersPage.sort.criteria
+
+                onShowWorksView: (id, name, reason) => {
+                    History.push([...root.pagePrefix, "works"], { parentId: id, composerName: name }, reason)
+                }
+            }
+        }
+    }
+
+    Component {
+        id: worksComponent
+
+        Widgets.PageExt {
+            id: worksPage
+
+            property string composerName: ""
+            property alias parentId: worksView.parentId
+
+            title: qsTr("Composers - %1").arg(composerName)
+
+            contentItem: MusicComposerWorks {
+                id: worksView
+
+                focus: true
+
+                displayMarginBeginning: root.displayMarginBeginning
+                displayMarginEnd: root.displayMarginEnd
+
+                enableBeginningFade: root.enableBeginningFade
+                enableEndFade: root.enableEndFade
+
+                sortOrder: worksPage.sort.order
+                sortCriteria: worksPage.sort.criteria
             }
         }
     }

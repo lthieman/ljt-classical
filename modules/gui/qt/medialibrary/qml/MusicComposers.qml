@@ -46,6 +46,9 @@ MainViewLoader {
     property alias sortOrder: composerModel.sortOrder
     property alias sortCriteria: composerModel.sortCriteria
 
+    // Double-click or Enter on a composer
+    signal showWorksView(var id, string name, int reason)
+
     // Searching composers isn't supported by the media library yet
     isSearchable: false
     model: composerModel
@@ -133,6 +136,17 @@ MainViewLoader {
 
             // Required by TableViewExt; no right-click menu for composers yet
             rowContextMenu: null
+
+            onActionForSelection: (selection) => {
+                if (selection.length !== 1)
+                    return
+                const composer = composerModel.getDataAt(selection[0])
+                root.showWorksView(composer.id, composer.name, Qt.TabFocusReason)
+            }
+
+            onItemDoubleClicked: (index, model) => {
+                root.showWorksView(model.id, model.name, Qt.MouseFocusReason)
+            }
 
             // Text only: the cover column's play button would treat the
             // composer id as a media id

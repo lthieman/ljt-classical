@@ -12,6 +12,7 @@
 #include "medialibrary/mlaudiomodel.hpp"
 #include "medialibrary/mlgenremodel.hpp"
 #include "medialibrary/mlcomposermodel.hpp"
+#include "medialibrary/mlworkmodel.hpp"
 #include "medialibrary/mlurlmodel.hpp"
 #include "medialibrary/mlmediamodel.hpp"
 #include "medialibrary/mlvideomodel.hpp"
@@ -467,6 +468,7 @@ void MainUI::registerQMLTypes()
         qmlRegisterType<MLAudioModel>( uri, versionMajor, versionMinor, "MLAudioModel" );
         qmlRegisterType<MLGenreModel>( uri, versionMajor, versionMinor, "MLGenreModel" );
         qmlRegisterType<MLComposerModel>( uri, versionMajor, versionMinor, "MLComposerModel" );
+        qmlRegisterType<MLWorkModel>( uri, versionMajor, versionMinor, "MLWorkModel" );
         qmlRegisterType<MLUrlModel>( uri, versionMajor, versionMinor, "MLUrlModel" );
         qmlRegisterType<MLMediaModel>( uri, versionMajor, versionMinor, "MLMediaModel" );
         qmlRegisterType<MLVideoModel>( uri, versionMajor, versionMinor, "MLVideoModel" );
