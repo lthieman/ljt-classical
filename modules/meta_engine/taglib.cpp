@@ -775,13 +775,29 @@ static void ReadMetaFromId3v2( ID3v2::Tag* tag, demux_meta_t* p_demux_meta, vlc_
     SET( "TPE2", AlbumArtist );
     SET( "TCMP", Compilation );
     SET_EXTRA( "USLT", "Lyrics" );
-    SET_EXTRA( "TCOM", "Composer" );
-    SET_EXTRA( "TPE3", "Conductor" );
     SET_EXTRA( "TIT1", "Grouping" );
     SET_EXTRA( "MVNM", "MovementName" );
     SET_EXTRA( "MVIN", "MovementNumber" );
 
 #undef SET_EXTRA
+
+    /* Multi-valued text frames (e.g. several composers written by MusicBrainz
+     * Picard) are joined by toString(); keep only the first, primary value. */
+#define SET_EXTRA_FIRST( tagName, metaName )\
+    list = tag->frameListMap()[tagName];\
+    if( !list.isEmpty() )\
+    {\
+        ID3v2::TextIdentificationFrame *p_text =\
+            dynamic_cast<ID3v2::TextIdentificationFrame*>( *list.begin() );\
+        if( p_text && !p_text->fieldList().isEmpty() )\
+            vlc_meta_SetExtra( p_meta, metaName,\
+                    p_text->fieldList().front().toCString( true ) );\
+    }
+
+    SET_EXTRA_FIRST( "TCOM", "Composer" );
+    SET_EXTRA_FIRST( "TPE3", "Conductor" );
+
+#undef SET_EXTRA_FIRST
 #undef SET
 
     /* */
