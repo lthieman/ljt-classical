@@ -779,6 +779,11 @@ static inline void registerMetaTypes()
     qRegisterMetaType<ssize_t>();
     qRegisterMetaType<vlc_tick_t>();
 
+    // Methods such as formatHMS() are declared on the abstract VLCTick base.
+    // AOT-compiled QML (e.g. PlaylistDelegate.qml) resolves them through
+    // QMetaType::fromName("VLCTick"), which is invalid unless registered
+    // and then crashes.
+    qRegisterMetaType<VLCTick>();
     qRegisterMetaType<VLCTime>();
     qRegisterMetaType<VLCDuration>();
     qRegisterMetaType<QList<TimedText>>("QList<TimedText>");
