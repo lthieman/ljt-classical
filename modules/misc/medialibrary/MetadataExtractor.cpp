@@ -136,12 +136,17 @@ void MetadataExtractor::populateItem( medialibrary::parser::IItem& item, input_i
                 emptyStringWrapper( vlc_meta_Get( inputItem->p_meta, pair.second ) ) );
     }
 
-    if ( inputItem->p_meta != nullptr )
+        if ( inputItem->p_meta != nullptr )
     {
         const char* psz_composer = vlc_meta_GetExtra( inputItem->p_meta, "Composer" );
         if ( psz_composer == nullptr )
             psz_composer = vlc_meta_GetExtra( inputItem->p_meta, "COMPOSER" );
         item.setMeta( metadata_t::Composer, emptyStringWrapper( psz_composer ) );
+
+        const char* psz_work = vlc_meta_GetExtra( inputItem->p_meta, "Work" );
+        if ( psz_work == nullptr )
+            psz_work = vlc_meta_GetExtra( inputItem->p_meta, "WORK" );
+        item.setMeta( metadata_t::Work, emptyStringWrapper( psz_work ) );
     }
 
     item.setDuration( MS_FROM_VLC_TICK(inputItem->i_duration) );
