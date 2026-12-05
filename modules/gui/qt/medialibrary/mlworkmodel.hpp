@@ -38,6 +38,8 @@ public:
         WORK_TITLE,
         WORK_NB_TRACKS,
         WORK_CATALOGUE,
+        WORK_CATEGORY,
+        WORK_CATEGORY_NAME,
     };
 
 public:

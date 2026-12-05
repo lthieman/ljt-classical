@@ -41,6 +41,10 @@ QVariant MLWorkModel::itemRoleData(const MLItem *item, const int role) const
         return QVariant::fromValue( work->getNbTracks() );
     case WORK_CATALOGUE:
         return QVariant::fromValue( work->getCatalogue() );
+    case WORK_CATEGORY:
+        return QVariant::fromValue( work->getCategory() );
+    case WORK_CATEGORY_NAME:
+        return QVariant::fromValue( work->getCategoryName() );
     default:
         return QVariant();
     }
@@ -53,6 +57,8 @@ QHash<int, QByteArray> MLWorkModel::roleNames() const
         { WORK_TITLE, QByteArrayLiteral("title") },
         { WORK_NB_TRACKS, QByteArrayLiteral("nb_tracks") },
         { WORK_CATALOGUE, QByteArrayLiteral("catalogue") },
+        { WORK_CATEGORY, QByteArrayLiteral("category") },
+        { WORK_CATEGORY_NAME, QByteArrayLiteral("category_name") },
     };
 }
 
@@ -78,6 +84,8 @@ vlc_ml_sorting_criteria_t MLWorkModel::nameToCriteria(QByteArray name) const
     return QHash<QByteArray, vlc_ml_sorting_criteria_t> {
         {QByteArrayLiteral("title"), VLC_ML_SORTING_ALPHA},
         {QByteArrayLiteral("catalogue"), VLC_ML_SORTING_CATALOGUE},
+        {QByteArrayLiteral("category"), VLC_ML_SORTING_CATEGORY},
+        {QByteArrayLiteral("category_name"), VLC_ML_SORTING_CATEGORY},
     }.value(name, VLC_ML_SORTING_DEFAULT);
 }
 

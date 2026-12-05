@@ -56,7 +56,8 @@ MainViewLoader {
 
     sortModel: [
         { text: qsTr("Alphabetic"), criteria: "title" },
-        { text: qsTr("Catalogue number"), criteria: "catalogue" }
+        { text: qsTr("Catalogue number"), criteria: "catalogue" },
+        { text: qsTr("Category"), criteria: "category" }
     ]
 
     // A work with a single track has nothing to list: play it right away
@@ -152,6 +153,10 @@ MainViewLoader {
             }]
 
             model: workModel
+
+            // Symphonies, concertos, sonatas... get a heading when sorted by category
+            opaqueSectionLabel: true
+            section.property: root.sortCriteria === "category" ? "category_name" : ""
 
             sortModel: (_availableRowWidth < VLCStyle.colWidth(4)) ? _modelSmall
                                                                    : _modelMedium

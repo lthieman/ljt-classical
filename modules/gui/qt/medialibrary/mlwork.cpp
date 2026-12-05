@@ -17,10 +17,13 @@
  *****************************************************************************/
 #include "mlwork.hpp"
 
+#include "qt.hpp"
+
 MLWork::MLWork(const vlc_ml_work_t *_data)
     : MLItem( MLItemId( _data->i_id, VLC_ML_PARENT_WORK ) )
     , m_title    ( QString::fromUtf8( _data->psz_title ) )
     , m_catalogue( QString::fromUtf8( _data->psz_catalogue ) )
+    , m_category ( _data->i_category )
     , m_nbTracks ( (unsigned int)_data->i_nb_present_tracks )
 {
 }
@@ -28,8 +31,32 @@ MLWork::MLWork(const vlc_ml_work_t *_data)
 MLWork::MLWork(MLItemId id, const QString& title, unsigned int nbTracks)
     : MLItem( id )
     , m_title    ( title )
+    , m_category ( 10 ) /* other */
     , m_nbTracks ( nbTracks )
 {
+}
+
+unsigned int MLWork::getCategory() const
+{
+    return m_category;
+}
+
+QString MLWork::getCategoryName() const
+{
+    switch (m_category)
+    {
+    case 0: return qtr("Symphonies");
+    case 1: return qtr("Concertos");
+    case 2: return qtr("Chamber music");
+    case 3: return qtr("Sonatas");
+    case 4: return qtr("Piano & solo pieces");
+    case 5: return qtr("Variations");
+    case 6: return qtr("Orchestral");
+    case 7: return qtr("Vocal");
+    case 8: return qtr("Sacred & choral");
+    case 9: return qtr("Opera & ballet");
+    default: return qtr("Other");
+    }
 }
 
 QString MLWork::getCatalogue() const

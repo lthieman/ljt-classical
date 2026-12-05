@@ -381,6 +381,10 @@ typedef struct vlc_ml_work_t
     char* psz_title;
     /** Catalogue number from the title ("K. 551", "Op. 10 no. 6"), "" if none */
     char* psz_catalogue;
+    /** Kind of work guessed from the title: 0 symphony, 1 concerto, 2 chamber music,
+     *  3 sonata, 4 piano and solo pieces, 5 variations, 6 orchestral, 7 vocal,
+     *  8 sacred and choral, 9 opera and ballet, 10 other */
+    uint32_t i_category;
     size_t i_nb_tracks;
     size_t i_nb_present_tracks;
 } vlc_ml_work_t;
@@ -509,6 +513,8 @@ typedef enum vlc_ml_sorting_criteria_t
     VLC_ML_SORTING_TRACKNUMBER_ALBUM_RELEASE_YEAR,
     /** Works only: by catalogue number (BWV, Hob., K, Op., ...), works without one last */
     VLC_ML_SORTING_CATALOGUE,
+    /** Works only: grouped by category (symphonies, concertos, ...), then by catalogue number */
+    VLC_ML_SORTING_CATEGORY,
 } vlc_ml_sorting_criteria_t;
 
 /**

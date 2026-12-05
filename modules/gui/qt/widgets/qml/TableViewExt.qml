@@ -149,6 +149,8 @@ ListViewExt {
 
     property bool sortingFromHeader: true
     property bool useCurrentSectionLabel: true
+    // Hide whatever is under the sticky section label (the first column title)
+    property bool opaqueSectionLabel: false
 
     signal actionForSelection( var selection )
     signal rightClick(Item menuParent, var menuModel, point globalMousePos)
@@ -243,7 +245,24 @@ ListViewExt {
 
             implicitHeight: row.implicitHeight
 
+            // NOTE: The row with the column titles is declared after these,
+            //       so they need a z above it to be drawn over it.
+            Rectangle {
+                z: 1
+
+                x: sectionLabel.x
+                y: sectionLabel.y
+                width: sectionLabel.implicitWidth + VLCStyle.margin_small * 2
+                height: sectionLabel.height
+                color: root.headerColor
+                visible: root.opaqueSectionLabel && sectionLabel.visible
+            }
+
             Widgets.ListLabel {
+                id: sectionLabel
+
+                z: 2
+
                 // NOTE: We want the section label to be slightly shifted to the left.
                 x: row.x - VLCStyle.margin_small
                 y: row.y + root.headerTopPadding
