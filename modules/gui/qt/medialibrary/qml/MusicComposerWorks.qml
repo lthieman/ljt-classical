@@ -62,6 +62,21 @@ MainViewLoader {
     grid: tableComponent
     emptyLabel: emptyLabelComponent
 
+    // Playing a work plays its first recording; the tracks page lists them all
+    MLContextMenu {
+        id: contextMenu
+
+        model: workModel
+
+        actions: [{
+            "text": qsTr("Play"),
+            "action": contextMenu.addAndPlay
+        }, {
+            "text": qsTr("Enqueue"),
+            "action": contextMenu.enqueue
+        }]
+    }
+
     MLWorkModel {
         id: workModel
         ml: MediaLib
@@ -135,8 +150,11 @@ MainViewLoader {
 
             preferredHeader: root.header
 
-            // Required by TableViewExt; no right-click menu for works yet
-            rowContextMenu: null
+            rowContextMenu: contextMenu
+
+            onRightClick: (_, _, globalMousePos) => {
+                contextMenu.popup(selectionModel.selectedIndexes, globalMousePos)
+            }
 
             onActionForSelection: (selection) => {
                 if (selection.length !== 1)

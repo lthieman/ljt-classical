@@ -22,6 +22,7 @@
 #include "util/shared_input_item.hpp"
 
 #include <utility>
+#include <vector>
 
 #include <QQmlEngine>
 
@@ -44,6 +45,32 @@ MediaLib::~MediaLib()
     m_runner->destroy();
 }
 
+/* The tracks to play for a collection. A classical work can exist in several
+ * recordings (albums): playing a work plays its first recording only, the
+ * works' tracks page still lists them all. The list is sorted by recording. */
+static std::vector<const vlc_ml_media_t*> mediaToPlay(const vlc_ml_media_list_t* list, vlc_ml_parent_type parentType)
+{
+    std::vector<const vlc_ml_media_t*> res;
+    if (list == nullptr)
+        return res;
+    int64_t firstAlbum = 0;
+    for (size_t i = 0; i < list->i_nb_items; ++i)
+    {
+        const vlc_ml_media_t& media = list->p_items[i];
+        const int64_t album = media.i_subtype == VLC_ML_MEDIA_SUBTYPE_ALBUMTRACK
+                                ? media.album_track.i_album_id : 0;
+        if (parentType == VLC_ML_PARENT_WORK)
+        {
+            if (i == 0)
+                firstAlbum = album;
+            else if (album != firstAlbum)
+                continue;
+        }
+        res.push_back(&media);
+    }
+    return res;
+}
+
 static void convertMLItemToPlaylistMedias(vlc_medialibrary_t* ml, const MLItemId & itemId, const QStringList &options, QVector<vlc::playlist::Media>& medias)
 {
     //invalid item
@@ -63,11 +90,11 @@ static void convertMLItemToPlaylistMedias(vlc_medialibrary_t* ml, const MLItemId
         if (media_list == nullptr || media_list->i_nb_items == 0)
             return;
 
-        auto mediaRange = ml_range_iterate<vlc_ml_media_t>( media_list );
-        std::transform(mediaRange.begin(), mediaRange.end(), std::back_inserter(medias), [&](vlc_ml_media_t& m) {
-            SharedInputItem item(vlc_ml_get_input_item( ml, m.i_id ), false);
-            return vlc::playlist::Media(item.get(), options);
-        });
+        for (const vlc_ml_media_t* m : mediaToPlay( media_list.get(), itemId.type ))
+        {
+            SharedInputItem item(vlc_ml_get_input_item( ml, m->i_id ), false);
+            medias.push_back(vlc::playlist::Media(item.get(), options));
+        }
     }
 }
 
@@ -311,8 +338,8 @@ void MediaLib::mlInputItem(const QVector<MLItemId>& itemIdVector, QJSValue callb
                 if (list == nullptr)
                     continue;
 
-                for (const vlc_ml_media_t & media : ml_range_iterate<vlc_ml_media_t>(list))
-                    ctx.items.emplace_back(vlc_ml_get_input_item(ml, media.i_id), false);
+                for (const vlc_ml_media_t* media : mediaToPlay(list.get(), mlId.type))
+                    ctx.items.emplace_back(vlc_ml_get_input_item(ml, media->i_id), false);
             }
         }
     },
