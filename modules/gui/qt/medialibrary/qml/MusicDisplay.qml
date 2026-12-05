@@ -55,6 +55,14 @@ Widgets.PageLoader {
             name: "composers" ,
             url: "qrc:///qt/qml/VLC/MediaLibrary/MusicComposersDisplay.qml"
         }, {
+            displayText: qsTr("Conductors"),
+            name: "conductors" ,
+            url: "qrc:///qt/qml/VLC/MediaLibrary/MusicConductorsDisplay.qml"
+        }, {
+            displayText: qsTr("Ensembles"),
+            name: "ensembles" ,
+            url: "qrc:///qt/qml/VLC/MediaLibrary/MusicEnsemblesDisplay.qml"
+        }, {
             displayText: qsTr("Playlists"),
             name: "playlists" ,
             url: "qrc:///qt/qml/VLC/MediaLibrary/MusicPlaylistsDisplay.qml"

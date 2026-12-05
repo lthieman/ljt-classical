@@ -222,6 +222,14 @@ libqt_plugin_la_SOURCES = \
 	medialibrary/mlcomposer.hpp \
 	medialibrary/mlcomposermodel.cpp \
 	medialibrary/mlcomposermodel.hpp \
+	medialibrary/mlconductor.cpp \
+	medialibrary/mlconductor.hpp \
+	medialibrary/mlconductormodel.cpp \
+	medialibrary/mlconductormodel.hpp \
+	medialibrary/mlensemble.cpp \
+	medialibrary/mlensemble.hpp \
+	medialibrary/mlensemblemodel.cpp \
+	medialibrary/mlensemblemodel.hpp \
 	medialibrary/mlwork.cpp \
 	medialibrary/mlwork.hpp \
 	medialibrary/mlworkmodel.cpp \
@@ -481,6 +489,8 @@ nodist_libqt_plugin_la_SOURCES = \
 	medialibrary/mlfoldersmodel.moc.cpp \
 	medialibrary/mlgenremodel.moc.cpp \
 	medialibrary/mlcomposermodel.moc.cpp \
+	medialibrary/mlconductormodel.moc.cpp \
+	medialibrary/mlensemblemodel.moc.cpp \
 	medialibrary/mlworkmodel.moc.cpp \
 	medialibrary/mlthreadpool.moc.cpp \
 	medialibrary/mlqmltypes.moc.cpp \
@@ -1131,6 +1141,10 @@ libqml_module_medialibrary_a_QML = \
 	medialibrary/qml/MusicComposers.qml \
 	medialibrary/qml/MusicComposersDisplay.qml \
 	medialibrary/qml/MusicComposerWorks.qml \
+	medialibrary/qml/MusicConductors.qml \
+	medialibrary/qml/MusicConductorsDisplay.qml \
+	medialibrary/qml/MusicEnsembles.qml \
+	medialibrary/qml/MusicEnsemblesDisplay.qml \
 	medialibrary/qml/MusicPlaylistsDisplay.qml \
 	medialibrary/qml/MusicTrackListDisplay.qml \
 	medialibrary/qml/MusicTracksDisplay.qml \
