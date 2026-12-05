@@ -44,14 +44,15 @@ MainViewLoader {
     property bool enableBeginningFade: true
     property bool enableEndFade: true
 
+    property alias searchPattern: composerModel.searchPattern
     property alias sortOrder: composerModel.sortOrder
     property alias sortCriteria: composerModel.sortCriteria
 
     // Double-click or Enter on a composer
     signal showWorksView(var id, string name, int reason)
 
-    // Searching composers isn't supported by the media library yet
-    isSearchable: false
+    // Accent- and case-insensitive match on the name
+    isSearchable: true
     model: composerModel
 
     sortModel: [

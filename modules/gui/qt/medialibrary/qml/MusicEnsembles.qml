@@ -44,14 +44,15 @@ MainViewLoader {
     property bool enableBeginningFade: true
     property bool enableEndFade: true
 
+    property alias searchPattern: ensembleModel.searchPattern
     property alias sortOrder: ensembleModel.sortOrder
     property alias sortCriteria: ensembleModel.sortCriteria
 
     // Double-click or Enter on a ensemble
     signal showTracksView(var id, string name, int reason)
 
-    // Searching ensembles isn't supported by the media library yet
-    isSearchable: false
+    // Accent- and case-insensitive match on the name
+    isSearchable: true
     model: ensembleModel
 
     sortModel: [

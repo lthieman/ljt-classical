@@ -60,6 +60,7 @@ Widgets.PageLoader {
                 enableBeginningFade: root.enableBeginningFade
                 enableEndFade: root.enableEndFade
 
+                searchPattern: ensemblesPage.search.pattern
                 sortOrder: ensemblesPage.sort.order
                 sortCriteria: ensemblesPage.sort.criteria
 

@@ -63,6 +63,7 @@ Widgets.PageLoader {
                 enableBeginningFade: root.enableBeginningFade
                 enableEndFade: root.enableEndFade
 
+                searchPattern: composersPage.search.pattern
                 sortOrder: composersPage.sort.order
                 sortCriteria: composersPage.sort.criteria
 

@@ -44,14 +44,15 @@ MainViewLoader {
     property bool enableBeginningFade: true
     property bool enableEndFade: true
 
+    property alias searchPattern: conductorModel.searchPattern
     property alias sortOrder: conductorModel.sortOrder
     property alias sortCriteria: conductorModel.sortCriteria
 
     // Double-click or Enter on a conductor
     signal showTracksView(var id, string name, int reason)
 
-    // Searching conductors isn't supported by the media library yet
-    isSearchable: false
+    // Accent- and case-insensitive match on the name
+    isSearchable: true
     model: conductorModel
 
     sortModel: [

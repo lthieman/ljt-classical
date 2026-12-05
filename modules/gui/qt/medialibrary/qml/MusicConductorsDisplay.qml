@@ -60,6 +60,7 @@ Widgets.PageLoader {
                 enableBeginningFade: root.enableBeginningFade
                 enableEndFade: root.enableEndFade
 
+                searchPattern: conductorsPage.search.pattern
                 sortOrder: conductorsPage.sort.order
                 sortCriteria: conductorsPage.sort.criteria
 
