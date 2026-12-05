@@ -16,6 +16,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston MA 02110-1301, USA.
  *****************************************************************************/
 import QtQuick
+import QtQuick.Templates as T
 import QtQml.Models
 
 import VLC.MediaLibrary
@@ -26,7 +27,7 @@ import VLC.MainInterface
 import VLC.Style
 
 // Classical music: the list of composers.
-// Grid and list mode show the same table for now.
+// List mode shows a table, grid mode shows covers.
 MainViewLoader {
     id: root
 
@@ -58,7 +59,7 @@ MainViewLoader {
     ]
 
     list: tableComponent
-    grid: tableComponent
+    grid: gridComponent
     emptyLabel: emptyLabelComponent
 
     // Playing plays all the composer's tracks, work by work
@@ -86,6 +87,123 @@ MainViewLoader {
             if (composerModel.count > 0 && !selectionModel.hasSelection) {
                 root.resetFocus()
             }
+        }
+    }
+
+    function _actionAtIndex(index) {
+        if (selectionModel.selectedIndexes.length > 1) {
+            composerModel.addAndPlay( selectionModel.selectedIndexes )
+        } else if (selectionModel.selectedIndexes.length === 1) {
+            const sel = selectionModel.selectedIndexes[0]
+            const item = composerModel.getDataAt(sel)
+            showWorksView(item.id, item.name, Qt.TabFocusReason)
+        }
+    }
+
+    MLDragItem {
+        id: composerDragItem
+
+        view: root.currentItem
+
+        indexes: indexesFlat ? selectionModel.selectedIndexesFlat : selectionModel.selectedIndexes
+        indexesFlat: !!selectionModel.selectedIndexesFlat
+    }
+
+    /* Grid View */
+    Component {
+        id: gridComponent
+        Widgets.ExpandGridItemView {
+            id: gridView_id
+
+            basePictureWidth: VLCStyle.gridCover_video_width
+            basePictureHeight: VLCStyle.gridCover_video_width / 2
+            titleHeight: 0
+            subtitleHeight: 0
+
+            selectionModel: root.selectionModel
+            model: composerModel
+
+            headerDelegate: root.header
+
+            displayMarginBeginning: root.displayMarginBeginning
+            displayMarginEnd: root.displayMarginEnd
+
+            delegate: Widgets.GridItem {
+                id: composerGridDelegate
+
+                property var model: ({})
+                property int index: -1
+
+                width: gridView_id.cellWidth
+                height: gridView_id.cellHeight
+
+                pictureWidth: gridView_id.maxPictureWidth
+                pictureHeight: gridView_id.maxPictureHeight
+
+                image: model.cover || ""
+                cacheImage: true // for this view, we generate custom covers, cache it
+
+                fallbackImage: VLCStyle.noArtAlbumCover
+
+                dragItem: composerDragItem
+
+                onItemDoubleClicked: root.showWorksView(model.id, model.name, Qt.MouseFocusReason)
+                onItemClicked: (modifier, select) => { gridView_id.leftClickOnItem(modifier, index, select) }
+
+                onPlayClicked: {
+                    if (model.id)
+                        MediaLib.addAndPlay(model.id)
+                }
+
+                onContextMenuButtonClicked: (_, globalMousePos) => {
+                    gridView_id.rightClickOnItem(index)
+                    contextMenu.popup(selectionModel.selectedIndexes, globalMousePos)
+                }
+
+                pictureOverlay: Item {
+                    id: overlay
+
+                    Rectangle {
+                        anchors.fill: parent
+
+                        radius: VLCStyle.gridCover_radius
+
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.3) }
+                            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.7) }
+                        }
+                    }
+
+                    Column {
+                        anchors.centerIn: parent
+
+                        //FIXME use the right xxxLabel class
+                        T.Label {
+                            width: overlay.width
+                            elide: Text.ElideRight
+                            font.pixelSize: VLCStyle.fontSize_large
+                            font.weight: Font.DemiBold
+                            text: model.name || qsTr("Unknown composer")
+                            color: "white"
+                            horizontalAlignment: Text.AlignHCenter
+                        }
+
+                        Widgets.CaptionLabel {
+                            width: overlay.width
+                            text: qsTr("%1 Work", "%1 Works", model.nb_works).arg(model.nb_works)
+                            opacity: .7
+                            color: "white"
+                            horizontalAlignment: Text.AlignHCenter
+                        }
+                    }
+                }
+            }
+
+            focus: true
+
+            onActionAtIndex: (index) => { root._actionAtIndex(index) }
+
+            Navigation.parentItem: root
         }
     }
 

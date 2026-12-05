@@ -87,6 +87,15 @@ T.Page {
         value: root.hasGridListMode
     }
 
+    // A contentItem that is created with its properties already final (and
+    // doesn't change them afterwards) can be missed by the bindings above, so
+    // bind again once the page is complete.
+    Component.onCompleted: {
+        hasGridListMode = Qt.binding(() => contentItem?.hasGridListMode ?? false)
+        isSearchable = Qt.binding(() => contentItem?.isSearchable ?? false)
+        sortModel = Qt.binding(() => contentItem?.sortModel ?? null)
+    }
+
     onContentItemChanged: {
         if (!contentItem)
             return
