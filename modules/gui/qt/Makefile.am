@@ -218,6 +218,10 @@ libqt_plugin_la_SOURCES = \
 	medialibrary/mlgenre.hpp \
 	medialibrary/mlgenremodel.cpp \
 	medialibrary/mlgenremodel.hpp \
+	medialibrary/mlcomposer.cpp \
+	medialibrary/mlcomposer.hpp \
+	medialibrary/mlcomposermodel.cpp \
+	medialibrary/mlcomposermodel.hpp \
 	medialibrary/mlgroup.cpp \
 	medialibrary/mlgroup.hpp \
 	medialibrary/mlhelper.cpp \
@@ -472,6 +476,7 @@ nodist_libqt_plugin_la_SOURCES = \
 	medialibrary/mlbasemodel.moc.cpp \
 	medialibrary/mlfoldersmodel.moc.cpp \
 	medialibrary/mlgenremodel.moc.cpp \
+	medialibrary/mlcomposermodel.moc.cpp \
 	medialibrary/mlthreadpool.moc.cpp \
 	medialibrary/mlqmltypes.moc.cpp \
 	medialibrary/mlrecentmediamodel.moc.cpp \
@@ -1118,6 +1123,8 @@ libqml_module_medialibrary_a_QML = \
 	medialibrary/qml/MusicDisplay.qml \
 	medialibrary/qml/MusicGenres.qml \
 	medialibrary/qml/MusicGenresDisplay.qml \
+	medialibrary/qml/MusicComposers.qml \
+	medialibrary/qml/MusicComposersDisplay.qml \
 	medialibrary/qml/MusicPlaylistsDisplay.qml \
 	medialibrary/qml/MusicTrackListDisplay.qml \
 	medialibrary/qml/MusicTracksDisplay.qml \
