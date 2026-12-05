@@ -676,6 +676,58 @@ static void ProcessAPICListFromFLAC( const List< FLAC::Picture * > &list,
     }
 }
 
+/**
+ * MusicBrainz Picard stores performers as (role, name) pairs, for example
+ * ("orchestra", "Berliner Philharmoniker"). Pick the ensemble out of them: the
+ * first orchestra, or else the first other ensemble (choir, quartet, ...).
+ */
+class EnsemblePicker
+{
+public:
+    void add( std::string role, const std::string& name )
+    {
+        if( name.empty() )
+            return;
+        for( auto& c : role )
+            c = ( c >= 'A' && c <= 'Z' ) ? char( c - 'A' + 'a' ) : c;
+        if( role.find( "orchestra" ) != std::string::npos )
+        {
+            if( m_orchestra.empty() )
+                m_orchestra = name;
+        }
+        else if( IsEnsembleRole( role ) && m_other.empty() )
+            m_other = name;
+    }
+
+    const std::string& get() const
+    {
+        return m_orchestra.empty() ? m_other : m_orchestra;
+    }
+
+private:
+    static bool EndsWith( const std::string& s, const std::string& suffix )
+    {
+        return s.size() >= suffix.size() &&
+               s.compare( s.size() - suffix.size(), suffix.size(), suffix ) == 0 &&
+               ( s.size() == suffix.size() || s[s.size() - suffix.size() - 1] == ' ' );
+    }
+
+    static bool IsEnsembleRole( const std::string& role )
+    {
+        static const char* const words[] = {
+            "choir", "choir vocals", "chorus", "ensemble", "band", "quartet",
+            "trio", "quintet", "sextet", "septet", "octet",
+        };
+        for( const char* w : words )
+            if( EndsWith( role, w ) )
+                return true;
+        return false;
+    }
+
+    std::string m_orchestra;
+    std::string m_other;
+};
+
 static void ReadMetaFromBasicTag(const Tag* tag, vlc_meta_t *dest)
 {
 #define SET( accessor, meta )                                                  \
@@ -809,6 +861,29 @@ static void ReadMetaFromId3v2( ID3v2::Tag* tag, demux_meta_t* p_demux_meta, vlc_
 #undef SET_EXTRA_FIRST
 #undef SET
 
+    /* Musician credits: (role, name) pairs, from which we get the ensemble */
+    {
+        EnsemblePicker ensembles;
+        list = tag->frameListMap()["TMCL"];
+        for( iter = list.begin(); iter != list.end(); ++iter )
+        {
+            ID3v2::TextIdentificationFrame *p_tmcl =
+                dynamic_cast<ID3v2::TextIdentificationFrame*>( *iter );
+            if( p_tmcl == nullptr )
+                continue;
+            StringList pairs = p_tmcl->fieldList();
+            for( auto it = pairs.begin(); it != pairs.end(); ++it )
+            {
+                std::string role = it->to8Bit( true );
+                if( ++it == pairs.end() )
+                    break;
+                ensembles.add( std::move( role ), it->to8Bit( true ) );
+            }
+        }
+        if( !ensembles.get().empty() )
+            vlc_meta_SetExtra( p_meta, "PerformerEnsemble", ensembles.get().c_str() );
+    }
+
     /* */
     list = tag->frameListMap()["TRCK"];
     if( !list.isEmpty() )
@@ -864,6 +939,23 @@ static void ReadMetaFromXiph( Ogg::XiphComment* tag, demux_meta_t* p_demux_meta,
     SET( "ALBUMARTIST", AlbumArtist );
     SET( "DISCNUMBER", DiscNumber );
     SET( "COMPILATION", Compilation );
+
+    {
+        /* PERFORMER=Name (role), see EnsemblePicker */
+        EnsemblePicker ensembles;
+        StringList performers = tag->fieldListMap()["PERFORMER"];
+        for( auto it = performers.begin(); it != performers.end(); ++it )
+        {
+            std::string value = it->to8Bit( true );
+            auto open = value.rfind( " (" );
+            if( open == std::string::npos || value.empty() || value.back() != ')' )
+                continue;
+            ensembles.add( value.substr( open + 2, value.size() - open - 3 ),
+                           value.substr( 0, open ) );
+        }
+        if( !ensembles.get().empty() )
+            vlc_meta_SetExtra( p_meta, "PerformerEnsemble", ensembles.get().c_str() );
+    }
 
     SET_EXTRA( "MUSICBRAINZ_ALBUMID", VLC_META_EXTRA_MB_ALBUMID );
     SET_EXTRA( "COMPOSER", "Composer" );

@@ -166,6 +166,19 @@ void MetadataExtractor::populateItem( medialibrary::parser::IItem& item, input_i
         const char* psz_ensemble = vlc_meta_GetExtra( inputItem->p_meta, "Ensemble" );
         if ( psz_ensemble == nullptr )
             psz_ensemble = vlc_meta_GetExtra( inputItem->p_meta, "ENSEMBLE" );
+        /* An ENSEMBLE tag holding the conductor's name is a tagging mistake; the
+         * ensemble found in the performer credits is better then */
+        if ( psz_ensemble == nullptr || *psz_ensemble == '\0' ||
+             ( psz_conductor != nullptr && strcasecmp( psz_ensemble, psz_conductor ) == 0 ) )
+        {
+            const char* psz_performer_ensemble =
+                vlc_meta_GetExtra( inputItem->p_meta, "PerformerEnsemble" );
+            if ( psz_performer_ensemble != nullptr )
+                psz_ensemble = psz_performer_ensemble;
+            else if ( psz_ensemble != nullptr && psz_conductor != nullptr &&
+                      strcasecmp( psz_ensemble, psz_conductor ) == 0 )
+                psz_ensemble = nullptr;
+        }
         item.setMeta( metadata_t::Ensemble, emptyStringWrapper( psz_ensemble ) );
 
         const char* psz_composer_mbid = vlc_meta_GetExtra( inputItem->p_meta, "ComposerMBID" );
