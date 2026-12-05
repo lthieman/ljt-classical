@@ -33,10 +33,12 @@ public:
     MLWork(MLItemId id, const QString& title, unsigned int nbTracks);
 
     QString getTitle() const;
+    QString getCatalogue() const;
     unsigned int getNbTracks() const;
 
 private:
     QString m_title;
+    QString m_catalogue;
     unsigned int m_nbTracks;
 };
 

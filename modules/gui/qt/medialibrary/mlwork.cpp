@@ -20,6 +20,7 @@
 MLWork::MLWork(const vlc_ml_work_t *_data)
     : MLItem( MLItemId( _data->i_id, VLC_ML_PARENT_WORK ) )
     , m_title    ( QString::fromUtf8( _data->psz_title ) )
+    , m_catalogue( QString::fromUtf8( _data->psz_catalogue ) )
     , m_nbTracks ( (unsigned int)_data->i_nb_present_tracks )
 {
 }
@@ -29,6 +30,11 @@ MLWork::MLWork(MLItemId id, const QString& title, unsigned int nbTracks)
     , m_title    ( title )
     , m_nbTracks ( nbTracks )
 {
+}
+
+QString MLWork::getCatalogue() const
+{
+    return m_catalogue;
 }
 
 QString MLWork::getTitle() const

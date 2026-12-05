@@ -361,6 +361,8 @@ typedef struct vlc_ml_work_t
     int64_t i_id;
     int64_t i_composer_id;
     char* psz_title;
+    /** Catalogue number from the title ("K. 551", "Op. 10 no. 6"), "" if none */
+    char* psz_catalogue;
     size_t i_nb_tracks;
     size_t i_nb_present_tracks;
 } vlc_ml_work_t;

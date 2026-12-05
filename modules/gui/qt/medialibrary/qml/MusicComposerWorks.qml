@@ -125,6 +125,16 @@ MainViewLoader {
                 size: 1,
 
                 model: {
+                    criteria: "catalogue",
+
+                    text: qsTr("Catalogue"),
+
+                    isSortable: true
+                }
+            }, {
+                size: 1,
+
+                model: {
                     criteria: "nb_tracks",
 
                     text: qsTr("Tracks"),

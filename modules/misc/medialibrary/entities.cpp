@@ -410,7 +410,8 @@ bool Convert( const medialibrary::IWork* input, vlc_ml_work_t& output )
     output.i_composer_id = input->composerId();
     output.i_nb_tracks = input->nbTracks();
     output.i_nb_present_tracks = input->nbPresentTracks();
-    return strdup_helper( input->title(), output.psz_title );
+    return strdup_helper( input->title(), output.psz_title ) &&
+           strdup_helper( input->catalogueNumber(), output.psz_catalogue );
 }
 
 bool Convert( const medialibrary::IGenre* input, vlc_ml_genre_t& output )

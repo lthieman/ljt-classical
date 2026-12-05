@@ -37,6 +37,7 @@ public:
         WORK_ID = Qt::UserRole + 1,
         WORK_TITLE,
         WORK_NB_TRACKS,
+        WORK_CATALOGUE,
     };
 
 public:

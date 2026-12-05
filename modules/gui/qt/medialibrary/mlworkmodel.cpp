@@ -39,6 +39,8 @@ QVariant MLWorkModel::itemRoleData(const MLItem *item, const int role) const
         return QVariant::fromValue( work->getTitle() );
     case WORK_NB_TRACKS:
         return QVariant::fromValue( work->getNbTracks() );
+    case WORK_CATALOGUE:
+        return QVariant::fromValue( work->getCatalogue() );
     default:
         return QVariant();
     }
@@ -50,6 +52,7 @@ QHash<int, QByteArray> MLWorkModel::roleNames() const
         { WORK_ID, QByteArrayLiteral("id") },
         { WORK_TITLE, QByteArrayLiteral("title") },
         { WORK_NB_TRACKS, QByteArrayLiteral("nb_tracks") },
+        { WORK_CATALOGUE, QByteArrayLiteral("catalogue") },
     };
 }
 
