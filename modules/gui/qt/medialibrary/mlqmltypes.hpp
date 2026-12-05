@@ -37,7 +37,8 @@ static const QHash<QStringView, vlc_ml_parent_type> ml_parent_map = {
     { QStringLiteral("VLC_ML_PARENT_GENRE"), VLC_ML_PARENT_GENRE },
     { QStringLiteral("VLC_ML_PARENT_GROUP"), VLC_ML_PARENT_GROUP },
     { QStringLiteral("VLC_ML_PARENT_FOLDER"), VLC_ML_PARENT_FOLDER },
-    { QStringLiteral("VLC_ML_PARENT_PLAYLIST"), VLC_ML_PARENT_PLAYLIST }
+    { QStringLiteral("VLC_ML_PARENT_PLAYLIST"), VLC_ML_PARENT_PLAYLIST },
+    { QStringLiteral("VLC_ML_PARENT_WORK"), VLC_ML_PARENT_WORK }
 };
 
 class MLItemId
@@ -81,6 +82,7 @@ public:
             ML_PARENT_TYPE_CASE(VLC_ML_PARENT_GROUP);
             ML_PARENT_TYPE_CASE(VLC_ML_PARENT_FOLDER);
             ML_PARENT_TYPE_CASE(VLC_ML_PARENT_PLAYLIST);
+            ML_PARENT_TYPE_CASE(VLC_ML_PARENT_WORK);
         default:
             return QString("UNKNOWN - %2").arg(id);
         }

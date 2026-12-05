@@ -27,14 +27,16 @@
 class MLComposer : public MLItem
 {
 public:
-    MLComposer(const vlc_ml_composer_t * _data);
+    MLComposer(const vlc_ml_composer_t * _data, unsigned int nbWorks);
 
     QString getName() const;
     unsigned int getNbTracks() const;
+    unsigned int getNbWorks() const;
 
 private:
     QString m_name;
     unsigned int m_nbTracks;
+    unsigned int m_nbWorks;
 };
 
 #endif

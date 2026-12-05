@@ -34,6 +34,8 @@ public:
     unsigned int getTrackNumber() const;
     unsigned int getDiscNumber() const;
     MLItemId getAlbumId() const;
+    unsigned int getMovementNumber() const;
+    QString getMovementName() const;
 
 private:
     QString m_albumTitle;
@@ -41,4 +43,6 @@ private:
     unsigned int m_trackNumber;
     unsigned int m_discNumber;
     int64_t m_albumId = INVALID_MLITEMID_ID;
+    unsigned int m_movementNumber;
+    QString m_movementName;
 };

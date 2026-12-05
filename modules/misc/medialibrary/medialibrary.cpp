@@ -2150,6 +2150,8 @@ int MediaLibrary::filterListChildrenQuery( int query, int parentType )
                     return VLC_ML_LIST_FOLDER_MEDIA;
                 case VLC_ML_PARENT_PLAYLIST:
                     return VLC_ML_LIST_PLAYLIST_MEDIA;
+                case VLC_ML_PARENT_WORK:
+                    return VLC_ML_LIST_WORK_TRACKS;
                 default:
                     vlc_assert_unreachable();
             }
@@ -2172,6 +2174,8 @@ int MediaLibrary::filterListChildrenQuery( int query, int parentType )
                     return VLC_ML_COUNT_FOLDER_MEDIA;
                 case VLC_ML_PARENT_PLAYLIST:
                     return VLC_ML_COUNT_PLAYLIST_MEDIA;
+                case VLC_ML_PARENT_WORK:
+                    return VLC_ML_COUNT_WORK_TRACKS;
                 default:
                     vlc_assert_unreachable();
             }

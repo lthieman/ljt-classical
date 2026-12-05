@@ -36,6 +36,7 @@ public:
         COMPOSER_ID = Qt::UserRole + 1,
         COMPOSER_NAME,
         COMPOSER_NB_TRACKS,
+        COMPOSER_NB_WORKS,
     };
 
 public:

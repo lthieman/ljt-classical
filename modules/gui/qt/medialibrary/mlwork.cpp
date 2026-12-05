@@ -17,9 +17,8 @@
  *****************************************************************************/
 #include "mlwork.hpp"
 
-/* There is no VLC_ML_PARENT_WORK yet, so works use the unknown type */
 MLWork::MLWork(const vlc_ml_work_t *_data)
-    : MLItem( MLItemId( _data->i_id, VLC_ML_PARENT_UNKNOWN ) )
+    : MLItem( MLItemId( _data->i_id, VLC_ML_PARENT_WORK ) )
     , m_title    ( QString::fromUtf8( _data->psz_title ) )
     , m_nbTracks ( (unsigned int)_data->i_nb_present_tracks )
 {

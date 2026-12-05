@@ -637,6 +637,7 @@ enum vlc_ml_parent_type
     VLC_ML_PARENT_GROUP,
     VLC_ML_PARENT_FOLDER,
     VLC_ML_PARENT_PLAYLIST,
+    VLC_ML_PARENT_WORK,           /**< Classical music work */
 };
 
 enum vlc_ml_control

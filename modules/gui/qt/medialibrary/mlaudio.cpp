@@ -25,6 +25,8 @@ MLAudio::MLAudio(vlc_medialibrary_t* _ml, const vlc_ml_media_t *_data)
     : MLMedia( _data )
     , m_trackNumber( _data->album_track.i_track_nb )
     , m_discNumber ( _data->album_track.i_disc_nb )
+    , m_movementNumber ( _data->i_movement_nb )
+    , m_movementName ( QString::fromUtf8( _data->psz_movement_name ) )
 {
     assert( _data );
     assert( _data->i_type == VLC_ML_MEDIA_TYPE_AUDIO );
@@ -69,4 +71,14 @@ unsigned int MLAudio::getTrackNumber() const
 unsigned int MLAudio::getDiscNumber() const
 {
     return m_discNumber;
+}
+
+unsigned int MLAudio::getMovementNumber() const
+{
+    return m_movementNumber;
+}
+
+QString MLAudio::getMovementName() const
+{
+    return m_movementName;
 }

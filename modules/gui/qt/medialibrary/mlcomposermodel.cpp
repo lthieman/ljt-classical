@@ -38,6 +38,8 @@ QVariant MLComposerModel::itemRoleData(const MLItem *item, const int role) const
         return QVariant::fromValue( composer->getName() );
     case COMPOSER_NB_TRACKS:
         return QVariant::fromValue( composer->getNbTracks() );
+    case COMPOSER_NB_WORKS:
+        return QVariant::fromValue( composer->getNbWorks() );
     default:
         return QVariant();
     }
@@ -49,6 +51,7 @@ QHash<int, QByteArray> MLComposerModel::roleNames() const
         { COMPOSER_ID, QByteArrayLiteral("id") },
         { COMPOSER_NAME, QByteArrayLiteral("name") },
         { COMPOSER_NB_TRACKS, QByteArrayLiteral("nb_tracks") },
+        { COMPOSER_NB_WORKS, QByteArrayLiteral("nb_works") },
     };
 }
 
@@ -78,7 +81,11 @@ MLComposerModel::Loader::load(vlc_medialibrary_t* ml, const vlc_ml_query_params_
         return {};
     std::vector<std::unique_ptr<MLItem>> res;
     for( const vlc_ml_composer_t& composer: ml_range_iterate<vlc_ml_composer_t>( list ) )
-        res.emplace_back( std::make_unique<MLComposer>( &composer ) );
+    {
+        /* The number of works shown is what opening the composer lists */
+        const size_t nbWorks = vlc_ml_count_composer_works( ml, nullptr, composer.i_id );
+        res.emplace_back( std::make_unique<MLComposer>( &composer, (unsigned int)nbWorks ) );
+    }
     return res;
 }
 

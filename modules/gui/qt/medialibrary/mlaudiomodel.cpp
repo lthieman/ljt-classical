@@ -18,9 +18,37 @@
 
 #include "mlaudiomodel.hpp"
 
+#include <QRegularExpression>
+
 MLAudioModel::MLAudioModel(QObject *parent)
     : MLMediaModel(parent)
 {
+}
+
+/* Classical movement as listings write it: "I. Adagio". A name that already
+ * starts with its own number ("III. Allegretto", "2. Largo") is kept as is. */
+static QString movementText(unsigned int number, const QString& name)
+{
+    static const QRegularExpression numbered(
+        QStringLiteral("^\\s*([IVXLC]+|\\d+)[.):]\\s"));
+    if (number == 0 || name.contains(numbered))
+        return name;
+
+    static const struct { unsigned int value; const char* numeral; } numerals[] = {
+        { 100, "C" }, { 90, "XC" }, { 50, "L" }, { 40, "XL" },
+        { 10, "X" }, { 9, "IX" }, { 5, "V" }, { 4, "IV" }, { 1, "I" },
+    };
+    QString roman;
+    unsigned int rest = number;
+    for (const auto& n : numerals)
+        for (; rest >= n.value; rest -= n.value)
+            roman += QLatin1String(n.numeral);
+    if (number >= 400)
+        roman = QString::number(number);
+
+    if (name.isEmpty())
+        return QString(roman + QLatin1Char('.'));
+    return QString(roman + QStringLiteral(". ") + name);
 }
 
 QVariant MLAudioModel::itemRoleData(const MLItem *item, const int role) const
@@ -48,6 +76,16 @@ QVariant MLAudioModel::itemRoleData(const MLItem *item, const int role) const
         return QVariant::fromValue(audio->getAlbumId());
     case AUDIO_ALBUM_ID_SERIALIZED:
         return QVariant::fromValue(audio->getAlbumId().toString());
+    case AUDIO_MOVEMENT_NUMBER:
+        /* Text, so that an unknown movement (0) shows as empty */
+        return audio->getMovementNumber() > 0
+                ? QVariant::fromValue(QString::number(audio->getMovementNumber()))
+                : QVariant::fromValue(QString());
+    case AUDIO_MOVEMENT_NAME:
+        return QVariant::fromValue(audio->getMovementName());
+    case AUDIO_MOVEMENT:
+        return QVariant::fromValue(movementText(audio->getMovementNumber(),
+                                                audio->getMovementName()));
     default:
         return MLMediaModel::itemRoleData(item, role);
     }
@@ -69,6 +107,9 @@ QHash<int, QByteArray> MLAudioModel::roleNames() const
         {AUDIO_ALBUM_FIRST_SYMBOL, QByteArrayLiteral("album_title_first_symbol")},
         {AUDIO_ALBUM_ID, QByteArrayLiteral("album_id")},
         {AUDIO_ALBUM_ID_SERIALIZED, QByteArrayLiteral("album_id_serialized")},
+        {AUDIO_MOVEMENT_NUMBER, QByteArrayLiteral("movement_number")},
+        {AUDIO_MOVEMENT_NAME, QByteArrayLiteral("movement_name")},
+        {AUDIO_MOVEMENT, QByteArrayLiteral("movement")},
     });
 
     return hash;

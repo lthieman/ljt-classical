@@ -47,6 +47,9 @@ MainViewLoader {
     property alias sortOrder: workModel.sortOrder
     property alias sortCriteria: workModel.sortCriteria
 
+    // Double-click or Enter on a work
+    signal showTracksView(var id, string title, int reason)
+
     // Searching works isn't supported by the media library yet
     isSearchable: false
     model: workModel
@@ -134,6 +137,17 @@ MainViewLoader {
 
             // Required by TableViewExt; no right-click menu for works yet
             rowContextMenu: null
+
+            onActionForSelection: (selection) => {
+                if (selection.length !== 1)
+                    return
+                const work = workModel.getDataAt(selection[0])
+                root.showTracksView(work.id, work.title, Qt.TabFocusReason)
+            }
+
+            onItemDoubleClicked: (index, model) => {
+                root.showTracksView(model.id, model.title, Qt.MouseFocusReason)
+            }
 
             // Text only: the cover column's play button would treat the
             // composer id as a media id

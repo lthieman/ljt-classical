@@ -84,7 +84,7 @@ MainViewLoader {
                 model: {
                     criteria: "name",
 
-                    subCriterias: [ "nb_tracks" ],
+                    subCriterias: [ "nb_works" ],
 
                     text: qsTr("Composer"),
 
@@ -108,9 +108,9 @@ MainViewLoader {
                 size: 1,
 
                 model: {
-                    criteria: "nb_tracks",
+                    criteria: "nb_works",
 
-                    text: qsTr("Tracks"),
+                    text: qsTr("Works"),
 
                     isSortable: false
                 }

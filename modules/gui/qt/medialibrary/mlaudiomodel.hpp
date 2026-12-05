@@ -41,6 +41,9 @@ public:
         AUDIO_ALBUM_FIRST_SYMBOL,
         AUDIO_ALBUM_ID,
         AUDIO_ALBUM_ID_SERIALIZED,
+        AUDIO_MOVEMENT_NUMBER,
+        AUDIO_MOVEMENT_NAME,
+        AUDIO_MOVEMENT,
     }
     ;
 

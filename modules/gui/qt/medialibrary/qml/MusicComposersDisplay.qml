@@ -35,6 +35,9 @@ Widgets.PageLoader {
     }, {
         name: "works",
         component: worksComponent
+    }, {
+        name: "tracks",
+        component: tracksComponent
     }]
 
     property int displayMarginBeginning: 0
@@ -94,6 +97,65 @@ Widgets.PageLoader {
 
                 sortOrder: worksPage.sort.order
                 sortCriteria: worksPage.sort.criteria
+
+                onShowTracksView: (id, title, reason) => {
+                    History.push([...root.pagePrefix, "tracks"],
+                                 { parentId: id, workTitle: title, composerName: worksPage.composerName },
+                                 reason)
+                }
+            }
+        }
+    }
+
+    Component {
+        id: tracksComponent
+
+        Widgets.PageExt {
+            id: tracksPage
+
+            property string composerName: ""
+            property string workTitle: ""
+            property alias parentId: tracksView.parentId
+
+            title: qsTr("%1 - %2").arg(workTitle).arg(composerName)
+
+            // VLC's track list, showing the work's tracks: one recording
+            // (album) after the other, in movement order
+            contentItem: MusicTrackListDisplay {
+                id: tracksView
+
+                focus: true
+
+                displayMarginBeginning: root.displayMarginBeginning
+                displayMarginEnd: root.displayMarginEnd
+
+                fadingEdge.enableBeginningFade: root.enableBeginningFade
+                fadingEdge.enableEndFade: root.enableEndFade
+
+                // No letter sections: the order is by recording and movement
+                section.property: ""
+
+                sortModel: [{
+                    weight: 1,
+
+                    model: {
+                        criteria: "movement",
+                        text: qsTr("Movement"),
+                        isSortable: false
+                    }
+                }, {
+                    weight: 1,
+
+                    model: tracksView._lineTitle
+                }, {
+                    weight: 1,
+
+                    model: tracksView._lineAlbum
+                }, {
+                    size: 1,
+
+                    model: tracksView._lineDuration
+                }]
             }
         }
     }
