@@ -61,6 +61,21 @@ MainViewLoader {
     grid: tableComponent
     emptyLabel: emptyLabelComponent
 
+    // Playing plays all the ensemble's tracks, one recording after the other
+    MLContextMenu {
+        id: contextMenu
+
+        model: ensembleModel
+
+        actions: [{
+            "text": qsTr("Play"),
+            "action": contextMenu.addAndPlay
+        }, {
+            "text": qsTr("Enqueue"),
+            "action": contextMenu.enqueue
+        }]
+    }
+
     MLEnsembleModel {
         id: ensembleModel
         ml: MediaLib
@@ -134,8 +149,11 @@ MainViewLoader {
 
             preferredHeader: root.header
 
-            // Required by TableViewExt; no right-click menu for ensembles yet
-            rowContextMenu: null
+            rowContextMenu: contextMenu
+
+            onRightClick: (_, _, globalMousePos) => {
+                contextMenu.popup(selectionModel.selectedIndexes, globalMousePos)
+            }
 
             onActionForSelection: (selection) => {
                 if (selection.length !== 1)
