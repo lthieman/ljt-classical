@@ -167,6 +167,11 @@ void MetadataExtractor::populateItem( medialibrary::parser::IItem& item, input_i
         if ( psz_ensemble == nullptr )
             psz_ensemble = vlc_meta_GetExtra( inputItem->p_meta, "ENSEMBLE" );
         item.setMeta( metadata_t::Ensemble, emptyStringWrapper( psz_ensemble ) );
+
+        const char* psz_composer_mbid = vlc_meta_GetExtra( inputItem->p_meta, "ComposerMBID" );
+        if ( psz_composer_mbid == nullptr )
+            psz_composer_mbid = vlc_meta_GetExtra( inputItem->p_meta, "MUSICBRAINZ_COMPOSERID" );
+        item.setMeta( metadata_t::ComposerMbid, emptyStringWrapper( psz_composer_mbid ) );
     }
 
     item.setDuration( MS_FROM_VLC_TICK(inputItem->i_duration) );

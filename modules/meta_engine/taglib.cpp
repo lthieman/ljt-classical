@@ -750,6 +750,15 @@ static void ReadMetaFromId3v2( ID3v2::Tag* tag, demux_meta_t* p_demux_meta, vlc_
             vlc_meta_SetExtra( p_meta, VLC_META_EXTRA_MB_ALBUMID, p_txxx->fieldList().back().toCString( true ) );
             continue;
         }
+        if( !strcmp( p_txxx->description().toCString( true ), "MusicBrainz Composer Id" ) )
+        {
+            /* fieldList() is the description followed by the values. With
+             * several composers the first id goes with the first name. */
+            if( p_txxx->fieldList().size() > 1 )
+                vlc_meta_SetExtra( p_meta, "ComposerMBID",
+                                   p_txxx->fieldList()[1].toCString( true ) );
+            continue;
+        }
         vlc_meta_SetExtra( p_meta, p_txxx->description().toCString( true ),
                            p_txxx->fieldList().back().toCString( true ) );
     }
@@ -858,6 +867,7 @@ static void ReadMetaFromXiph( Ogg::XiphComment* tag, demux_meta_t* p_demux_meta,
 
     SET_EXTRA( "MUSICBRAINZ_ALBUMID", VLC_META_EXTRA_MB_ALBUMID );
     SET_EXTRA( "COMPOSER", "Composer" );
+    SET_EXTRA( "MUSICBRAINZ_COMPOSERID", "ComposerMBID" );
     SET_EXTRA( "WORK", "Work" );
     SET_EXTRA( "MOVEMENTNAME", "MovementName" );
     SET_EXTRA( "MOVEMENT", "MovementNumber" );
@@ -921,6 +931,7 @@ static void ReadMetaFromMP4( MP4::Tag* tag, demux_meta_t *p_demux_meta, vlc_meta
     SET_EXTRA("\251wrk", "Work" );
     SET_EXTRA("\251mvn", "MovementName" );
     SET_EXTRA("----:com.apple.iTunes:CONDUCTOR", "Conductor" );
+    SET_EXTRA("----:com.apple.iTunes:MusicBrainz Composer Id", "ComposerMBID" );
     if( tag->contains("\251mvi") )
         vlc_meta_SetExtra( p_meta, "MovementNumber", std::to_string( tag->item("\251mvi").toInt() ).c_str() );
     if( tag->contains("\251mvc") )
