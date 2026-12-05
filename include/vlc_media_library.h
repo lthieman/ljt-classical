@@ -475,6 +475,8 @@ typedef enum vlc_ml_sorting_criteria_t
     VLC_ML_SORTING_TRACKNUMBER,
     VLC_ML_SORTING_RATING,
     VLC_ML_SORTING_TRACKNUMBER_ALBUM_RELEASE_YEAR,
+    /** Works only: by catalogue number (BWV, Hob., K, Op., ...), works without one last */
+    VLC_ML_SORTING_CATALOGUE,
 } vlc_ml_sorting_criteria_t;
 
 /**

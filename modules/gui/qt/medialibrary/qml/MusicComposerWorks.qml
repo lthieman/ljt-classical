@@ -55,7 +55,8 @@ MainViewLoader {
     model: workModel
 
     sortModel: [
-        { text: qsTr("Alphabetic"), criteria: "title" }
+        { text: qsTr("Alphabetic"), criteria: "title" },
+        { text: qsTr("Catalogue number"), criteria: "catalogue" }
     ]
 
     list: tableComponent

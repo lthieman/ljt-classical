@@ -57,6 +57,7 @@ vlc_ml_sorting_criteria_t MLWorkModel::nameToCriteria(QByteArray name) const
 {
     return QHash<QByteArray, vlc_ml_sorting_criteria_t> {
         {QByteArrayLiteral("title"), VLC_ML_SORTING_ALPHA},
+        {QByteArrayLiteral("catalogue"), VLC_ML_SORTING_CATALOGUE},
     }.value(name, VLC_ML_SORTING_DEFAULT);
 }
 

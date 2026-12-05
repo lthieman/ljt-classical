@@ -1852,6 +1852,8 @@ medialibrary::SortingCriteria MediaLibrary::sortingCriteria(int sort)
             return medialibrary::SortingCriteria::Rating;
         case VLC_ML_SORTING_TRACKNUMBER_ALBUM_RELEASE_YEAR:
             return medialibrary::SortingCriteria::TrackNumberAlbumReleaseYear;
+        case VLC_ML_SORTING_CATALOGUE:
+            return medialibrary::SortingCriteria::CatalogueNumber;
         default:
             vlc_assert_unreachable();
     }
