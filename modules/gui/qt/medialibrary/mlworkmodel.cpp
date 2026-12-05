@@ -62,6 +62,37 @@ QHash<int, QByteArray> MLWorkModel::roleNames() const
     };
 }
 
+void MLWorkModel::playCategory(const QString& categoryName, bool enqueueOnly)
+
+{
+    if (!m_mediaLib || m_parent.id <= 0)
+        return;
+
+    struct Ctx { QVariantList ids; };
+    m_mediaLib->runOnMLThread<Ctx>(this,
+    //ML thread
+    [parentId = m_parent.id, categoryName](vlc_medialibrary_t* ml, Ctx& ctx) {
+        vlc_ml_query_params_t params = vlc_ml_query_params_create();
+        params.i_sort = VLC_ML_SORTING_CATEGORY;
+        ml_unique_ptr<vlc_ml_work_list_t> list(
+            vlc_ml_list_composer_works(ml, &params, parentId));
+        if (list == nullptr)
+            return;
+        for (const vlc_ml_work_t& work: ml_range_iterate<vlc_ml_work_t>(list))
+            if (MLWork::categoryName(work.i_category) == categoryName)
+                ctx.ids.push_back(QVariant::fromValue(MLItemId(work.i_id, VLC_ML_PARENT_WORK)));
+    },
+    //UI thread
+    [this, enqueueOnly](quint64, Ctx& ctx) {
+        if (!m_mediaLib || ctx.ids.isEmpty())
+            return;
+        if (enqueueOnly)
+            m_mediaLib->addToPlaylist(ctx.ids);
+        else
+            m_mediaLib->addAndPlay(ctx.ids);
+    });
+}
+
 void MLWorkModel::onVlcMlEvent(const MLEvent &event)
 {
     switch (event.i_type)

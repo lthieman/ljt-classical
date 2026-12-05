@@ -35,6 +35,7 @@ public:
     QString getTitle() const;
     unsigned int getCategory() const;
     QString getCategoryName() const;
+    static QString categoryName(unsigned int category);
     QString getCatalogue() const;
     unsigned int getNbTracks() const;
 

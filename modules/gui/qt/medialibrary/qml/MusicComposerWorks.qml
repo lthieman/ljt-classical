@@ -87,6 +87,21 @@ MainViewLoader {
         }]
     }
 
+    // Right click on a category heading: all the works of the category
+    NativeMenu {
+        id: categoryMenu
+
+        actions: [{
+            "text": qsTr("Play"),
+            "action": (dataList, options) => workModel.playCategory(options.category, false)
+        }, {
+            "text": qsTr("Enqueue"),
+            "action": (dataList, options) => workModel.playCategory(options.category, true)
+        }]
+
+        onRequestData: (requestID, indexes) => setData(requestID, [])
+    }
+
     MLWorkModel {
         id: workModel
         ml: MediaLib
@@ -175,6 +190,10 @@ MainViewLoader {
             preferredHeader: root.header
 
             rowContextMenu: contextMenu
+
+            onSectionRightClick: (section, globalMousePos) => {
+                categoryMenu.popup([], globalMousePos, { category: section })
+            }
 
             onRightClick: (_, _, globalMousePos) => {
                 contextMenu.popup(selectionModel.selectedIndexes, globalMousePos)

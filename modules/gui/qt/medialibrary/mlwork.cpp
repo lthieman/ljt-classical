@@ -43,7 +43,12 @@ unsigned int MLWork::getCategory() const
 
 QString MLWork::getCategoryName() const
 {
-    switch (m_category)
+    return categoryName(m_category);
+}
+
+QString MLWork::categoryName(unsigned int category)
+{
+    switch (category)
     {
     case 0: return qtr("Symphonies");
     case 1: return qtr("Concertos");

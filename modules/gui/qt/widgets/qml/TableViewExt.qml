@@ -155,6 +155,8 @@ ListViewExt {
     signal actionForSelection( var selection )
     signal rightClick(Item menuParent, var menuModel, point globalMousePos)
     signal itemDoubleClicked(var index, var model)
+    // Right click on a section heading (also the sticky one)
+    signal sectionRightClick(string section, point globalMousePos)
 
     Component.onCompleted: {
         // This is a remnant from the time `TableViewExt` derived from `FocusScope`:
@@ -262,6 +264,11 @@ ListViewExt {
                 id: sectionLabel
 
                 z: 2
+
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: (eventPoint, button) => root.sectionRightClick(root.currentSection, eventPoint.globalPosition)
+                }
 
                 // NOTE: We want the section label to be slightly shifted to the left.
                 x: row.x - VLCStyle.margin_small
@@ -377,6 +384,11 @@ ListViewExt {
 
         text: section
         color: root.colorContext.accent
+
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: (eventPoint, button) => root.sectionRightClick(section, eventPoint.globalPosition)
+        }
     }
 
     delegate: Widgets.TableViewDelegateExt {

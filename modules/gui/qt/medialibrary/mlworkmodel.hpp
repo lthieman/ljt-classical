@@ -48,6 +48,10 @@ public:
 
     QHash<int, QByteArray> roleNames() const override;
 
+    /* Plays (or enqueues) all the works of a category of the composer, in
+     * title order. \a categoryName is the translated name of the category. */
+    Q_INVOKABLE void playCategory(const QString& categoryName, bool enqueueOnly);
+
 protected:
     QVariant itemRoleData(const MLItem *item, int role) const override;
 
