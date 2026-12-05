@@ -1203,6 +1203,24 @@ int MediaLibrary::List( int listQuery, const vlc_ml_query_params_t* params, va_l
                 *va_arg( args, size_t* ) = query->count();
             break;
         }
+        case VLC_ML_LIST_WORK_TRACKS:
+        case VLC_ML_COUNT_WORK_TRACKS:
+        {
+            auto work = m_ml->work( va_arg( args, int64_t ) );
+            /* Searching a work's tracks isn't supported yet */
+            if ( work == nullptr || psz_pattern != nullptr )
+                return VLC_EGENERIC;
+            auto query = work->tracks( paramsPtr );
+            if ( query == nullptr )
+                return VLC_EGENERIC;
+            if ( listQuery == VLC_ML_LIST_WORK_TRACKS )
+                *va_arg( args, vlc_ml_media_list_t**) =
+                        ml_convert_list<vlc_ml_media_list_t, vlc_ml_media_t>(
+                            query->items( nbItems, offset ) );
+            else
+                *va_arg( args, size_t* ) = query->count();
+            break;
+        }
         case VLC_ML_LIST_ARTISTS:
         {
             medialibrary::Query<medialibrary::IArtist> query;
