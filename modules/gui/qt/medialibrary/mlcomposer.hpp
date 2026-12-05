@@ -30,11 +30,13 @@ public:
     MLComposer(const vlc_ml_composer_t * _data, unsigned int nbWorks);
 
     QString getName() const;
+    QString getDisplayName() const;
     unsigned int getNbTracks() const;
     unsigned int getNbWorks() const;
 
 private:
     QString m_name;
+    QString m_displayName;
     unsigned int m_nbTracks;
     unsigned int m_nbWorks;
 };

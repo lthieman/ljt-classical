@@ -352,6 +352,8 @@ typedef struct vlc_ml_composer_t
 {
     int64_t i_id;
     char* psz_name;
+    /** The name with the surname first ("Beethoven, Ludwig van") */
+    char* psz_display_name;
     size_t i_nb_tracks;
     size_t i_nb_present_tracks;
 } vlc_ml_composer_t;

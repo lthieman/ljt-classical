@@ -38,6 +38,7 @@ public:
     {
         COMPOSER_ID = Qt::UserRole + 1,
         COMPOSER_NAME,
+        COMPOSER_DISPLAY_NAME,
         COMPOSER_NB_TRACKS,
         COMPOSER_NB_WORKS,
         COMPOSER_COVER,

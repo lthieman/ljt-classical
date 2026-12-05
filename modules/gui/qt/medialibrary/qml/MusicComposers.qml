@@ -184,7 +184,7 @@ MainViewLoader {
                             elide: Text.ElideRight
                             font.pixelSize: VLCStyle.fontSize_large
                             font.weight: Font.DemiBold
-                            text: model.name || qsTr("Unknown composer")
+                            text: model.display_name || qsTr("Unknown composer")
                             color: "white"
                             horizontalAlignment: Text.AlignHCenter
                         }
@@ -218,7 +218,7 @@ MainViewLoader {
                 weight: 1,
 
                 model: {
-                    criteria: "name",
+                    criteria: "display_name",
 
                     subCriterias: [ "nb_works" ],
 
@@ -233,7 +233,7 @@ MainViewLoader {
                 weight: 1,
 
                 model: {
-                    criteria: "name",
+                    criteria: "display_name",
 
                     text: qsTr("Composer"),
 

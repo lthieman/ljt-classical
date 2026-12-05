@@ -20,9 +20,15 @@
 MLComposer::MLComposer(const vlc_ml_composer_t *_data, unsigned int nbWorks)
     : MLItem( MLItemId( _data->i_id, VLC_ML_PARENT_COMPOSER ) )
     , m_name     ( QString::fromUtf8( _data->psz_name ) )
+    , m_displayName( QString::fromUtf8( _data->psz_display_name ) )
     , m_nbTracks ( (unsigned int)_data->i_nb_present_tracks )
     , m_nbWorks  ( nbWorks )
 {
+}
+
+QString MLComposer::getDisplayName() const
+{
+    return m_displayName;
 }
 
 QString MLComposer::getName() const

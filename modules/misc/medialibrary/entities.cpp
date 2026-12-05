@@ -403,7 +403,9 @@ bool Convert( const medialibrary::IComposer* input, vlc_ml_composer_t& output )
     output.i_id = input->id();
     output.i_nb_tracks = input->nbTracks();
     output.i_nb_present_tracks = input->nbPresentTracks();
-    return strdup_helper( input->name(), output.psz_name );
+    /* psz_display_name: surname first, like the sort order */
+    return strdup_helper( input->name(), output.psz_name ) &&
+           strdup_helper( input->displayName(), output.psz_display_name );
 }
 
 bool Convert( const medialibrary::IConductor* input, vlc_ml_conductor_t& output )

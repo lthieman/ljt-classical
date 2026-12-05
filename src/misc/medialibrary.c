@@ -364,7 +364,10 @@ void vlc_ml_composer_list_release( vlc_ml_composer_list_t* p_list )
     if ( p_list == NULL )
         return;
     for ( size_t i = 0; i < p_list->i_nb_items; ++i )
+    {
         free( p_list->p_items[i].psz_name );
+        free( p_list->p_items[i].psz_display_name );
+    }
     free( p_list );
 }
 

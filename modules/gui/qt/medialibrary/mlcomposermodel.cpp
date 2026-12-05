@@ -46,6 +46,8 @@ QVariant MLComposerModel::itemRoleData(const MLItem *item, const int role) const
         return QVariant::fromValue( composer->getId() );
     case COMPOSER_NAME:
         return QVariant::fromValue( composer->getName() );
+    case COMPOSER_DISPLAY_NAME:
+        return QVariant::fromValue( composer->getDisplayName() );
     case COMPOSER_NB_TRACKS:
         return QVariant::fromValue( composer->getNbTracks() );
     case COMPOSER_NB_WORKS:
@@ -64,6 +66,7 @@ QHash<int, QByteArray> MLComposerModel::roleNames() const
     return {
         { COMPOSER_ID, QByteArrayLiteral("id") },
         { COMPOSER_NAME, QByteArrayLiteral("name") },
+        { COMPOSER_DISPLAY_NAME, QByteArrayLiteral("display_name") },
         { COMPOSER_NB_TRACKS, QByteArrayLiteral("nb_tracks") },
         { COMPOSER_NB_WORKS, QByteArrayLiteral("nb_works") },
         { COMPOSER_COVER, QByteArrayLiteral("cover") },
@@ -117,6 +120,7 @@ vlc_ml_sorting_criteria_t MLComposerModel::nameToCriteria(QByteArray name) const
 {
     return QHash<QByteArray, vlc_ml_sorting_criteria_t> {
         {QByteArrayLiteral("name"), VLC_ML_SORTING_ALPHA},
+        {QByteArrayLiteral("display_name"), VLC_ML_SORTING_ALPHA},
     }.value(name, VLC_ML_SORTING_DEFAULT);
 }
 
