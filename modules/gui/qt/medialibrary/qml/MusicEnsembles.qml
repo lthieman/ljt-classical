@@ -80,6 +80,8 @@ MainViewLoader {
         id: ensembleModel
         ml: MediaLib
 
+        coverDefault: VLCStyle.noArtAlbumCover
+
         onCountChanged: {
             if (ensembleModel.count > 0 && !selectionModel.hasSelection) {
                 root.resetFocus()
@@ -103,8 +105,8 @@ MainViewLoader {
 
                     text: qsTr("Ensemble"),
 
-                    headerDelegate: tableColumns.titleTextHeaderDelegate,
-                    colDelegate: tableColumns.titleTextDelegate
+                    headerDelegate: tableColumns.titleHeaderDelegate,
+                    colDelegate: tableColumns.titleDelegate
                 }
             }]
 
@@ -116,8 +118,8 @@ MainViewLoader {
 
                     text: qsTr("Ensemble"),
 
-                    headerDelegate: tableColumns.titleTextHeaderDelegate,
-                    colDelegate: tableColumns.titleTextDelegate
+                    headerDelegate: tableColumns.titleHeaderDelegate,
+                    colDelegate: tableColumns.titleDelegate
                 }
             }, {
                 size: 1,
@@ -139,7 +141,7 @@ MainViewLoader {
             selectionModel: root.selectionModel
             focus: true
             Navigation.parentItem: root
-            rowHeight: VLCStyle.tableRow_height
+            rowHeight: VLCStyle.tableCoverRow_height
 
             displayMarginBeginning: root.displayMarginBeginning
             displayMarginEnd: root.displayMarginEnd
@@ -166,12 +168,16 @@ MainViewLoader {
                 root.showTracksView(model.id, model.name, Qt.MouseFocusReason)
             }
 
-            // Text only: the cover column's play button would treat the
-            // ensemble id as a media id
-            Widgets.TableColumns {
+            MLTableColumns {
                 id: tableColumns
 
+                criteriaCover: "coverNonBlur"
+
                 showCriterias: (tableView_id.sortModel === tableView_id._modelSmall)
+
+                titleCover_height: VLCStyle.listAlbumCover_height
+                titleCover_width: VLCStyle.listAlbumCover_width
+                titleCover_radius: VLCStyle.listAlbumCover_radius
             }
         }
     }

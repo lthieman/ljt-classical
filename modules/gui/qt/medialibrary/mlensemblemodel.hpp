@@ -30,12 +30,17 @@ class MLEnsembleModel : public MLBaseModel
 {
     Q_OBJECT
 
+    Q_PROPERTY(QString coverDefault READ getCoverDefault WRITE setCoverDefault
+               NOTIFY coverDefaultChanged FINAL)
+
 public:
     enum Roles
     {
         ENSEMBLE_ID = Qt::UserRole + 1,
         ENSEMBLE_NAME,
         ENSEMBLE_NB_TRACKS,
+        ENSEMBLE_COVER,
+        ENSEMBLE_COVER_NONBLUR,
     };
 
 public:
@@ -44,6 +49,12 @@ public:
 
     QHash<int, QByteArray> roleNames() const override;
 
+    QString getCoverDefault() const;
+    void setCoverDefault(const QString& defaultCover);
+
+signals:
+    void coverDefaultChanged() const;
+
 protected:
     QVariant itemRoleData(const MLItem *item, int role) const override;
 
@@ -51,6 +62,10 @@ protected:
 
 private:
     vlc_ml_sorting_criteria_t nameToCriteria(QByteArray name) const override;
+
+    QString getCover(const MLEnsemble* ensemble, int blur) const;
+
+    QString m_coverDefault;
 
     struct Loader : public MLListCacheLoader::MLOp
     {

@@ -18,6 +18,16 @@
 #include "mlcomposermodel.hpp"
 
 #include "mlhelper.hpp"
+#include "mlcustomcover.hpp"
+
+// NOTE: We multiply by 3 to cover most dpi settings.
+static const int ML_COVER_WIDTH  = 260 * 3;
+static const int ML_COVER_HEIGHT = 130 * 3;
+
+static const int ML_COVER_COUNTX = 4;
+static const int ML_COVER_COUNTY = 2;
+
+static const int ML_COVER_BLUR = 4;
 
 MLComposerModel::MLComposerModel(QObject *parent)
     : MLBaseModel(parent)
@@ -40,6 +50,10 @@ QVariant MLComposerModel::itemRoleData(const MLItem *item, const int role) const
         return QVariant::fromValue( composer->getNbTracks() );
     case COMPOSER_NB_WORKS:
         return QVariant::fromValue( composer->getNbWorks() );
+    case COMPOSER_COVER:
+        return getCover(composer, ML_COVER_BLUR);
+    case COMPOSER_COVER_NONBLUR:
+        return getCover(composer, 0);
     default:
         return QVariant();
     }
@@ -52,7 +66,34 @@ QHash<int, QByteArray> MLComposerModel::roleNames() const
         { COMPOSER_NAME, QByteArrayLiteral("name") },
         { COMPOSER_NB_TRACKS, QByteArrayLiteral("nb_tracks") },
         { COMPOSER_NB_WORKS, QByteArrayLiteral("nb_works") },
+        { COMPOSER_COVER, QByteArrayLiteral("cover") },
+        { COMPOSER_COVER_NONBLUR, QByteArrayLiteral("coverNonBlur") },
     };
+}
+
+QString MLComposerModel::getCoverDefault() const
+{
+    return m_coverDefault;
+}
+
+void MLComposerModel::setCoverDefault(const QString& defaultCover)
+{
+    if (m_coverDefault == defaultCover)
+        return;
+    m_coverDefault = defaultCover;
+    emit coverDefaultChanged();
+}
+
+QString MLComposerModel::getCover(const MLComposer* composer, int blur) const
+{
+    /* A mosaic of the covers of this composer's tracks */
+    return MLCustomCover::url(composer->getId()
+                            , QSize(ML_COVER_WIDTH, ML_COVER_HEIGHT)
+                            , m_coverDefault
+                            , ML_COVER_COUNTX
+                            , ML_COVER_COUNTY
+                            , blur
+                            , true);
 }
 
 vlc_ml_sorting_criteria_t MLComposerModel::nameToCriteria(QByteArray name) const

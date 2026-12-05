@@ -30,12 +30,17 @@ class MLConductorModel : public MLBaseModel
 {
     Q_OBJECT
 
+    Q_PROPERTY(QString coverDefault READ getCoverDefault WRITE setCoverDefault
+               NOTIFY coverDefaultChanged FINAL)
+
 public:
     enum Roles
     {
         CONDUCTOR_ID = Qt::UserRole + 1,
         CONDUCTOR_NAME,
         CONDUCTOR_NB_TRACKS,
+        CONDUCTOR_COVER,
+        CONDUCTOR_COVER_NONBLUR,
     };
 
 public:
@@ -44,6 +49,12 @@ public:
 
     QHash<int, QByteArray> roleNames() const override;
 
+    QString getCoverDefault() const;
+    void setCoverDefault(const QString& defaultCover);
+
+signals:
+    void coverDefaultChanged() const;
+
 protected:
     QVariant itemRoleData(const MLItem *item, int role) const override;
 
@@ -51,6 +62,10 @@ protected:
 
 private:
     vlc_ml_sorting_criteria_t nameToCriteria(QByteArray name) const override;
+
+    QString getCover(const MLConductor* conductor, int blur) const;
+
+    QString m_coverDefault;
 
     struct Loader : public MLListCacheLoader::MLOp
     {

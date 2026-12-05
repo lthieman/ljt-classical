@@ -18,6 +18,16 @@
 #include "mlconductormodel.hpp"
 
 #include "mlhelper.hpp"
+#include "mlcustomcover.hpp"
+
+// NOTE: We multiply by 3 to cover most dpi settings.
+static const int ML_COVER_WIDTH  = 260 * 3;
+static const int ML_COVER_HEIGHT = 130 * 3;
+
+static const int ML_COVER_COUNTX = 4;
+static const int ML_COVER_COUNTY = 2;
+
+static const int ML_COVER_BLUR = 4;
 
 MLConductorModel::MLConductorModel(QObject *parent)
     : MLBaseModel(parent)
@@ -38,6 +48,10 @@ QVariant MLConductorModel::itemRoleData(const MLItem *item, const int role) cons
         return QVariant::fromValue( conductor->getName() );
     case CONDUCTOR_NB_TRACKS:
         return QVariant::fromValue( conductor->getNbTracks() );
+    case CONDUCTOR_COVER:
+        return getCover(conductor, ML_COVER_BLUR);
+    case CONDUCTOR_COVER_NONBLUR:
+        return getCover(conductor, 0);
     default:
         return QVariant();
     }
@@ -49,7 +63,34 @@ QHash<int, QByteArray> MLConductorModel::roleNames() const
         { CONDUCTOR_ID, QByteArrayLiteral("id") },
         { CONDUCTOR_NAME, QByteArrayLiteral("name") },
         { CONDUCTOR_NB_TRACKS, QByteArrayLiteral("nb_tracks") },
+        { CONDUCTOR_COVER, QByteArrayLiteral("cover") },
+        { CONDUCTOR_COVER_NONBLUR, QByteArrayLiteral("coverNonBlur") },
     };
+}
+
+QString MLConductorModel::getCoverDefault() const
+{
+    return m_coverDefault;
+}
+
+void MLConductorModel::setCoverDefault(const QString& defaultCover)
+{
+    if (m_coverDefault == defaultCover)
+        return;
+    m_coverDefault = defaultCover;
+    emit coverDefaultChanged();
+}
+
+QString MLConductorModel::getCover(const MLConductor* conductor, int blur) const
+{
+    /* A mosaic of the covers of this conductor's tracks */
+    return MLCustomCover::url(conductor->getId()
+                            , QSize(ML_COVER_WIDTH, ML_COVER_HEIGHT)
+                            , m_coverDefault
+                            , ML_COVER_COUNTX
+                            , ML_COVER_COUNTY
+                            , blur
+                            , true);
 }
 
 vlc_ml_sorting_criteria_t MLConductorModel::nameToCriteria(QByteArray name) const

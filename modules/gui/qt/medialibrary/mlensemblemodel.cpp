@@ -18,6 +18,16 @@
 #include "mlensemblemodel.hpp"
 
 #include "mlhelper.hpp"
+#include "mlcustomcover.hpp"
+
+// NOTE: We multiply by 3 to cover most dpi settings.
+static const int ML_COVER_WIDTH  = 260 * 3;
+static const int ML_COVER_HEIGHT = 130 * 3;
+
+static const int ML_COVER_COUNTX = 4;
+static const int ML_COVER_COUNTY = 2;
+
+static const int ML_COVER_BLUR = 4;
 
 MLEnsembleModel::MLEnsembleModel(QObject *parent)
     : MLBaseModel(parent)
@@ -38,6 +48,10 @@ QVariant MLEnsembleModel::itemRoleData(const MLItem *item, const int role) const
         return QVariant::fromValue( ensemble->getName() );
     case ENSEMBLE_NB_TRACKS:
         return QVariant::fromValue( ensemble->getNbTracks() );
+    case ENSEMBLE_COVER:
+        return getCover(ensemble, ML_COVER_BLUR);
+    case ENSEMBLE_COVER_NONBLUR:
+        return getCover(ensemble, 0);
     default:
         return QVariant();
     }
@@ -49,7 +63,34 @@ QHash<int, QByteArray> MLEnsembleModel::roleNames() const
         { ENSEMBLE_ID, QByteArrayLiteral("id") },
         { ENSEMBLE_NAME, QByteArrayLiteral("name") },
         { ENSEMBLE_NB_TRACKS, QByteArrayLiteral("nb_tracks") },
+        { ENSEMBLE_COVER, QByteArrayLiteral("cover") },
+        { ENSEMBLE_COVER_NONBLUR, QByteArrayLiteral("coverNonBlur") },
     };
+}
+
+QString MLEnsembleModel::getCoverDefault() const
+{
+    return m_coverDefault;
+}
+
+void MLEnsembleModel::setCoverDefault(const QString& defaultCover)
+{
+    if (m_coverDefault == defaultCover)
+        return;
+    m_coverDefault = defaultCover;
+    emit coverDefaultChanged();
+}
+
+QString MLEnsembleModel::getCover(const MLEnsemble* ensemble, int blur) const
+{
+    /* A mosaic of the covers of this ensemble's tracks */
+    return MLCustomCover::url(ensemble->getId()
+                            , QSize(ML_COVER_WIDTH, ML_COVER_HEIGHT)
+                            , m_coverDefault
+                            , ML_COVER_COUNTX
+                            , ML_COVER_COUNTY
+                            , blur
+                            , true);
 }
 
 vlc_ml_sorting_criteria_t MLEnsembleModel::nameToCriteria(QByteArray name) const

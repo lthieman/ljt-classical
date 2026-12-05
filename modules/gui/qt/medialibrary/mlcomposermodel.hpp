@@ -30,6 +30,9 @@ class MLComposerModel : public MLBaseModel
 {
     Q_OBJECT
 
+    Q_PROPERTY(QString coverDefault READ getCoverDefault WRITE setCoverDefault
+               NOTIFY coverDefaultChanged FINAL)
+
 public:
     enum Roles
     {
@@ -37,6 +40,8 @@ public:
         COMPOSER_NAME,
         COMPOSER_NB_TRACKS,
         COMPOSER_NB_WORKS,
+        COMPOSER_COVER,
+        COMPOSER_COVER_NONBLUR,
     };
 
 public:
@@ -45,6 +50,12 @@ public:
 
     QHash<int, QByteArray> roleNames() const override;
 
+    QString getCoverDefault() const;
+    void setCoverDefault(const QString& defaultCover);
+
+signals:
+    void coverDefaultChanged() const;
+
 protected:
     QVariant itemRoleData(const MLItem *item, int role) const override;
 
@@ -52,6 +63,10 @@ protected:
 
 private:
     vlc_ml_sorting_criteria_t nameToCriteria(QByteArray name) const override;
+
+    QString getCover(const MLComposer* composer, int blur) const;
+
+    QString m_coverDefault;
 
     struct Loader : public MLListCacheLoader::MLOp
     {
