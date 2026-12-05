@@ -32,6 +32,7 @@
 #include <medialibrary/IArtist.h>
 #include <medialibrary/IAlbum.h>
 #include <medialibrary/IGenre.h>
+#include <medialibrary/IComposer.h>
 #include <medialibrary/ILabel.h>
 #include <medialibrary/IMediaGroup.h>
 #include <medialibrary/IPlaylist.h>
@@ -388,6 +389,14 @@ bool Convert( const medialibrary::IArtist* input, vlc_ml_artist_t& output )
         return false;
 
     return convertThumbnails( input, output.thumbnails );
+}
+
+bool Convert( const medialibrary::IComposer* input, vlc_ml_composer_t& output )
+{
+    output.i_id = input->id();
+    output.i_nb_tracks = input->nbTracks();
+    output.i_nb_present_tracks = input->nbPresentTracks();
+    return strdup_helper( input->name(), output.psz_name );
 }
 
 bool Convert( const medialibrary::IGenre* input, vlc_ml_genre_t& output )

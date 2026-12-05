@@ -250,6 +250,7 @@ bool Convert( const medialibrary::IShowEpisode* input, vlc_ml_show_episode_t& ou
 bool Convert( const medialibrary::IAlbum* input, vlc_ml_album_t& output );
 bool Convert( const medialibrary::IArtist* input, vlc_ml_artist_t& output );
 bool Convert( const medialibrary::IGenre* input, vlc_ml_genre_t& output );
+bool Convert( const medialibrary::IComposer* input, vlc_ml_composer_t& output );
 bool Convert( const medialibrary::IShow* input, vlc_ml_show_t& output );
 bool Convert( const medialibrary::ILabel* input, vlc_ml_label_t& output );
 bool Convert( const medialibrary::IMediaGroup* input, vlc_ml_group_t& output );

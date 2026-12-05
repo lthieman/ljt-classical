@@ -36,6 +36,7 @@
 #include <medialibrary/IAlbum.h>
 #include <medialibrary/IArtist.h>
 #include <medialibrary/IGenre.h>
+#include <medialibrary/IComposer.h>
 #include <medialibrary/IMetadata.h>
 #include <medialibrary/IShow.h>
 #include <medialibrary/IMediaGroup.h>
@@ -1155,6 +1156,29 @@ int MediaLibrary::List( int listQuery, const vlc_ml_query_params_t* params, va_l
                 query = m_ml->searchGenre( psz_pattern, paramsPtr );
             else
                 query = m_ml->genres( paramsPtr );
+            if ( query == nullptr )
+                return VLC_EGENERIC;
+            *va_arg( args, size_t* ) = query->count();
+            break;
+        }
+        case VLC_ML_LIST_COMPOSERS:
+        {
+            /* Searching composers by name isn't supported yet */
+            if ( psz_pattern != nullptr )
+                return VLC_EGENERIC;
+            auto query = m_ml->composers( paramsPtr );
+            if ( query == nullptr )
+                return VLC_EGENERIC;
+            auto res = ml_convert_list<vlc_ml_composer_list_t, vlc_ml_composer_t>(
+                        query->items( nbItems, offset ) );
+            *va_arg( args, vlc_ml_composer_list_t**) = res;
+            break;
+        }
+        case VLC_ML_COUNT_COMPOSERS:
+        {
+            if ( psz_pattern != nullptr )
+                return VLC_EGENERIC;
+            auto query = m_ml->composers( paramsPtr );
             if ( query == nullptr )
                 return VLC_EGENERIC;
             *va_arg( args, size_t* ) = query->count();
