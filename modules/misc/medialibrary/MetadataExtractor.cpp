@@ -162,6 +162,11 @@ void MetadataExtractor::populateItem( medialibrary::parser::IItem& item, input_i
         if ( psz_conductor == nullptr )
             psz_conductor = vlc_meta_GetExtra( inputItem->p_meta, "CONDUCTOR" );
         item.setMeta( metadata_t::Conductor, emptyStringWrapper( psz_conductor ) );
+
+        const char* psz_ensemble = vlc_meta_GetExtra( inputItem->p_meta, "Ensemble" );
+        if ( psz_ensemble == nullptr )
+            psz_ensemble = vlc_meta_GetExtra( inputItem->p_meta, "ENSEMBLE" );
+        item.setMeta( metadata_t::Ensemble, emptyStringWrapper( psz_ensemble ) );
     }
 
     item.setDuration( MS_FROM_VLC_TICK(inputItem->i_duration) );
