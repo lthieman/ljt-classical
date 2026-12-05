@@ -17,9 +17,8 @@
  *****************************************************************************/
 #include "mlcomposer.hpp"
 
-/* There is no VLC_ML_PARENT_COMPOSER yet, so composers use the unknown type */
 MLComposer::MLComposer(const vlc_ml_composer_t *_data, unsigned int nbWorks)
-    : MLItem( MLItemId( _data->i_id, VLC_ML_PARENT_UNKNOWN ) )
+    : MLItem( MLItemId( _data->i_id, VLC_ML_PARENT_COMPOSER ) )
     , m_name     ( QString::fromUtf8( _data->psz_name ) )
     , m_nbTracks ( (unsigned int)_data->i_nb_present_tracks )
     , m_nbWorks  ( nbWorks )

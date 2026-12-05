@@ -61,6 +61,21 @@ MainViewLoader {
     grid: tableComponent
     emptyLabel: emptyLabelComponent
 
+    // Playing plays all the composer's tracks, work by work
+    MLContextMenu {
+        id: contextMenu
+
+        model: composerModel
+
+        actions: [{
+            "text": qsTr("Play"),
+            "action": contextMenu.addAndPlay
+        }, {
+            "text": qsTr("Enqueue"),
+            "action": contextMenu.enqueue
+        }]
+    }
+
     MLComposerModel {
         id: composerModel
         ml: MediaLib
@@ -134,8 +149,11 @@ MainViewLoader {
 
             preferredHeader: root.header
 
-            // Required by TableViewExt; no right-click menu for composers yet
-            rowContextMenu: null
+            rowContextMenu: contextMenu
+
+            onRightClick: (_, _, globalMousePos) => {
+                contextMenu.popup(selectionModel.selectedIndexes, globalMousePos)
+            }
 
             onActionForSelection: (selection) => {
                 if (selection.length !== 1)

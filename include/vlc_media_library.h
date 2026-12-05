@@ -667,6 +667,8 @@ enum vlc_ml_list_queries
     VLC_ML_COUNT_ENSEMBLES,            /**< arg1 (out): size_t*                                                              */
     VLC_ML_LIST_ENSEMBLE_TRACKS,       /**< arg1: ensemble id; arg2 (out): vlc_ml_media_list_t**                                  */
     VLC_ML_COUNT_ENSEMBLE_TRACKS, /**< arg1: ensemble id; arg2 (out): size_t* */
+    VLC_ML_LIST_COMPOSER_TRACKS,  /**< arg1: composer id; arg2 (out): vlc_ml_media_list_t**                             */
+    VLC_ML_COUNT_COMPOSER_TRACKS, /**< arg1: composer id; arg2 (out): size_t*                                           */
 };
 
 enum vlc_ml_parent_type
@@ -683,6 +685,7 @@ enum vlc_ml_parent_type
     VLC_ML_PARENT_COMPOSER_NO_WORK, /**< A composer's tracks that have no work; the id is the composer's */
     VLC_ML_PARENT_CONDUCTOR,      /**< Classical music conductor */
     VLC_ML_PARENT_ENSEMBLE,      /**< Classical music ensemble */
+    VLC_ML_PARENT_COMPOSER,       /**< Classical music composer: all of their tracks */
 };
 
 enum vlc_ml_control
