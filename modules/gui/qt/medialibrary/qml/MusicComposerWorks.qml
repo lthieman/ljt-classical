@@ -59,6 +59,14 @@ MainViewLoader {
         { text: qsTr("Catalogue number"), criteria: "catalogue" }
     ]
 
+    // A work with a single track has nothing to list: play it right away
+    function openWork(work, reason) {
+        if (work.nb_tracks === 1)
+            MediaLib.addAndPlay(work.id)
+        else
+            showTracksView(work.id, work.title, reason)
+    }
+
     list: tableComponent
     grid: tableComponent
     emptyLabel: emptyLabelComponent
@@ -171,11 +179,11 @@ MainViewLoader {
                 if (selection.length !== 1)
                     return
                 const work = workModel.getDataAt(selection[0])
-                root.showTracksView(work.id, work.title, Qt.TabFocusReason)
+                root.openWork(work, Qt.TabFocusReason)
             }
 
             onItemDoubleClicked: (index, model) => {
-                root.showTracksView(model.id, model.title, Qt.MouseFocusReason)
+                root.openWork(model, Qt.MouseFocusReason)
             }
 
             // Text only: the cover column's play button would treat the
