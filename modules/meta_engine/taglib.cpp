@@ -699,6 +699,16 @@ public:
             m_other = name;
     }
 
+    /* A credit written as "Name (role)", as Picard does in Vorbis comments */
+    void addCredit( const std::string& value )
+    {
+        auto open = value.rfind( " (" );
+        if( open == std::string::npos || value.empty() || value.back() != ')' )
+            return;
+        add( value.substr( open + 2, value.size() - open - 3 ),
+             value.substr( 0, open ) );
+    }
+
     const std::string& get() const
     {
         return m_orchestra.empty() ? m_other : m_orchestra;
@@ -946,12 +956,7 @@ static void ReadMetaFromXiph( Ogg::XiphComment* tag, demux_meta_t* p_demux_meta,
         StringList performers = tag->fieldListMap()["PERFORMER"];
         for( auto it = performers.begin(); it != performers.end(); ++it )
         {
-            std::string value = it->to8Bit( true );
-            auto open = value.rfind( " (" );
-            if( open == std::string::npos || value.empty() || value.back() != ')' )
-                continue;
-            ensembles.add( value.substr( open + 2, value.size() - open - 3 ),
-                           value.substr( 0, open ) );
+            ensembles.addCredit( it->to8Bit( true ) );
         }
         if( !ensembles.get().empty() )
             vlc_meta_SetExtra( p_meta, "PerformerEnsemble", ensembles.get().c_str() );
@@ -1024,6 +1029,7 @@ static void ReadMetaFromMP4( MP4::Tag* tag, demux_meta_t *p_demux_meta, vlc_meta
     SET_EXTRA("\251mvn", "MovementName" );
     SET_EXTRA("----:com.apple.iTunes:CONDUCTOR", "Conductor" );
     SET_EXTRA("----:com.apple.iTunes:MusicBrainz Composer Id", "ComposerMBID" );
+    SET_EXTRA("----:com.apple.iTunes:ENSEMBLE", "Ensemble" );
     if( tag->contains("\251mvi") )
         vlc_meta_SetExtra( p_meta, "MovementNumber", std::to_string( tag->item("\251mvi").toInt() ).c_str() );
     if( tag->contains("\251mvc") )
@@ -1031,6 +1037,38 @@ static void ReadMetaFromMP4( MP4::Tag* tag, demux_meta_t *p_demux_meta, vlc_meta
 
 #undef SET
 #undef SET_EXTRA
+
+    /* Performer credits as freeform atoms, either "PERFORMER" holding
+     * "Name (role)" values or one "PERFORMER:role" atom per role */
+    {
+        static const std::string performerKey = "----:com.apple.iTunes:PERFORMER";
+        EnsemblePicker ensembles;
+#if TAGLIB_VERSION >= VERSION_INT(1, 12, 0)
+        const MP4::ItemMap& items = tag->itemMap();
+#else
+        const MP4::ItemListMap& items = tag->itemListMap();
+#endif
+        for( auto it = items.begin(); it != items.end(); ++it )
+        {
+            const std::string key = it->first.to8Bit( true );
+            if( key.compare( 0, performerKey.size(), performerKey ) != 0 )
+                continue;
+            const StringList values = it->second.toStringList();
+            if( key.size() == performerKey.size() )
+            {
+                for( auto v = values.begin(); v != values.end(); ++v )
+                    ensembles.addCredit( v->to8Bit( true ) );
+            }
+            else if( key[performerKey.size()] == ':' )
+            {
+                const std::string role = key.substr( performerKey.size() + 1 );
+                for( auto v = values.begin(); v != values.end(); ++v )
+                    ensembles.add( role, v->to8Bit( true ) );
+            }
+        }
+        if( !ensembles.get().empty() )
+            vlc_meta_SetExtra( p_meta, "PerformerEnsemble", ensembles.get().c_str() );
+    }
 
     if( tag->contains("cpil") )
         vlc_meta_SetCompilation( p_meta, tag->item("cpil").toBool() ? "1" : "0" );
