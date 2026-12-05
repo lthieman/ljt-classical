@@ -56,6 +56,23 @@ QHash<int, QByteArray> MLWorkModel::roleNames() const
     };
 }
 
+void MLWorkModel::onVlcMlEvent(const MLEvent &event)
+{
+    switch (event.i_type)
+    {
+        /* There are no events for works: when tracks come or go, reload the
+         * list once the library is idle (see MLBaseModel::onVlcMlEvent) */
+        case VLC_ML_EVENT_MEDIA_ADDED:
+        case VLC_ML_EVENT_MEDIA_DELETED:
+            m_need_reset = true;
+            break;
+        default:
+            break;
+    }
+
+    MLBaseModel::onVlcMlEvent(event);
+}
+
 vlc_ml_sorting_criteria_t MLWorkModel::nameToCriteria(QByteArray name) const
 {
     return QHash<QByteArray, vlc_ml_sorting_criteria_t> {

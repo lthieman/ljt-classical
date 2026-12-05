@@ -52,6 +52,7 @@ protected:
     std::unique_ptr<MLListCacheLoader> createMLLoader() const override;
 
 private:
+    void onVlcMlEvent(const MLEvent &event) override;
     vlc_ml_sorting_criteria_t nameToCriteria(QByteArray name) const override;
 
     struct Loader : public MLListCacheLoader::MLOp
