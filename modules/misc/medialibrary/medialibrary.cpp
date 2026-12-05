@@ -37,6 +37,8 @@
 #include <medialibrary/IArtist.h>
 #include <medialibrary/IGenre.h>
 #include <medialibrary/IComposer.h>
+#include <medialibrary/IEnsemble.h>
+#include <medialibrary/IConductor.h>
 #include <medialibrary/IWork.h>
 #include <medialibrary/IMetadata.h>
 #include <medialibrary/IShow.h>
@@ -1220,6 +1222,86 @@ int MediaLibrary::List( int listQuery, const vlc_ml_query_params_t* params, va_l
                 *va_arg( args, size_t* ) = query->count();
             break;
         }
+        case VLC_ML_LIST_CONDUCTORS:
+        {
+            /* Searching by name isn't supported yet */
+            if ( psz_pattern != nullptr )
+                return VLC_EGENERIC;
+            auto query = m_ml->conductors( paramsPtr );
+            if ( query == nullptr )
+                return VLC_EGENERIC;
+            *va_arg( args, vlc_ml_conductor_list_t** ) =
+                    ml_convert_list<vlc_ml_conductor_list_t, vlc_ml_conductor_t>(
+                        query->items( nbItems, offset ) );
+            break;
+        }
+        case VLC_ML_COUNT_CONDUCTORS:
+        {
+            if ( psz_pattern != nullptr )
+                return VLC_EGENERIC;
+            auto query = m_ml->conductors( paramsPtr );
+            if ( query == nullptr )
+                return VLC_EGENERIC;
+            *va_arg( args, size_t* ) = query->count();
+            break;
+        }
+        case VLC_ML_LIST_CONDUCTOR_TRACKS:
+        case VLC_ML_COUNT_CONDUCTOR_TRACKS:
+        {
+            auto entity = m_ml->conductor( va_arg( args, int64_t ) );
+            if ( entity == nullptr || psz_pattern != nullptr )
+                return VLC_EGENERIC;
+            auto query = entity->tracks( paramsPtr );
+            if ( query == nullptr )
+                return VLC_EGENERIC;
+            if ( listQuery == VLC_ML_LIST_CONDUCTOR_TRACKS )
+                *va_arg( args, vlc_ml_media_list_t** ) =
+                        ml_convert_list<vlc_ml_media_list_t, vlc_ml_media_t>(
+                            query->items( nbItems, offset ) );
+            else
+                *va_arg( args, size_t* ) = query->count();
+            break;
+        }
+        case VLC_ML_LIST_ENSEMBLES:
+        {
+            /* Searching by name isn't supported yet */
+            if ( psz_pattern != nullptr )
+                return VLC_EGENERIC;
+            auto query = m_ml->ensembles( paramsPtr );
+            if ( query == nullptr )
+                return VLC_EGENERIC;
+            *va_arg( args, vlc_ml_ensemble_list_t** ) =
+                    ml_convert_list<vlc_ml_ensemble_list_t, vlc_ml_ensemble_t>(
+                        query->items( nbItems, offset ) );
+            break;
+        }
+        case VLC_ML_COUNT_ENSEMBLES:
+        {
+            if ( psz_pattern != nullptr )
+                return VLC_EGENERIC;
+            auto query = m_ml->ensembles( paramsPtr );
+            if ( query == nullptr )
+                return VLC_EGENERIC;
+            *va_arg( args, size_t* ) = query->count();
+            break;
+        }
+        case VLC_ML_LIST_ENSEMBLE_TRACKS:
+        case VLC_ML_COUNT_ENSEMBLE_TRACKS:
+        {
+            auto entity = m_ml->ensemble( va_arg( args, int64_t ) );
+            if ( entity == nullptr || psz_pattern != nullptr )
+                return VLC_EGENERIC;
+            auto query = entity->tracks( paramsPtr );
+            if ( query == nullptr )
+                return VLC_EGENERIC;
+            if ( listQuery == VLC_ML_LIST_ENSEMBLE_TRACKS )
+                *va_arg( args, vlc_ml_media_list_t** ) =
+                        ml_convert_list<vlc_ml_media_list_t, vlc_ml_media_t>(
+                            query->items( nbItems, offset ) );
+            else
+                *va_arg( args, size_t* ) = query->count();
+            break;
+        }
         case VLC_ML_LIST_WORK_TRACKS:
         case VLC_ML_COUNT_WORK_TRACKS:
         {
@@ -2173,6 +2255,10 @@ int MediaLibrary::filterListChildrenQuery( int query, int parentType )
                     return VLC_ML_LIST_WORK_TRACKS;
                 case VLC_ML_PARENT_COMPOSER_NO_WORK:
                     return VLC_ML_LIST_COMPOSER_NO_WORK_TRACKS;
+                case VLC_ML_PARENT_CONDUCTOR:
+                    return VLC_ML_LIST_CONDUCTOR_TRACKS;
+                case VLC_ML_PARENT_ENSEMBLE:
+                    return VLC_ML_LIST_ENSEMBLE_TRACKS;
                 default:
                     vlc_assert_unreachable();
             }
@@ -2199,6 +2285,10 @@ int MediaLibrary::filterListChildrenQuery( int query, int parentType )
                     return VLC_ML_COUNT_WORK_TRACKS;
                 case VLC_ML_PARENT_COMPOSER_NO_WORK:
                     return VLC_ML_COUNT_COMPOSER_NO_WORK_TRACKS;
+                case VLC_ML_PARENT_CONDUCTOR:
+                    return VLC_ML_COUNT_CONDUCTOR_TRACKS;
+                case VLC_ML_PARENT_ENSEMBLE:
+                    return VLC_ML_COUNT_ENSEMBLE_TRACKS;
                 default:
                     vlc_assert_unreachable();
             }

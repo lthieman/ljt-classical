@@ -33,6 +33,8 @@
 #include <medialibrary/IAlbum.h>
 #include <medialibrary/IGenre.h>
 #include <medialibrary/IComposer.h>
+#include <medialibrary/IEnsemble.h>
+#include <medialibrary/IConductor.h>
 #include <medialibrary/IWork.h>
 #include <medialibrary/ILabel.h>
 #include <medialibrary/IMediaGroup.h>
@@ -397,6 +399,22 @@ bool Convert( const medialibrary::IArtist* input, vlc_ml_artist_t& output )
 }
 
 bool Convert( const medialibrary::IComposer* input, vlc_ml_composer_t& output )
+{
+    output.i_id = input->id();
+    output.i_nb_tracks = input->nbTracks();
+    output.i_nb_present_tracks = input->nbPresentTracks();
+    return strdup_helper( input->name(), output.psz_name );
+}
+
+bool Convert( const medialibrary::IConductor* input, vlc_ml_conductor_t& output )
+{
+    output.i_id = input->id();
+    output.i_nb_tracks = input->nbTracks();
+    output.i_nb_present_tracks = input->nbPresentTracks();
+    return strdup_helper( input->name(), output.psz_name );
+}
+
+bool Convert( const medialibrary::IEnsemble* input, vlc_ml_ensemble_t& output )
 {
     output.i_id = input->id();
     output.i_nb_tracks = input->nbTracks();

@@ -356,6 +356,22 @@ typedef struct vlc_ml_composer_t
     size_t i_nb_present_tracks;
 } vlc_ml_composer_t;
 
+typedef struct vlc_ml_conductor_t
+{
+    int64_t i_id;
+    char* psz_name;
+    size_t i_nb_tracks;
+    size_t i_nb_present_tracks;
+} vlc_ml_conductor_t;
+
+typedef struct vlc_ml_ensemble_t
+{
+    int64_t i_id;
+    char* psz_name;
+    size_t i_nb_tracks;
+    size_t i_nb_present_tracks;
+} vlc_ml_ensemble_t;
+
 typedef struct vlc_ml_work_t
 {
     int64_t i_id;
@@ -396,6 +412,18 @@ typedef struct vlc_ml_composer_list_t
     size_t i_nb_items;
     vlc_ml_composer_t p_items[];
 } vlc_ml_composer_list_t;
+
+typedef struct vlc_ml_conductor_list_t
+{
+    size_t i_nb_items;
+    vlc_ml_conductor_t p_items[];
+} vlc_ml_conductor_list_t;
+
+typedef struct vlc_ml_ensemble_list_t
+{
+    size_t i_nb_items;
+    vlc_ml_ensemble_t p_items[];
+} vlc_ml_ensemble_list_t;
 
 typedef struct vlc_ml_work_list_t
 {
@@ -631,6 +659,14 @@ enum vlc_ml_list_queries
     VLC_ML_COUNT_WORK_TRACKS,     /**< arg1: work id; arg2 (out): size_t*                                               */
     VLC_ML_LIST_COMPOSER_NO_WORK_TRACKS,  /**< arg1: composer id; arg2 (out): vlc_ml_media_list_t**                     */
     VLC_ML_COUNT_COMPOSER_NO_WORK_TRACKS, /**< arg1: composer id; arg2 (out): size_t*                                   */
+    VLC_ML_LIST_CONDUCTORS,             /**< arg1 (out): vlc_ml_conductor_list_t**                                          */
+    VLC_ML_COUNT_CONDUCTORS,            /**< arg1 (out): size_t*                                                              */
+    VLC_ML_LIST_CONDUCTOR_TRACKS,       /**< arg1: conductor id; arg2 (out): vlc_ml_media_list_t**                                  */
+    VLC_ML_COUNT_CONDUCTOR_TRACKS, /**< arg1: conductor id; arg2 (out): size_t* */
+    VLC_ML_LIST_ENSEMBLES,             /**< arg1 (out): vlc_ml_ensemble_list_t**                                          */
+    VLC_ML_COUNT_ENSEMBLES,            /**< arg1 (out): size_t*                                                              */
+    VLC_ML_LIST_ENSEMBLE_TRACKS,       /**< arg1: ensemble id; arg2 (out): vlc_ml_media_list_t**                                  */
+    VLC_ML_COUNT_ENSEMBLE_TRACKS, /**< arg1: ensemble id; arg2 (out): size_t* */
 };
 
 enum vlc_ml_parent_type
@@ -645,6 +681,8 @@ enum vlc_ml_parent_type
     VLC_ML_PARENT_PLAYLIST,
     VLC_ML_PARENT_WORK,           /**< Classical music work */
     VLC_ML_PARENT_COMPOSER_NO_WORK, /**< A composer's tracks that have no work; the id is the composer's */
+    VLC_ML_PARENT_CONDUCTOR,      /**< Classical music conductor */
+    VLC_ML_PARENT_ENSEMBLE,      /**< Classical music ensemble */
 };
 
 enum vlc_ml_control
@@ -1074,6 +1112,8 @@ VLC_API void vlc_ml_album_list_release( vlc_ml_album_list_t* p_list );
 VLC_API void vlc_ml_show_list_release( vlc_ml_show_list_t* p_list );
 VLC_API void vlc_ml_genre_list_release( vlc_ml_genre_list_t* p_list );
 VLC_API void vlc_ml_composer_list_release( vlc_ml_composer_list_t* p_list );
+VLC_API void vlc_ml_conductor_list_release( vlc_ml_conductor_list_t* p_list );
+VLC_API void vlc_ml_ensemble_list_release( vlc_ml_ensemble_list_t* p_list );
 VLC_API void vlc_ml_work_list_release( vlc_ml_work_list_t* p_list );
 VLC_API void vlc_ml_group_list_release( vlc_ml_group_list_t* p_list );
 VLC_API void vlc_ml_playlist_list_release( vlc_ml_playlist_list_t* p_list );
@@ -1726,6 +1766,56 @@ static inline size_t vlc_ml_count_composers( vlc_medialibrary_t* p_ml, const vlc
     vlc_assert( p_ml != NULL );
     size_t count;
     if ( vlc_ml_list( p_ml, VLC_ML_COUNT_COMPOSERS, params, &count ) != VLC_SUCCESS )
+        return 0;
+    return count;
+}
+
+/**
+ * @brief vlc_ml_list_conductors List the conductors with at least one present track
+ *
+ * Sorted by name; only b_desc, i_nbResults and i_offset of the query
+ * parameters are used. Use vlc_ml_list_media_of() with VLC_ML_PARENT_CONDUCTOR
+ * for their tracks (grouped by album, then disc and track number).
+ */
+static inline vlc_ml_conductor_list_t* vlc_ml_list_conductors( vlc_medialibrary_t* p_ml, const vlc_ml_query_params_t* params )
+{
+    vlc_assert( p_ml != NULL );
+    vlc_ml_conductor_list_t* res;
+    if ( vlc_ml_list( p_ml, VLC_ML_LIST_CONDUCTORS, params, &res ) != VLC_SUCCESS )
+        return NULL;
+    return res;
+}
+
+static inline size_t vlc_ml_count_conductors( vlc_medialibrary_t* p_ml, const vlc_ml_query_params_t* params )
+{
+    vlc_assert( p_ml != NULL );
+    size_t count;
+    if ( vlc_ml_list( p_ml, VLC_ML_COUNT_CONDUCTORS, params, &count ) != VLC_SUCCESS )
+        return 0;
+    return count;
+}
+
+/**
+ * @brief vlc_ml_list_ensembles List the ensembles with at least one present track
+ *
+ * Sorted by name; only b_desc, i_nbResults and i_offset of the query
+ * parameters are used. Use vlc_ml_list_media_of() with VLC_ML_PARENT_ENSEMBLE
+ * for their tracks (grouped by album, then disc and track number).
+ */
+static inline vlc_ml_ensemble_list_t* vlc_ml_list_ensembles( vlc_medialibrary_t* p_ml, const vlc_ml_query_params_t* params )
+{
+    vlc_assert( p_ml != NULL );
+    vlc_ml_ensemble_list_t* res;
+    if ( vlc_ml_list( p_ml, VLC_ML_LIST_ENSEMBLES, params, &res ) != VLC_SUCCESS )
+        return NULL;
+    return res;
+}
+
+static inline size_t vlc_ml_count_ensembles( vlc_medialibrary_t* p_ml, const vlc_ml_query_params_t* params )
+{
+    vlc_assert( p_ml != NULL );
+    size_t count;
+    if ( vlc_ml_list( p_ml, VLC_ML_COUNT_ENSEMBLES, params, &count ) != VLC_SUCCESS )
         return 0;
     return count;
 }
@@ -2404,6 +2494,8 @@ static inline size_t vlc_ml_count_favorite_folders( vlc_medialibrary_t* p_ml, co
     vlc_ml_show_list_t*: vlc_ml_show_list_release, \
     vlc_ml_genre_list_t*: vlc_ml_genre_list_release, \
     vlc_ml_composer_list_t*: vlc_ml_composer_list_release, \
+    vlc_ml_conductor_list_t*: vlc_ml_conductor_list_release, \
+    vlc_ml_ensemble_list_t*: vlc_ml_ensemble_list_release, \
     vlc_ml_work_list_t*: vlc_ml_work_list_release, \
     vlc_ml_group_list_t*: vlc_ml_group_list_release, \
     vlc_ml_playlist_list_t*: vlc_ml_playlist_list_release, \
@@ -2429,6 +2521,8 @@ static inline void vlc_ml_release( vlc_ml_album_list_t* list ) { vlc_ml_album_li
 static inline void vlc_ml_release( vlc_ml_show_list_t* list ) { vlc_ml_show_list_release( list ); }
 static inline void vlc_ml_release( vlc_ml_genre_list_t* list ) { vlc_ml_genre_list_release( list ); }
 static inline void vlc_ml_release( vlc_ml_composer_list_t* list ) { vlc_ml_composer_list_release( list ); }
+static inline void vlc_ml_release( vlc_ml_conductor_list_t* list ) { vlc_ml_conductor_list_release( list ); }
+static inline void vlc_ml_release( vlc_ml_ensemble_list_t* list ) { vlc_ml_ensemble_list_release( list ); }
 static inline void vlc_ml_release( vlc_ml_work_list_t* list ) { vlc_ml_work_list_release( list ); }
 static inline void vlc_ml_release( vlc_ml_group_list_t* list ) { vlc_ml_group_list_release( list ); }
 static inline void vlc_ml_release( vlc_ml_playlist_list_t* list ) { vlc_ml_playlist_list_release( list ); }

@@ -251,6 +251,8 @@ bool Convert( const medialibrary::IAlbum* input, vlc_ml_album_t& output );
 bool Convert( const medialibrary::IArtist* input, vlc_ml_artist_t& output );
 bool Convert( const medialibrary::IGenre* input, vlc_ml_genre_t& output );
 bool Convert( const medialibrary::IComposer* input, vlc_ml_composer_t& output );
+bool Convert( const medialibrary::IConductor* input, vlc_ml_conductor_t& output );
+bool Convert( const medialibrary::IEnsemble* input, vlc_ml_ensemble_t& output );
 bool Convert( const medialibrary::IWork* input, vlc_ml_work_t& output );
 bool Convert( const medialibrary::IShow* input, vlc_ml_show_t& output );
 bool Convert( const medialibrary::ILabel* input, vlc_ml_label_t& output );
