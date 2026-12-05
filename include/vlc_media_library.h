@@ -625,6 +625,8 @@ enum vlc_ml_list_queries
     VLC_ML_COUNT_COMPOSER_WORKS,  /**< arg1: composer id; arg2 (out): size_t*                                           */
     VLC_ML_LIST_WORK_TRACKS,      /**< arg1: work id; arg2 (out): vlc_ml_media_list_t**                                 */
     VLC_ML_COUNT_WORK_TRACKS,     /**< arg1: work id; arg2 (out): size_t*                                               */
+    VLC_ML_LIST_COMPOSER_NO_WORK_TRACKS,  /**< arg1: composer id; arg2 (out): vlc_ml_media_list_t**                     */
+    VLC_ML_COUNT_COMPOSER_NO_WORK_TRACKS, /**< arg1: composer id; arg2 (out): size_t*                                   */
 };
 
 enum vlc_ml_parent_type
@@ -638,6 +640,7 @@ enum vlc_ml_parent_type
     VLC_ML_PARENT_FOLDER,
     VLC_ML_PARENT_PLAYLIST,
     VLC_ML_PARENT_WORK,           /**< Classical music work */
+    VLC_ML_PARENT_COMPOSER_NO_WORK, /**< A composer's tracks that have no work; the id is the composer's */
 };
 
 enum vlc_ml_control
@@ -1768,6 +1771,30 @@ static inline size_t vlc_ml_count_work_tracks( vlc_medialibrary_t* p_ml, const v
     vlc_assert( p_ml != NULL );
     size_t count;
     if ( vlc_ml_list( p_ml, VLC_ML_COUNT_WORK_TRACKS, params, i_work_id, &count ) != VLC_SUCCESS )
+        return 0;
+    return count;
+}
+
+/**
+ * @brief vlc_ml_list_composer_no_work_tracks List a composer's present tracks that have no work
+ *
+ * Tracks are grouped by album, then sorted by disc and track number.
+ * VLC_ML_SORTING_ALPHA sorts by title instead.
+ */
+static inline vlc_ml_media_list_t* vlc_ml_list_composer_no_work_tracks( vlc_medialibrary_t* p_ml, const vlc_ml_query_params_t* params, int64_t i_composer_id )
+{
+    vlc_assert( p_ml != NULL );
+    vlc_ml_media_list_t* res;
+    if ( vlc_ml_list( p_ml, VLC_ML_LIST_COMPOSER_NO_WORK_TRACKS, params, i_composer_id, &res ) != VLC_SUCCESS )
+        return NULL;
+    return res;
+}
+
+static inline size_t vlc_ml_count_composer_no_work_tracks( vlc_medialibrary_t* p_ml, const vlc_ml_query_params_t* params, int64_t i_composer_id )
+{
+    vlc_assert( p_ml != NULL );
+    size_t count;
+    if ( vlc_ml_list( p_ml, VLC_ML_COUNT_COMPOSER_NO_WORK_TRACKS, params, i_composer_id, &count ) != VLC_SUCCESS )
         return 0;
     return count;
 }

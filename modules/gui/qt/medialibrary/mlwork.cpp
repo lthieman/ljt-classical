@@ -24,6 +24,13 @@ MLWork::MLWork(const vlc_ml_work_t *_data)
 {
 }
 
+MLWork::MLWork(MLItemId id, const QString& title, unsigned int nbTracks)
+    : MLItem( id )
+    , m_title    ( title )
+    , m_nbTracks ( nbTracks )
+{
+}
+
 QString MLWork::getTitle() const
 {
     return m_title;

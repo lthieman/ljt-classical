@@ -29,6 +29,9 @@ class MLWork : public MLItem
 public:
     MLWork(const vlc_ml_work_t * _data);
 
+    /* For the "Other tracks" row of a composer: an entry that isn't a real work */
+    MLWork(MLItemId id, const QString& title, unsigned int nbTracks);
+
     QString getTitle() const;
     unsigned int getNbTracks() const;
 

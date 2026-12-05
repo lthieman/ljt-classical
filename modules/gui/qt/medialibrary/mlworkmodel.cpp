@@ -18,6 +18,7 @@
 #include "mlworkmodel.hpp"
 
 #include "mlhelper.hpp"
+#include "qt.hpp"
 
 MLWorkModel::MLWorkModel(QObject *parent)
     : MLBaseModel(parent)
@@ -65,11 +66,15 @@ MLWorkModel::createMLLoader() const
     return std::make_unique<MLListCacheLoader>(m_mediaLib, std::make_shared<MLWorkModel::Loader>(*this));
 }
 
+/* The list is the composer's works, followed by one "Other tracks" row when
+ * the composer has tracks that belong to no work, so no track is unreachable. */
 size_t MLWorkModel::Loader::count(vlc_medialibrary_t* ml, const vlc_ml_query_params_t* queryParams) const
 {
     if ( m_parent.id <= 0 )
         return 0;
-    return vlc_ml_count_composer_works( ml, queryParams, m_parent.id );
+    const size_t works = vlc_ml_count_composer_works( ml, queryParams, m_parent.id );
+    const bool hasOther = vlc_ml_count_composer_no_work_tracks( ml, nullptr, m_parent.id ) > 0;
+    return works + (hasOther ? 1 : 0);
 }
 
 std::vector<std::unique_ptr<MLItem>>
@@ -77,13 +82,31 @@ MLWorkModel::Loader::load(vlc_medialibrary_t* ml, const vlc_ml_query_params_t* q
 {
     if ( m_parent.id <= 0 )
         return {};
-    ml_unique_ptr<vlc_ml_work_list_t> list(
-        vlc_ml_list_composer_works( ml, queryParams, m_parent.id ) );
-    if ( list == nullptr )
-        return {};
+
     std::vector<std::unique_ptr<MLItem>> res;
-    for( const vlc_ml_work_t& work: ml_range_iterate<vlc_ml_work_t>( list ) )
-        res.emplace_back( std::make_unique<MLWork>( &work ) );
+    const size_t works = vlc_ml_count_composer_works( ml, queryParams, m_parent.id );
+    const size_t offset = queryParams->i_offset;
+    const size_t limit = queryParams->i_nbResults; /* 0: no limit */
+
+    if ( offset < works )
+    {
+        ml_unique_ptr<vlc_ml_work_list_t> list(
+            vlc_ml_list_composer_works( ml, queryParams, m_parent.id ) );
+        if ( list != nullptr )
+            for( const vlc_ml_work_t& work: ml_range_iterate<vlc_ml_work_t>( list ) )
+                res.emplace_back( std::make_unique<MLWork>( &work ) );
+    }
+
+    /* The extra row sits right after the last work, whatever the sort order */
+    const bool windowReachesEnd = limit == 0 || offset + limit > works;
+    if ( windowReachesEnd )
+    {
+        const size_t other = vlc_ml_count_composer_no_work_tracks( ml, nullptr, m_parent.id );
+        if ( other > 0 )
+            res.emplace_back( std::make_unique<MLWork>(
+                MLItemId( m_parent.id, VLC_ML_PARENT_COMPOSER_NO_WORK ),
+                qtr( "Other tracks" ), (unsigned int)other ) );
+    }
     return res;
 }
 
