@@ -352,6 +352,15 @@ typedef struct vlc_ml_composer_t
     size_t i_nb_present_tracks;
 } vlc_ml_composer_t;
 
+typedef struct vlc_ml_work_t
+{
+    int64_t i_id;
+    int64_t i_composer_id;
+    char* psz_title;
+    size_t i_nb_tracks;
+    size_t i_nb_present_tracks;
+} vlc_ml_work_t;
+
 typedef struct vlc_ml_media_list_t
 {
     size_t i_nb_items;
@@ -381,6 +390,12 @@ typedef struct vlc_ml_composer_list_t
     size_t i_nb_items;
     vlc_ml_composer_t p_items[];
 } vlc_ml_composer_list_t;
+
+typedef struct vlc_ml_work_list_t
+{
+    size_t i_nb_items;
+    vlc_ml_work_t p_items[];
+} vlc_ml_work_list_t;
 
 typedef struct vlc_ml_group_list_t
 {
@@ -602,6 +617,8 @@ enum vlc_ml_list_queries
     /* Classical music */
     VLC_ML_LIST_COMPOSERS,        /**< arg1 (out): vlc_ml_composer_list_t**                                             */
     VLC_ML_COUNT_COMPOSERS,       /**< arg1 (out): size_t*                                                              */
+    VLC_ML_LIST_COMPOSER_WORKS,   /**< arg1: composer id; arg2 (out): vlc_ml_work_list_t**                              */
+    VLC_ML_COUNT_COMPOSER_WORKS,  /**< arg1: composer id; arg2 (out): size_t*                                           */
 };
 
 enum vlc_ml_parent_type
@@ -1043,6 +1060,7 @@ VLC_API void vlc_ml_album_list_release( vlc_ml_album_list_t* p_list );
 VLC_API void vlc_ml_show_list_release( vlc_ml_show_list_t* p_list );
 VLC_API void vlc_ml_genre_list_release( vlc_ml_genre_list_t* p_list );
 VLC_API void vlc_ml_composer_list_release( vlc_ml_composer_list_t* p_list );
+VLC_API void vlc_ml_work_list_release( vlc_ml_work_list_t* p_list );
 VLC_API void vlc_ml_group_list_release( vlc_ml_group_list_t* p_list );
 VLC_API void vlc_ml_playlist_list_release( vlc_ml_playlist_list_t* p_list );
 VLC_API void vlc_ml_folder_list_release( vlc_ml_folder_list_t* p_list );
@@ -1699,6 +1717,30 @@ static inline size_t vlc_ml_count_composers( vlc_medialibrary_t* p_ml, const vlc
 }
 
 /**
+ * @brief vlc_ml_list_composer_works List a composer's works with at least one present track
+ *
+ * Works are sorted by title, numbers in natural order; only b_desc,
+ * i_nbResults and i_offset of the query parameters are used.
+ */
+static inline vlc_ml_work_list_t* vlc_ml_list_composer_works( vlc_medialibrary_t* p_ml, const vlc_ml_query_params_t* params, int64_t i_composer_id )
+{
+    vlc_assert( p_ml != NULL );
+    vlc_ml_work_list_t* res;
+    if ( vlc_ml_list( p_ml, VLC_ML_LIST_COMPOSER_WORKS, params, i_composer_id, &res ) != VLC_SUCCESS )
+        return NULL;
+    return res;
+}
+
+static inline size_t vlc_ml_count_composer_works( vlc_medialibrary_t* p_ml, const vlc_ml_query_params_t* params, int64_t i_composer_id )
+{
+    vlc_assert( p_ml != NULL );
+    size_t count;
+    if ( vlc_ml_list( p_ml, VLC_ML_COUNT_COMPOSER_WORKS, params, i_composer_id, &count ) != VLC_SUCCESS )
+        return 0;
+    return count;
+}
+
+/**
  * @brief vlc_ml_list_artists
  * @param p_ml an initialized medialibrary instance
  * @param params Query parameters, or NULL for the default
@@ -2299,6 +2341,7 @@ static inline size_t vlc_ml_count_favorite_folders( vlc_medialibrary_t* p_ml, co
     vlc_ml_show_list_t*: vlc_ml_show_list_release, \
     vlc_ml_genre_list_t*: vlc_ml_genre_list_release, \
     vlc_ml_composer_list_t*: vlc_ml_composer_list_release, \
+    vlc_ml_work_list_t*: vlc_ml_work_list_release, \
     vlc_ml_group_list_t*: vlc_ml_group_list_release, \
     vlc_ml_playlist_list_t*: vlc_ml_playlist_list_release, \
     vlc_ml_folder_list_t*: vlc_ml_folder_list_release, \
@@ -2323,6 +2366,7 @@ static inline void vlc_ml_release( vlc_ml_album_list_t* list ) { vlc_ml_album_li
 static inline void vlc_ml_release( vlc_ml_show_list_t* list ) { vlc_ml_show_list_release( list ); }
 static inline void vlc_ml_release( vlc_ml_genre_list_t* list ) { vlc_ml_genre_list_release( list ); }
 static inline void vlc_ml_release( vlc_ml_composer_list_t* list ) { vlc_ml_composer_list_release( list ); }
+static inline void vlc_ml_release( vlc_ml_work_list_t* list ) { vlc_ml_work_list_release( list ); }
 static inline void vlc_ml_release( vlc_ml_group_list_t* list ) { vlc_ml_group_list_release( list ); }
 static inline void vlc_ml_release( vlc_ml_playlist_list_t* list ) { vlc_ml_playlist_list_release( list ); }
 static inline void vlc_ml_release( vlc_ml_folder_list_t* list ) { vlc_ml_folder_list_release( list ); }

@@ -651,6 +651,7 @@ vlc_ml_album_list_release
 vlc_ml_show_list_release
 vlc_ml_genre_list_release
 vlc_ml_composer_list_release
+vlc_ml_work_list_release
 vlc_ml_group_list_release
 vlc_ml_playlist_list_release
 vlc_ml_folder_list_release
