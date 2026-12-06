@@ -41,9 +41,9 @@ VLCSystray::VLCSystray(MainCtx* ctx, QObject* parent)
 
     QIcon iconVLC;
     if( m_ctx->useXmasCone() )
-        iconVLC = QIcon::fromTheme( "vlc-xmas", QIcon( ":/logo/vlc128-xmas.png" ) );
+        iconVLC = QIcon( ":/logo/vlc128-xmas.png" );
     else
-        iconVLC = QIcon::fromTheme( "vlc", QIcon( ":/logo/vlc256.png" ) );
+        iconVLC = QIcon( ":/logo/vlc256.png" );
 
     setIcon(iconVLC);
     setToolTip( qtr( "VLC media player" ));
