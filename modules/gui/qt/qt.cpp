@@ -1266,7 +1266,9 @@ static void *Thread( void *obj )
         /* Not QIcon::fromTheme("vlc"): an installed VLC would win with its cone */
         app.setWindowIcon( QIcon( ":/logo/vlc256.png" ) );
 
-    app.setDesktopFileName( PACKAGE );
+    /* Not PACKAGE ("vlc"): the desktop would match the window to an installed
+     * VLC's launcher and show its cone in the dock */
+    app.setDesktopFileName( QStringLiteral("ljt-classical") );
 
     DialogErrorModel::getInstance( p_intf );
     VLCDialogModel::getInstance( p_intf );
