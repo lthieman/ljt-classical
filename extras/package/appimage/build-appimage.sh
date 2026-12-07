@@ -32,7 +32,9 @@ find "$APPDIR/usr/bin" -type f -exec strip --strip-unneeded {} + 2>/dev/null || 
 # Pull in every shared library the binary and all plugins need, plus Qt.
 export QML_SOURCES_PATHS=${QML_SOURCES_PATHS:-}
 # SVG icons (icon engine) are loaded dynamically, so name them explicitly
-export EXTRA_QT_PLUGINS=${EXTRA_QT_PLUGINS:-'iconengines;imageformats;svg'}
+export EXTRA_QT_PLUGINS=${EXTRA_QT_PLUGINS:-'iconengines;imageformats;svg;wayland-decoration-client;wayland-graphics-integration-client;wayland-shell-integration'}
+# Wayland-only sessions (no XWayland) need Qt's Wayland platform plugins too
+export EXTRA_PLATFORM_PLUGINS=${EXTRA_PLATFORM_PLUGINS:-'libqwayland-generic.so;libqwayland-egl.so'}
 export NO_STRIP=1
 PLUGINS=$(find "$APPDIR/usr/lib/vlc/plugins" -name '*.so' | sed 's/^/--library=/' | tr '\n' ' ')
 ${LINUXDEPLOY:-linuxdeploy} --appdir "$APPDIR" --plugin qt $PLUGINS \
