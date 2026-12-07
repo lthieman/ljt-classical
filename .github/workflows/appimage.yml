@@ -1,0 +1,51 @@
+# Builds the LJT-Classical AppImage (see extras/package/appimage/README.md).
+# - every push to classical/main that touches packaging, and manual runs: artifact only
+# - tag v*: also published as a GitHub release asset
+name: AppImage
+
+on:
+  push:
+    branches: [classical/main]
+    tags: ['v*']
+    paths: ['extras/package/appimage/**', '.github/workflows/appimage.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write   # to attach the AppImage to a release on tag builds
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vlc
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/medialibrary
+          ref: classical/main
+          path: medialibrary
+      - name: Build AppImage (Ubuntu 22.04 container, Qt 6.8)
+        env:
+          WORK: ${{ github.workspace }}/work
+          MEDIALIBRARY_DIR: ${{ github.workspace }}/medialibrary
+          CONTAINER_ENGINE: podman
+        run: vlc/extras/package/appimage/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LJT-Classical-x86_64.AppImage
+          path: work/out/*.AppImage
+          if-no-files-found: error
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd work/out
+          sha256sum *.AppImage > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes \
+            --title "LJT-Classical $GITHUB_REF_NAME" *.AppImage SHA256SUMS \
+            || gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber *.AppImage SHA256SUMS
