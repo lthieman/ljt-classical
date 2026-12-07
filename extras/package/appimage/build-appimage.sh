@@ -25,8 +25,15 @@ install -m755 "$HERE/AppRun" "$APPDIR/AppRun"
 cp "$PREFIX/share/applications/ljt-classical.desktop" "$APPDIR/"
 cp "$PREFIX/share/icons/hicolor/256x256/apps/ljt-classical.png" "$APPDIR/"
 
+# Shrink: debug symbols make the Qt plugin alone ~280 MB.
+find "$APPDIR/usr/lib" -name '*.so*' -type f -exec strip --strip-unneeded {} + 2>/dev/null || true
+find "$APPDIR/usr/bin" -type f -exec strip --strip-unneeded {} + 2>/dev/null || true
+
 # Pull in every shared library the binary and all plugins need, plus Qt.
 export QML_SOURCES_PATHS=${QML_SOURCES_PATHS:-}
+# SVG icons (icon engine) are loaded dynamically, so name them explicitly
+export EXTRA_QT_PLUGINS=${EXTRA_QT_PLUGINS:-'iconengines;imageformats;svg'}
+export NO_STRIP=1
 PLUGINS=$(find "$APPDIR/usr/lib/vlc/plugins" -name '*.so' | sed 's/^/--library=/' | tr '\n' ' ')
 ${LINUXDEPLOY:-linuxdeploy} --appdir "$APPDIR" --plugin qt $PLUGINS \
     --desktop-file "$APPDIR/ljt-classical.desktop" --icon-file "$APPDIR/ljt-classical.png"
