@@ -1,0 +1,37 @@
+#!/bin/sh
+# Build an LJT-Classical AppImage from a private-prefix install.
+#
+#   PREFIX=/opt/ljt-classical extras/package/appimage/build-appimage.sh
+#
+# Needs linuxdeploy, linuxdeploy-plugin-qt and appimagetool on PATH (or set
+# LINUXDEPLOY=... APPIMAGETOOL=...). For wide distro compatibility build the
+# install AND run this script inside an OLD distro container (e.g. Ubuntu
+# 22.04 / Debian 12): an AppImage only runs on systems whose glibc is at
+# least as new as the one it was built on.
+set -eu
+PREFIX=${PREFIX:?set PREFIX to the private install prefix}
+HERE=$(cd "$(dirname "$0")" && pwd)
+OUT=${OUT:-$PWD}
+APPDIR=$(mktemp -d)/LJT-Classical.AppDir
+trap 'rm -rf "$(dirname "$APPDIR")"' EXIT
+
+mkdir -p "$APPDIR/usr"
+cp -a "$PREFIX/bin" "$PREFIX/lib" "$PREFIX/libexec" "$PREFIX/share" "$APPDIR/usr/"
+# Not needed at run time
+rm -rf "$APPDIR/usr/include" "$APPDIR/usr/lib/pkgconfig" "$APPDIR/usr/share/man"
+find "$APPDIR/usr/lib" -name '*.la' -delete
+
+install -m755 "$HERE/AppRun" "$APPDIR/AppRun"
+cp "$PREFIX/share/applications/ljt-classical.desktop" "$APPDIR/"
+cp "$PREFIX/share/icons/hicolor/256x256/apps/ljt-classical.png" "$APPDIR/"
+
+# Pull in every shared library the binary and all plugins need, plus Qt.
+export QML_SOURCES_PATHS=${QML_SOURCES_PATHS:-}
+PLUGINS=$(find "$APPDIR/usr/lib/vlc/plugins" -name '*.so' | sed 's/^/--library=/' | tr '\n' ' ')
+${LINUXDEPLOY:-linuxdeploy} --appdir "$APPDIR" --plugin qt $PLUGINS \
+    --desktop-file "$APPDIR/ljt-classical.desktop" --icon-file "$APPDIR/ljt-classical.png"
+
+# Regenerate the plugin cache for the bundled plugins.
+LD_LIBRARY_PATH="$APPDIR/usr/lib" "$APPDIR/usr/libexec/vlc/vlc-cache-gen" "$APPDIR/usr/lib/vlc/plugins" || true
+
+ARCH=${ARCH:-$(uname -m)} ${APPIMAGETOOL:-appimagetool} "$APPDIR" "$OUT/LJT-Classical-$(uname -m).AppImage"
