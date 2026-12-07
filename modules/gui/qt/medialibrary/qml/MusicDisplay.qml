@@ -34,37 +34,37 @@ Widgets.PageLoader {
     AccessibleCompat.id: "musicDisplay"
 
     pageModel: [{
-            displayText: qsTr("Artists"),
-            name: "artists",
+            displayText: qsTr("Composers"),
+            name: "composers",
             default: true,
-            url: "qrc:///qt/qml/VLC/MediaLibrary/MusicArtistsDisplay.qml"
+            url: "qrc:///qt/qml/VLC/MediaLibrary/MusicComposersDisplay.qml"
+        }, {
+            displayText: qsTr("Genres"),
+            name: "genres",
+            url: "qrc:///qt/qml/VLC/MediaLibrary/MusicGenresDisplay.qml"
         }, {
             displayText: qsTr("Albums"),
             name: "albums",
             url: "qrc:///qt/qml/VLC/MediaLibrary/MusicAlbumsDisplay.qml"
         }, {
-            displayText: qsTr("Tracks"),
-            name: "tracks" ,
-            url: "qrc:///qt/qml/VLC/MediaLibrary/MusicTracksDisplay.qml"
-        }, {
-            displayText: qsTr("Genres"),
-            name: "genres" ,
-            url: "qrc:///qt/qml/VLC/MediaLibrary/MusicGenresDisplay.qml"
-        }, {
-            displayText: qsTr("Composers"),
-            name: "composers" ,
-            url: "qrc:///qt/qml/VLC/MediaLibrary/MusicComposersDisplay.qml"
+            displayText: qsTr("Artists"),
+            name: "artists",
+            url: "qrc:///qt/qml/VLC/MediaLibrary/MusicArtistsDisplay.qml"
         }, {
             displayText: qsTr("Conductors"),
-            name: "conductors" ,
+            name: "conductors",
             url: "qrc:///qt/qml/VLC/MediaLibrary/MusicConductorsDisplay.qml"
         }, {
             displayText: qsTr("Ensembles"),
-            name: "ensembles" ,
+            name: "ensembles",
             url: "qrc:///qt/qml/VLC/MediaLibrary/MusicEnsemblesDisplay.qml"
         }, {
+            displayText: qsTr("Tracks"),
+            name: "tracks",
+            url: "qrc:///qt/qml/VLC/MediaLibrary/MusicTracksDisplay.qml"
+        }, {
             displayText: qsTr("Playlists"),
-            name: "playlists" ,
+            name: "playlists",
             url: "qrc:///qt/qml/VLC/MediaLibrary/MusicPlaylistsDisplay.qml"
         }
     ]
