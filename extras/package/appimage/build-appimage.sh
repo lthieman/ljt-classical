@@ -40,6 +40,15 @@ PLUGINS=$(find "$APPDIR/usr/lib/vlc/plugins" -name '*.so' | sed 's/^/--library=/
 ${LINUXDEPLOY:-linuxdeploy} --appdir "$APPDIR" --plugin qt $PLUGINS \
     --desktop-file "$APPDIR/ljt-classical.desktop" --icon-file "$APPDIR/ljt-classical.png"
 
+# linuxdeploy-plugin-qt does not pick up Qt's Wayland shell/decoration/graphics
+# plugins by name, so copy them (and let linuxdeploy resolve their libraries).
+QTPLUGINS=$("${QMAKE:-qmake6}" -query QT_INSTALL_PLUGINS)
+for d in wayland-shell-integration wayland-decoration-client wayland-graphics-integration-client; do
+    if [ -d "$QTPLUGINS/$d" ] && [ -d "$APPDIR/usr/plugins/platforms" ]; then
+        mkdir -p "$APPDIR/usr/plugins/$d" && cp -a "$QTPLUGINS/$d/." "$APPDIR/usr/plugins/$d/"
+    fi
+done
+
 # Regenerate the plugin cache for the bundled plugins.
 LD_LIBRARY_PATH="$APPDIR/usr/lib" "$APPDIR/usr/libexec/vlc/vlc-cache-gen" "$APPDIR/usr/lib/vlc/plugins" || true
 
