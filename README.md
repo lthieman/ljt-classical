@@ -41,8 +41,8 @@ The development branch of this repository is also `classical/main`.
 ## Install
 
 An **AppImage** for Linux x86_64 (glibc 2.35 or newer) is built by
-[GitHub Actions](https://github.com/lthieman/vlc/actions/workflows/appimage.yml) and attached to
-[releases](https://github.com/lthieman/vlc/releases) once a release is tagged. Download it, then:
+[GitHub Actions](https://github.com/lthieman/ljt-classical/actions/workflows/appimage.yml) and attached to
+[releases](https://github.com/lthieman/ljt-classical/releases) once a release is tagged. Download it, then:
 
 ```
 chmod +x LJT-Classical-x86_64.AppImage
@@ -57,18 +57,18 @@ Requirements and tested distributions are in
 Needs both repositories side by side:
 
 ```
-git clone -b classical/main https://github.com/lthieman/vlc.git
+git clone -b classical/main https://github.com/lthieman/ljt-classical.git
 git clone -b classical/main https://github.com/lthieman/medialibrary.git
 ```
 
-- **AppImage in one command** (Podman or Docker): `vlc/extras/package/appimage/build.sh`
+- **AppImage in one command** (Podman or Docker): `ljt-classical/extras/package/appimage/build.sh`
 - **Private-prefix install, no root needed beyond the prefix:**
 
 ```
 P=/opt/ljt-classical
 meson setup ml-build medialibrary --prefix=$P --libdir=lib --buildtype=release -Dlibvlc=disabled -Dtests=disabled
 ninja -C ml-build install
-cd vlc && ./bootstrap && mkdir build && cd build
+cd ljt-classical && ./bootstrap && mkdir build && cd build
 ../configure --prefix=$P --enable-medialibrary PKG_CONFIG_PATH=$P/lib/pkgconfig
 make -j"$(nproc)" && make install      # then run $P/bin/ljt-classical
 ```
