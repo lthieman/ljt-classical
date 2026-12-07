@@ -136,6 +136,10 @@ static char *config_GetHomeDir (void)
     return NULL;
 }
 
+/* LJT-Classical keeps its settings, library and cache apart from VLC's: a
+ * VLC (or a different database model) sharing these folders would clash. */
+#define APP_DIR_NAME "ljt-classical"
+
 static char *config_GetAppDir (const char *xdg_name, const char *xdg_default)
 {
     char *psz_dir;
@@ -147,14 +151,14 @@ static char *config_GetAppDir (const char *xdg_name, const char *xdg_default)
     const char *home = getenv (var);
     if (home != NULL)
     {
-        if (asprintf (&psz_dir, "%s/vlc", home) == -1)
+        if (asprintf (&psz_dir, "%s/" APP_DIR_NAME, home) == -1)
             psz_dir = NULL;
         return psz_dir;
     }
 
     char *psz_home = config_GetHomeDir ();
     if( psz_home == NULL
-     || asprintf( &psz_dir, "%s/%s/vlc", psz_home, xdg_default ) == -1 )
+     || asprintf( &psz_dir, "%s/%s/" APP_DIR_NAME, psz_home, xdg_default ) == -1 )
         psz_dir = NULL;
     free (psz_home);
     return psz_dir;
