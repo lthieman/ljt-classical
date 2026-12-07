@@ -1,140 +1,89 @@
-# VLC media player
+# LJT-Classical
 
-**VLC** is a libre and open source **media player** and **multimedia engine**,
-focused on **playing everything**, and **running everywhere**.
+**LJT-Classical** is a music player built for **classical music**. It is a fork of
+[VLC](https://www.videolan.org/vlc/) (4.0 development branch) with a media library that
+understands how classical music is actually organised: **composer → work → movement →
+recording**, with **conductors** and **ensembles** as first-class browsing categories.
 
-**VLC** can play most multimedia files, discs, streams, devices and is also able to
-convert, encode, **stream** and manipulate streams into numerous formats.
+It is **not stock VLC**. It is an independent, unofficial fork and is **not affiliated with
+or endorsed by VideoLAN**. It keeps VLC's playback engine, so it still plays practically any
+audio or video file, but the library and interface are reorganised around classical music.
 
-VLC is used by many over the world, on numerous platforms, for very different use cases.
+> Status: early and under active development, tested on Linux only. Expect rough edges.
 
-The **engine of VLC** can be embedded into 3rd party applications, and is called *libVLC*.
+## What is different from VLC
 
-**VLC** is part of the [VideoLAN project](https://videolan.org) and
-is developed and supported by a community of volunteers.
+- **Classical-aware library.** Reads composer, work, movement name/number, conductor and
+  ensemble tags (ID3, Vorbis/FLAC and MP4) and builds a composer → work → recording hierarchy
+  in the media library. Titles of the form "Work: Movement" are understood too.
+- **Browse by** Composers, Genres, Albums, Artists, Conductors, Ensembles, Tracks and
+  Playlists; Music comes first in the sidebar.
+- **Works sorted the way musicians expect:** by catalogue number (Op., BWV, K., D., ...),
+  with movements ordered by Roman numerals, and works grouped into categories (Symphonies,
+  Concertos, Chamber music, Sonatas, Piano & solo, Variations, Orchestral, Vocal, Sacred &
+  choral, Opera & ballet).
+- **Shuffle by work.** Shuffling the play queue keeps the movements of each work together
+  and in order, and shuffles the works. New tracks added to the queue are shuffled in and
+  the queue reshuffles on each repeat pass.
+- **Play queue and playlist tools:** *Add to a playlist* and *Play / Enqueue* on works,
+  categories, composers, conductors and ensembles; a *Clear queue* button; working play
+  buttons on playlist thumbnails.
+- **Its own identity:** name, icons and artwork are LJT-Classical's, and it uses its own
+  settings, library and cache folders (`~/.config/ljt-classical`,
+  `~/.local/share/ljt-classical`, `~/.cache/ljt-classical`) and its own program and desktop
+  file names (`ljt-classical`), so it can sit next to a regular VLC without touching its
+  data.
 
-The VideoLAN project was started at the university [École Centrale Paris](https://www.centralesupelec.fr/) who
-relicensed VLC under the GPLv2 license in February 2001. Since then, VLC has
-been downloaded **billions** of times.
+The medialibrary changes live in a companion repository:
+[lthieman/medialibrary](https://github.com/lthieman/medialibrary) (branch `classical/main`).
+The development branch of this repository is also `classical/main`.
 
-## License
+## Install
 
-**VLC** is released under the GPLv2 *(or later)* license.
-*On some platforms, it is de facto GPLv3, because of the licenses of dependencies*.
+An **AppImage** for Linux x86_64 (glibc 2.35 or newer) is built by
+[GitHub Actions](https://github.com/lthieman/vlc/actions/workflows/appimage.yml) and attached to
+[releases](https://github.com/lthieman/vlc/releases) once a release is tagged. Download it, then:
 
-**libVLC**, the engine is released under the LGPLv2 *(or later)* license. \
-This allows embedding the engine in 3rd party applications, while letting them to be licensed under other licenses.
-
-# Platforms
-
-VLC is available for the following platforms:
-- [Windows] *(from 7 and later, including UWP platforms and all versions of Windows 10)*
-- [macOS] *(10.10 and later)*
-- [GNU/Linux] and affiliated
-- [BSD] and affiliated
-- [Android] *(4.2 and later)*, including Android TV and Android Auto
-- [iOS] *(9 and later)*, including AppleTV and iPadOS
-- Haiku, OS/2 and a few others.
-
-[Windows]: https://www.videolan.org/vlc/download-windows.html
-[macOS]: https://www.videolan.org/vlc/download-macosx.html
-[GNU/Linux]: https://www.videolan.org/vlc/#download
-[BSD]: https://www.videolan.org/vlc/download-freebsd.html
-[Android]: https://www.videolan.org/vlc/download-android.html
-[iOS]: https://www.videolan.org/vlc/download-ios.html
-
-Not all platforms receive the same amount of care, due to our limited resources.
-
-**Nota Bene**: The [Android app](https://code.videolan.org/videolan/vlc-android/) and
-the [iOS app](https://code.videolan.org/videolan/vlc-ios/) are located in different repositories
-than the main one.
-
-# Contributing & Community
-
-**VLC** is maintained by a community of people, and VideoLAN is not paying any of them.\
-The community is composed of developers, helpers, maintainers, designers and writers that want
-this open source project to thrive.
-
-The main development of VLC is done in the C language, but this repository also contains
-plenty of C++, Obj-C, asm and Rust.
-
-Other repositories linked to vlc are done in languages including Kotlin/Java [(Android)](https://code.videolan.org/videolan/vlc-android/),
-Swift [(iOS)](https://code.videolan.org/videolan/vlc-ios/), and C# [(libVLCSharp)](https://code.videolan.org/videolan/libvlcsharp/).
-
-We need help with the following tasks:
-- Coding
-- Packaging for Windows, macOS and Linux distributions
-- Technical writing for the documentation
-- Design
-- Support
-- Community management and communication.
-
-Please contribute :)
-
-We are on IRC. You can find us on the **#videolan** channel on *[Libera.chat]*.
-
-[Libera.chat]: https://libera.chat
-
-## Contributions
-
-Contributions are now done through Merge Requests on our [GitLab repository](https://code.videolan.org/videolan/vlc/).
-
-CI and discussions should be resolved before a Merge Request can be merged.
-
-# libVLC
-
-**libVLC** is an embeddable engine for 3rd party applications and frameworks.
-
-It runs on the same platforms as VLC *(and sometimes on more)* and can provide playback,
-streaming and conversion of multimedia files and streams.
-
-
-**libVLC** has numerous bindings for other languages, such as C++, Python and C#.
-
-# Support
-
-## Links
-
-Some useful links that might help you:
-
-- [VLC web site](https://www.videolan.org/vlc/)
-- [Support](https://www.videolan.org/support/)
-- [Forums](https://forum.videolan.org/)
-- [Wiki](https://wiki.videolan.org/)
-- [Developer's Corner](https://wiki.videolan.org/Developers_Corner)
-- [VLC hacking guide](https://wiki.videolan.org/Hacker_Guide)
-- [Bugtracker](https://code.videolan.org/videolan/vlc/-/issues)
-- [VideoLAN web site](https://www.videolan.org/)
-
-## Source Code sitemap
 ```
-ABOUT-NLS          - Notes on the Free Translation Project.
-AUTHORS            - VLC authors.
-COPYING            - The GPL license.
-COPYING.LIB        - The LGPL license.
-INSTALL            - Installation and building instructions.
-NEWS               - Important modifications between the releases.
-README             - Project summary.
-THANKS             - VLC contributors.
-
-bin/               - VLC binaries.
-bindings/          - libVLC bindings to other languages.
-compat/            - compatibility library for operating systems missing
-                     essential functionalities.
-contrib/           - Facilities for retrieving external libraries and building
-                     them for systems that don't have the right versions.
-doc/               - Miscellaneous documentation.
-extras/analyser    - Code analyser and editor specific files.
-extras/buildsystem - Different build system specific files.
-extras/misc        - Files that don't fit in the other extras/ categories.
-extras/package     - VLC packaging specific files such as spec files.
-extras/tools/      - Facilities for retrieving external building tools needed
-                     for systems that don't have the right versions.
-include/           - Header files.
-lib/               - libVLC source code.
-modules/           - VLC plugins and modules. Most of the code is here.
-po/                - VLC translations.
-share/             - Common resource files.
-src/               - libvlccore source code.
-test/              - Testing system.
+chmod +x LJT-Classical-x86_64.AppImage
+./LJT-Classical-x86_64.AppImage
 ```
+
+Requirements and tested distributions are in
+[extras/package/appimage/README.md](extras/package/appimage/README.md).
+
+## Build from source
+
+Needs both repositories side by side:
+
+```
+git clone -b classical/main https://github.com/lthieman/vlc.git
+git clone -b classical/main https://github.com/lthieman/medialibrary.git
+```
+
+- **AppImage in one command** (Podman or Docker): `vlc/extras/package/appimage/build.sh`
+- **Private-prefix install, no root needed beyond the prefix:**
+
+```
+P=/opt/ljt-classical
+meson setup ml-build medialibrary --prefix=$P --libdir=lib --buildtype=release -Dlibvlc=disabled -Dtests=disabled
+ninja -C ml-build install
+cd vlc && ./bootstrap && mkdir build && cd build
+../configure --prefix=$P --enable-medialibrary PKG_CONFIG_PATH=$P/lib/pkgconfig
+make -j"$(nproc)" && make install      # then run $P/bin/ljt-classical
+```
+
+Qt 6.8 or newer and the usual VLC build dependencies are required; see
+[README.VLC.md](README.VLC.md) and the upstream documentation for the full list.
+
+## Relationship to VLC, license and trademarks
+
+LJT-Classical is built on **VLC media player**, a project of the
+[VideoLAN](https://www.videolan.org) community, and keeps its history and copyright notices.
+The upstream README is preserved as [README.VLC.md](README.VLC.md); the upstream source is at
+<https://code.videolan.org/videolan/vlc>. Changes made here are **not** submitted upstream
+unless stated otherwise, so please do not report problems with this fork to VideoLAN.
+
+Licensing is unchanged: the application is released under the **GPLv2 (or later)**
+([COPYING](COPYING)) and libVLC under the **LGPLv2 (or later)** ([COPYING.LIB](COPYING.LIB)).
+"VLC" and the VLC cone are trademarks of VideoLAN; LJT-Classical does not use the cone.
