@@ -20,6 +20,9 @@
 # include "config.h"
 #endif
 
+#include <algorithm>
+#include <unordered_set>
+#include <vector>
 #include "playlist_controller.hpp"
 #include "playlist_controller_p.hpp"
 #include <vlc_player.h>
@@ -521,6 +524,60 @@ PlaylistController::remove(const QVector<PlaylistItem> &items, ssize_t indexHint
                                          rawItems.size(), indexHint);
     if (ret != VLC_SUCCESS)
         throw std::bad_alloc();
+}
+
+QVector<PlaylistItem>
+PlaylistController::items() const
+{
+    Q_D(const PlaylistController);
+    vlc_playlist_locker locker(d->m_playlist);
+    const size_t count = vlc_playlist_Count(d->m_playlist);
+    QVector<PlaylistItem> res;
+    res.reserve(count);
+    for (size_t i = 0; i < count; ++i)
+        res.push_back(PlaylistItem(vlc_playlist_Get(d->m_playlist, i)));
+    return res;
+}
+
+void
+PlaylistController::reorder(const QVector<PlaylistItem> &wanted)
+{
+    Q_D(PlaylistController);
+    vlc_playlist_locker locker(d->m_playlist);
+
+    const size_t count = vlc_playlist_Count(d->m_playlist);
+    std::vector<vlc_playlist_item_t *> cur;
+    cur.reserve(count);
+    for (size_t i = 0; i < count; ++i)
+        cur.push_back(vlc_playlist_Get(d->m_playlist, i));
+
+    /* Complete target order: the wanted items still in the queue, then the others */
+    std::unordered_set<vlc_playlist_item_t *> inQueue(cur.begin(), cur.end());
+    std::vector<vlc_playlist_item_t *> target;
+    target.reserve(count);
+    for (const PlaylistItem &item : wanted)
+        if (inQueue.erase(item.raw()) > 0)
+            target.push_back(item.raw());
+    for (vlc_playlist_item_t *item : cur)
+        if (inQueue.count(item) > 0)
+            target.push_back(item);
+
+    /* Move whole runs of items that are already next to each other (a plain
+     * contiguous slice move: vlc_playlist_RequestMove does not support
+     * arbitrary permutations). */
+    for (size_t i = 0; i < count; ++i)
+    {
+        if (cur[i] == target[i])
+            continue;
+        size_t from = i + 1;
+        while (cur[from] != target[i])
+            ++from;
+        size_t run = 1;
+        while (i + run < count && from + run < count && cur[from + run] == target[i + run])
+            ++run;
+        vlc_playlist_Move(d->m_playlist, from, run, i);
+        std::rotate(cur.begin() + i, cur.begin() + from, cur.begin() + from + run);
+    }
 }
 
 void

@@ -133,6 +133,13 @@ public:
     void remove(const QVector<PlaylistItem> &, ssize_t indexHint);
 
     Q_INVOKABLE void shuffle();
+
+    /* The items of the queue, as they are now */
+    QVector<PlaylistItem> items() const;
+
+    /* Puts the queue in the given order (items by value). Items that are no
+     * longer in the queue are ignored, new ones stay at the end. */
+    void reorder(const QVector<PlaylistItem> &wanted);
     void sort(const QVector<vlc_playlist_sort_criterion> &);
 
     Q_INVOKABLE void sort(SortKey key, SortOrder order);

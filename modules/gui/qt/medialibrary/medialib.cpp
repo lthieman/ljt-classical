@@ -21,7 +21,14 @@
 #include "playlist/playlist_controller.hpp"
 #include "util/shared_input_item.hpp"
 
+#include <algorithm>
+#include <QScopeGuard>
+#include <random>
+#include <string>
+#include <unordered_set>
 #include <utility>
+#include <map>
+#include <tuple>
 #include <vector>
 
 #include <QQmlEngine>
@@ -38,6 +45,44 @@ MediaLib::MediaLib(qt_intf_t *_intf, vlc::playlist::PlaylistController* playlist
     m_event_cb.reset( vlc_ml_event_register_callback( m_ml, MediaLib::onMediaLibraryEvent,
                                                       this ) );
     m_runner = new ThreadRunner();
+
+    m_lastQueueCount = m_playlistController->count();
+
+    connect(m_playlistController, &vlc::playlist::PlaylistController::countChanged, this, [this](int count) {
+        const bool added = count > m_lastQueueCount;
+        m_lastQueueCount = count;
+        if (!m_queueShuffled)
+            return;
+        if (count == 0)
+        {
+            // An emptied queue has no order to go back to
+            m_queueShuffled = false;
+            m_orderBeforeShuffle.clear();
+            emit queueShuffledChanged();
+        }
+        else if (added)
+        {
+            // New tracks go to the end of the saved order, and are shuffled in
+            std::unordered_set<vlc_playlist_item_t*> known;
+            for (const PlaylistItem& item : std::as_const(m_orderBeforeShuffle))
+                known.insert(item.raw());
+            for (const PlaylistItem& item : m_playlistController->items())
+                if (!known.count(item.raw()))
+                    m_orderBeforeShuffle.push_back(item);
+            m_passReshuffled = false;
+            shuffleQueue(ShuffleScope::Upcoming);
+        }
+    });
+
+    // Repeat all: reshuffle the next pass while the last work is playing
+    connect(m_playlistController, &vlc::playlist::PlaylistController::currentIndexChanged, this, [this](ssize_t index) {
+        if (index < m_lastQueueIndex)
+            m_passReshuffled = false; // a new pass has begun (or the user jumped back)
+        m_lastQueueIndex = static_cast<int>(index);
+        if (m_queueShuffled && !m_passReshuffled
+            && m_playlistController->getRepeatMode() == vlc::playlist::PlaylistController::PLAYBACK_REPEAT_ALL)
+            shuffleQueue(ShuffleScope::PassEnd);
+    });
 }
 
 MediaLib::~MediaLib()
@@ -185,6 +230,205 @@ void MediaLib::addAndPlay(const MLItemId & itemId, const QStringList &options )
     });
 
 
+}
+
+void MediaLib::shuffleQueueByWork()
+{
+    shuffleQueue(ShuffleScope::All);
+}
+
+void MediaLib::shuffleQueue(ShuffleScope scope)
+{
+    // One at a time: remember the strongest request made meanwhile
+    if (m_shuffleBusy)
+    {
+        m_pendingShuffle = m_pendingShuffle ? std::max(*m_pendingShuffle, scope) : scope;
+        return;
+    }
+
+    const QVector<PlaylistItem> items = m_playlistController->items();
+    if (items.size() < 2)
+        return;
+    const int currentIndex = [&] {
+        const int index = m_playlistController->currentIndex();
+        return index < items.size() ? index : -1;
+    }();
+
+    auto mrls = std::make_shared<std::vector<std::string>>();
+    mrls->reserve(items.size());
+    for (const auto& item : items)
+    {
+        input_item_t* input = item.inputItem();
+        char* uri = input ? input_item_GetURI(input) : nullptr;
+        mrls->emplace_back(uri ? uri : "");
+        free(uri);
+    }
+
+    struct Ctx { std::vector<QueueTrackInfo> info; };
+    const auto cache = m_queueInfoCache;
+    m_shuffleBusy = true;
+
+    runOnMLThread<Ctx>(this,
+    //ML thread
+    [mrls, cache](vlc_medialibrary_t* ml, Ctx& ctx) {
+        ctx.info.resize(mrls->size());
+        for (size_t i = 0; i < mrls->size(); ++i)
+        {
+            const std::string& mrl = (*mrls)[i];
+            if (mrl.empty())
+                continue;
+            const auto cached = cache.constFind(QString::fromStdString(mrl));
+            if (cached != cache.constEnd())
+            {
+                ctx.info[i] = *cached;
+                continue;
+            }
+            ml_unique_ptr<vlc_ml_media_t> media(vlc_ml_get_media_by_mrl(ml, mrl.c_str()));
+            if (!media || media->i_work_id <= 0)
+                continue;
+            QueueTrackInfo& info = ctx.info[i];
+            info.work = media->i_work_id;
+            if (media->i_subtype == VLC_ML_MEDIA_SUBTYPE_ALBUMTRACK)
+            {
+                info.album = media->album_track.i_album_id;
+                info.disc = media->album_track.i_disc_nb;
+                info.track = media->album_track.i_track_nb;
+            }
+        }
+    },
+    //UI thread
+    [this, items, mrls, scope, currentIndex](quint64, Ctx& ctx) {
+        const auto done = qScopeGuard([this] {
+            m_shuffleBusy = false;
+            if (m_pendingShuffle)
+            {
+                const ShuffleScope next = *m_pendingShuffle;
+                m_pendingShuffle.reset();
+                shuffleQueue(next);
+            }
+        });
+
+        for (size_t i = 0; i < mrls->size(); ++i)
+            if (!(*mrls)[i].empty())
+                m_queueInfoCache.insert(QString::fromStdString((*mrls)[i]), ctx.info[i]);
+
+        const int count = items.size();
+        // Items of one work of one recording share a key; any other item is alone
+        using Key = std::pair<int64_t, int64_t>;
+        const auto keyOf = [&ctx](int i) {
+            return ctx.info[i].work > 0 ? Key{ctx.info[i].work, ctx.info[i].album}
+                                        : Key{-1 - i, 0};
+        };
+        const bool currentHasWork = currentIndex >= 0 && ctx.info[currentIndex].work > 0;
+
+        // The part of the queue that is shuffled: [first, last)
+        int first = 0;
+        int last = count;
+        bool pinCurrentWork = false; // the rest of the current work goes first
+        if (scope == ShuffleScope::Upcoming && currentIndex >= 0)
+        {
+            first = currentIndex + 1;
+            pinCurrentWork = currentHasWork;
+        }
+        else if (scope == ShuffleScope::PassEnd)
+        {
+            if (currentIndex < 0)
+                return;
+            // Only when the current work is the last one of the queue
+            const Key currentKey = keyOf(currentIndex);
+            for (int i = currentIndex + 1; i < count; ++i)
+                if (keyOf(i) != currentKey)
+                    return;
+            int start = currentIndex;
+            while (currentHasWork && start > 0 && keyOf(start - 1) == currentKey)
+                --start;
+            last = start;
+            if (last < 2)
+                return;
+            m_passReshuffled = true;
+        }
+        if (last - first < 1)
+            return;
+
+        // Movements keep the recording's order (disc, track) when it is known,
+        // the current queue order otherwise
+        const auto sortMembers = [&ctx](std::vector<int>& members) {
+            if (members.size() < 2)
+                return;
+            const bool ordered = std::all_of(members.begin(), members.end(),
+                                             [&ctx](int i) { return ctx.info[i].track > 0; });
+            if (ordered)
+                std::stable_sort(members.begin(), members.end(), [&ctx](int a, int b) {
+                    return std::tie(ctx.info[a].disc, ctx.info[a].track)
+                         < std::tie(ctx.info[b].disc, ctx.info[b].track);
+                });
+        };
+
+        std::vector<std::vector<int>> groups;
+        std::vector<int> pinned;
+        std::map<Key, size_t> groupOfKey;
+        const Key currentKey = currentIndex >= 0 ? keyOf(currentIndex) : Key{};
+        for (int i = first; i < last; ++i)
+        {
+            if (pinCurrentWork && keyOf(i) == currentKey)
+            {
+                pinned.push_back(i);
+                continue;
+            }
+            const Key key = keyOf(i);
+            const auto it = groupOfKey.find(key);
+            if (it == groupOfKey.end())
+            {
+                groupOfKey.emplace(key, groups.size());
+                groups.push_back({i});
+            }
+            else
+                groups[it->second].push_back(i);
+        }
+        sortMembers(pinned);
+        for (auto& group : groups)
+            sortMembers(group);
+
+        std::mt19937 rng{std::random_device{}()};
+        std::shuffle(groups.begin(), groups.end(), rng);
+
+        QVector<PlaylistItem> wanted;
+        wanted.reserve(count);
+        for (int i = 0; i < first; ++i)
+            wanted.push_back(items[i]);
+        for (int i : pinned)
+            wanted.push_back(items[i]);
+        for (const auto& group : groups)
+            for (int i : group)
+                wanted.push_back(items[i]);
+        for (int i = last; i < count; ++i)
+            wanted.push_back(items[i]);
+
+        // Items by value: keeps working if the queue changed in the meantime
+        m_playlistController->reorder(wanted);
+    });
+}
+
+void MediaLib::toggleQueueShuffle()
+{
+    if (m_queueShuffled)
+    {
+        m_playlistController->reorder(m_orderBeforeShuffle);
+        m_orderBeforeShuffle.clear();
+    }
+    else
+    {
+        // The work-aware shuffle replaces the random playback order
+        if (m_playlistController->isRandom())
+            m_playlistController->setRandom(false);
+        m_orderBeforeShuffle = m_playlistController->items();
+        m_queueInfoCache.clear();
+        m_lastQueueCount = m_orderBeforeShuffle.size();
+        m_passReshuffled = false;
+        shuffleQueueByWork();
+    }
+    m_queueShuffled = !m_queueShuffled;
+    emit queueShuffledChanged();
 }
 
 void MediaLib::addAndPlay(const QString& mrl, const QStringList &options)

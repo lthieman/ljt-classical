@@ -214,7 +214,7 @@ T.Pane {
 
                     Navigation.parentItem: root
                     Navigation.leftItem: sort
-                    Navigation.rightItem: clearButton
+                    Navigation.rightItem: shuffleButton
                     Navigation.downItem: listView
 
                     Connections {
@@ -224,6 +224,31 @@ T.Pane {
                             searchBox.retract()
                         }
                     }
+                }
+
+                Widgets.IconToolButton {
+                    id: shuffleButton
+
+                    font.pixelSize: VLCStyle.icon_banner
+
+                    text: VLCIcons.shuffle
+                    description: qsTr("Shuffle the play queue (the movements of a work stay together)")
+
+                    AccessibleCompat.id: "playqueueShuffle"
+
+                    enabled: MainPlaylistController.count > 1
+
+                    onClicked: {
+                        if (MainCtx.mediaLibraryAvailable)
+                            MainCtx.mediaLibrary.shuffleQueueByWork()
+                        else
+                            MainPlaylistController.shuffle()
+                    }
+
+                    Navigation.parentItem: root
+                    Navigation.leftItem: searchBox
+                    Navigation.rightItem: clearButton
+                    Navigation.downItem: listView
                 }
 
                 Widgets.IconToolButton {
@@ -241,7 +266,7 @@ T.Pane {
                     onClicked: MainPlaylistController.clear()
 
                     Navigation.parentItem: root
-                    Navigation.leftItem: searchBox
+                    Navigation.leftItem: shuffleButton
                     Navigation.downItem: listView
                 }
             }

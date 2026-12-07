@@ -18,6 +18,7 @@
 import QtQuick
 
 
+import VLC.MainInterface
 import VLC.Widgets as Widgets
 import VLC.Style
 import VLC.Playlist
@@ -26,9 +27,18 @@ import VLC.Util
 Widgets.IconToolButton {
     id: randomBtn
 
-    checked: MainPlaylistController.random
+    // With the media library, random shuffles the queue by work (the movements
+    // of a work stay together) and a second click restores the previous order
+    readonly property bool _byWork: MainCtx.mediaLibraryAvailable
+
+    checked: _byWork ? MainCtx.mediaLibrary.queueShuffled : MainPlaylistController.random
     text: VLCIcons.shuffle
-    onClicked: MainPlaylistController.toggleRandom()
+    onClicked: {
+        if (_byWork)
+            MainCtx.mediaLibrary.toggleQueueShuffle()
+        else
+            MainPlaylistController.toggleRandom()
+    }
     description: qsTr("Random")
 
     AccessibleCompat.id: "randomButton"

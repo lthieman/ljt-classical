@@ -17,12 +17,15 @@
  *****************************************************************************/
 #pragma once
 #include <QQuickItem>
+#include <QHash>
 
 #include <memory>
+#include <optional>
 
 #include "qt.hpp"
 #include "mlthreadpool.hpp"
 #include "mlqmltypes.hpp"
+#include "playlist/playlist_item.hpp"
 
 namespace vlc {
 namespace playlist {
@@ -41,6 +44,7 @@ public:
     Q_PROPERTY(int  parsingProgress READ parsingProgress NOTIFY parsingProgressChanged FINAL)
     Q_PROPERTY(QString discoveryEntryPoint READ discoveryEntryPoint NOTIFY discoveryEntryPointChanged FINAL)
     Q_PROPERTY(bool idle READ idle NOTIFY idleChanged FINAL)
+    Q_PROPERTY(bool queueShuffled READ queueShuffled NOTIFY queueShuffledChanged FINAL)
 
 public:
     MediaLib(qt_intf_t* _intf, vlc::playlist::PlaylistController* playlistController, QObject* _parent = nullptr );
@@ -57,6 +61,17 @@ public:
     Q_INVOKABLE void addAndPlay(const QString& mrl, const QStringList &options = {});
     Q_INVOKABLE void addAndPlay(const QUrl& mrl, const QStringList &options = {});
     Q_INVOKABLE void addAndPlay(const QVariantList&itemIdList, const QStringList &options = {});
+
+    /* Shuffles the play queue, keeping the tracks of a classical work (of the
+     * same recording) together and in order: the works are shuffled, not their
+     * movements. Tracks without a work are shuffled one by one. */
+    Q_INVOKABLE void shuffleQueueByWork();
+
+    /* The "Random" button: shuffles the queue by work and remembers the
+     * previous order, a second call puts the queue back in that order. This
+     * replaces the random playback order, which knows nothing about works. */
+    Q_INVOKABLE void toggleQueueShuffle();
+    bool queueShuffled() const { return m_queueShuffled; }
     Q_INVOKABLE void insertIntoPlaylist(size_t index, const QVariantList &itemIds /*QList<MLParentId>*/, const QStringList &options = {});
 
     Q_INVOKABLE void reload();
@@ -172,6 +187,7 @@ signals:
     void discoveryEntryPointChanged( QString entryPoint );
     void discoveryPendingChanged( bool state );
     void idleChanged();
+    void queueShuffledChanged();
 
 private:
     static void onMediaLibraryEvent( void* data, const vlc_ml_event_t* event );
@@ -179,6 +195,29 @@ private:
 private:
     qt_intf_t* m_intf;
     vlc::playlist::PlaylistController* m_playlistController = nullptr;
+    bool m_queueShuffled = false;
+    QVector<PlaylistItem> m_orderBeforeShuffle;
+
+    // Shuffle by work: what the library knows about a queue item
+    struct QueueTrackInfo
+    {
+        int64_t work = 0;
+        int64_t album = 0;
+        int disc = 0;
+        int track = 0;
+    };
+    // Which part of the queue is shuffled. Upcoming: what follows the current
+    // track (new tracks are shuffled in); PassEnd: what precedes the current
+    // work when it is the last one, so the next pass (repeat all) is reshuffled.
+    enum class ShuffleScope { PassEnd, Upcoming, All };
+    void shuffleQueue(ShuffleScope scope);
+
+    QHash<QString, QueueTrackInfo> m_queueInfoCache;
+    bool m_shuffleBusy = false;
+    std::optional<ShuffleScope> m_pendingShuffle;
+    int m_lastQueueCount = 0;
+    int m_lastQueueIndex = -1;
+    bool m_passReshuffled = false;
 
     bool m_idle = false;
     bool m_discoveryPending = false;

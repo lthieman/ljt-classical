@@ -1217,7 +1217,11 @@ void PlaylistContextMenu::popup(int selectedIndex, QPoint pos )
         action = m_menu->addAction( qtr("Shuffle the play queue") );
         action->setIcon(ColorizedSvgIcon::colorizedIconForWidget(":/menu/ic_fluent_arrow_shuffle.svg", m_menu.get()));
         connect(action, &QAction::triggered, this, [this]( ) {
-            m_controler->shuffle();
+            // Works stay together when the library knows about them
+            if (m_ctx && m_ctx->hasMediaLibrary())
+                m_ctx->getMediaLibrary()->shuffleQueueByWork();
+            else
+                m_controler->shuffle();
         });
 
         if (m_proxyModel)
