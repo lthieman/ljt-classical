@@ -28,3 +28,6 @@ separate from any installed VLC.
 
 Tested: Ubuntu 22.04 (X11 and pure Wayland), Fedora (X11), Arch (X11), in containers
 with software rendering and a dummy audio device.
+
+Re-test on several distros with `extras/package/appimage/test-distros.sh <AppImage>`
+(podman/docker + a graphical session; installs only the host libraries listed above).
