@@ -498,6 +498,12 @@ MainViewLoader {
 
                 titleCover_radius: (isMusic) ? VLCStyle.trackListAlbumCover_radius
                                              : VLCStyle.listAlbumCover_radius
+
+                // Play button over the thumbnail: play the whole playlist
+                onPlayClicked: model => {
+                    if (model?.id)
+                        MediaLib.addAndPlay(model.id)
+                }
             }
         }
     }
