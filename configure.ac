@@ -5332,6 +5332,13 @@ AM_COND_IF([HAVE_DARWIN], [
   ])
 ])
 
+dnl LJT-Classical installs under its own names so that it can live next to a
+dnl stock VLC: vlc -> ljt-classical, cvlc -> ljt-classical-cvlc, etc.
+dnl (Not on Windows/Darwin, whose packaging expects the VLC file names.)
+AS_CASE([$host_os], [mingw*|cygwin*|darwin*|os2*], [], [
+  program_transform_name="${program_transform_name};s:^vlc\\(-wrapper\\)\\{0,1\\}\$\$:ljt-classical\\1:;s:^\\(c\\|r\\|s\\|q\\|n\\)vlc\$\$:ljt-classical-\\1vlc:"
+])
+
 dnl Generate makefiles
 AC_OUTPUT
 

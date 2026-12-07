@@ -56,17 +56,17 @@ LUA_MODULES_PKGDATA = \
 
 desktopdir = $(datadir)/applications
 if KDE_SOLID
-desktop_DATA = vlc.desktop vlc-openbd.desktop vlc-opendvd.desktop vlc-openvcd.desktop vlc-opencda.desktop
+desktop_DATA = ljt-classical.desktop ljt-classical-openbd.desktop ljt-classical-opendvd.desktop ljt-classical-openvcd.desktop ljt-classical-opencda.desktop
 appdatadir = $(datarootdir)/metainfo
 appdata_DATA = org.videolan.vlc.appdata.xml
 endif
 
-EXTRA_DIST += vlc.desktop.in vlc.desktop.mimetypes
-EXTRA_DIST += vlc-openbd.desktop.in vlc-opendvd.desktop.in vlc-openvcd.desktop.in vlc-opencda.desktop.in
+EXTRA_DIST += ljt-classical.desktop.in ljt-classical.desktop.mimetypes
+EXTRA_DIST += ljt-classical-openbd.desktop.in ljt-classical-opendvd.desktop.in ljt-classical-openvcd.desktop.in ljt-classical-opencda.desktop.in
 CLEANFILES += $(desktop_DATA) $(appdata_DATA)
 
 %.desktop: %.desktop.in $(top_builddir)/config.status
-	$(AM_V_GEN)mimetypes="$$(sed 's/\s*#.*$$//g' $(srcdir)/vlc.desktop.mimetypes | $(EGREP) -v '^$$' | tr "\n" ';')"; \
+	$(AM_V_GEN)mimetypes="$$(sed 's/\s*#.*$$//g' $(srcdir)/ljt-classical.desktop.mimetypes | $(EGREP) -v '^$$' | tr "\n" ';')"; \
 	sed \
 		-e 's,\@bindir\@,$(bindir),g' \
 		 -e "s,\@MIMETYPES\@,$$mimetypes,g" < "$<" > tmp-$@
@@ -88,16 +88,11 @@ icons256dir = $(iconsdatadir)/256x256/apps
 
 if !HAVE_WIN32
 dist_pkgdata_DATA = icons/vlc.ico
-dist_icons16_DATA = icons/16x16/vlc.png icons/16x16/vlc.xpm
-dist_icons32_DATA = icons/32x32/vlc.png icons/32x32/vlc.xpm \
-			icons/32x32/vlc-xmas.xpm \
-			icons/32x32/vlc-aprilfools.xpm
-dist_icons48_DATA = icons/48x48/vlc.png icons/48x48/vlc-xmas.png \
-			icons/48x48/vlc-aprilfools.png
-dist_icons128_DATA = icons/128x128/vlc.png icons/128x128/vlc-xmas.png \
-                     icons/128x128/vlc-kb.png \
-                     icons/128x128/vlc-aprilfools.png
-dist_icons256_DATA = icons/256x256/vlc.png
+dist_icons16_DATA = icons/16x16/ljt-classical.png
+dist_icons32_DATA = icons/32x32/ljt-classical.png
+dist_icons48_DATA = icons/48x48/ljt-classical.png
+dist_icons128_DATA = icons/128x128/ljt-classical.png
+dist_icons256_DATA = icons/256x256/ljt-classical.png
 
 nobase_dist_pkgdata_SCRIPTS = \
 	utils/audio-vlc-default.sh \
@@ -278,10 +273,10 @@ EXTRA_DIST += \
 	$(NULL)
 
 DIST_solid = \
-	solid/vlc-openbd.desktop \
-	solid/vlc-opencda.desktop \
-	solid/vlc-opendvd.desktop \
-	solid/vlc-openvcd.desktop
+	solid/ljt-classical-openbd.desktop \
+	solid/ljt-classical-opencda.desktop \
+	solid/ljt-classical-opendvd.desktop \
+	solid/ljt-classical-openvcd.desktop
 
 EXTRA_DIST += \
         hrtfs/dodeca_and_7channel_3DSL_HRTF.sofa

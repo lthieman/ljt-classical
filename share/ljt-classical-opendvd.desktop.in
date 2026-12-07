@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Name=LJT-Classical media player (DVD)
+NoDisplay=true
+Exec=@bindir@/ljt-classical --started-from-file dvd://%f
+Icon=ljt-classical
+Terminal=false
+Type=Application
+MimeType=x-content/video-dvd

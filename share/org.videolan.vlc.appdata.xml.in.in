@@ -3,7 +3,7 @@
 
 <component type="desktop-application">
     <id>org.videolan.vlc</id>
-    <launchable type="desktop-id">vlc.desktop</launchable>
+    <launchable type="desktop-id">ljt-classical.desktop</launchable>
     <metadata_license>CC0-1.0</metadata_license>
     <name>VLC</name>
     <summary>VLC media player, the open-source multimedia player</summary>
