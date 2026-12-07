@@ -32,6 +32,11 @@ vlc_CPPFLAGS = $(AM_CPPFLAGS)
 if !HAVE_WIN32
 vlc_SOURCES = vlc.c override.c
 vlc_LDADD += $(LIBDL)
+if HAVE_LINUX
+# Find libvlc/libvlccore next to the binary: a private prefix (e.g.
+# /opt/ljt-classical) keeps working without LD_LIBRARY_PATH, even if moved.
+vlc_LDFLAGS = -Wl,-rpath,'$$ORIGIN/../lib'
+endif
 else
 vlc_SOURCES = winvlc.c
 EXTRA_vlc_DEPENDENCIES = vlc_win32_rc.$(OBJEXT)

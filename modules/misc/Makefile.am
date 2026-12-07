@@ -150,6 +150,11 @@ libmedialibrary_plugin_la_SOURCES = \
 libmedialibrary_plugin_la_CXXFLAGS = $(AM_CXXFLAGS) $(MEDIALIBRARY_CFLAGS)
 libmedialibrary_plugin_la_LIBADD = $(MEDIALIBRARY_LIBS)
 libmedialibrary_plugin_la_LDFLAGS = $(AM_LDFLAGS) $(misc_RPATH)
+if HAVE_LINUX
+# libmedialibrary lives in $(libdir), three levels above this plugin: keep the
+# install relocatable (lib/vlc/plugins/misc -> lib).
+libmedialibrary_plugin_la_LDFLAGS += -Wl,-rpath,'$$ORIGIN/../../..'
+endif
 EXTRA_LTLIBRARIES += libmedialibrary_plugin.la
 misc_PLUGINS += $(LTLIBmedialibrary)
 
