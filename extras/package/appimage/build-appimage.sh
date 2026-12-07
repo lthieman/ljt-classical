@@ -31,8 +31,8 @@ find "$APPDIR/usr/bin" -type f -exec strip --strip-unneeded {} + 2>/dev/null || 
 
 # Pull in every shared library the binary and all plugins need, plus Qt.
 export QML_SOURCES_PATHS=${QML_SOURCES_PATHS:-}
-# SVG icons (icon engine) are loaded dynamically, so name them explicitly
-export EXTRA_QT_PLUGINS=${EXTRA_QT_PLUGINS:-'iconengines;imageformats;svg;wayland-decoration-client;wayland-graphics-integration-client;wayland-shell-integration'}
+# SVG icons (icon engine) are loaded dynamically, so name the module explicitly
+export EXTRA_QT_MODULES=${EXTRA_QT_MODULES:-'svg'}
 # Wayland-only sessions (no XWayland) need Qt's Wayland platform plugins too
 export EXTRA_PLATFORM_PLUGINS=${EXTRA_PLATFORM_PLUGINS:-'libqwayland-generic.so;libqwayland-egl.so'}
 export NO_STRIP=1
@@ -40,8 +40,9 @@ PLUGINS=$(find "$APPDIR/usr/lib/vlc/plugins" -name '*.so' | sed 's/^/--library=/
 ${LINUXDEPLOY:-linuxdeploy} --appdir "$APPDIR" --plugin qt $PLUGINS \
     --desktop-file "$APPDIR/ljt-classical.desktop" --icon-file "$APPDIR/ljt-classical.png"
 
-# linuxdeploy-plugin-qt does not pick up Qt's Wayland shell/decoration/graphics
-# plugins by name, so copy them (and let linuxdeploy resolve their libraries).
+# linuxdeploy-plugin-qt does not deploy Qt's Wayland shell/decoration/graphics
+# plugins, neither via EXTRA_QT_MODULES=waylandclient nor EXTRA_PLATFORM_PLUGINS
+# (tried), so copy them (and let linuxdeploy resolve their libraries).
 QTPLUGINS=$("${QMAKE:-qmake6}" -query QT_INSTALL_PLUGINS)
 for d in wayland-shell-integration wayland-decoration-client wayland-graphics-integration-client; do
     if [ -d "$QTPLUGINS/$d" ] && [ -d "$APPDIR/usr/plugins/platforms" ]; then
