@@ -145,6 +145,43 @@ private:
         m_model->componentComplete();
     }
 
+    // The rows expected with a media library: Music is above Video and only
+    // one entry can be opened at a time (the sub-items of Music are listed
+    // here, in the order of the menu).
+    bool verifyRows(bool musicOpened, bool videoOpened, int line)
+    {
+        struct Row { const char* title; NodeState state; };
+        std::vector<Row> rows;
+        rows.push_back({"Home", Leaf});
+        rows.push_back({"Music", musicOpened ? Opened : Closed});
+        if (musicOpened)
+            for (const char* title : {"Composers", "Genres", "Albums", "Artists",
+                                      "Conductors", "Ensembles", "Tracks", "Playlists"})
+                rows.push_back({title, Leaf});
+        rows.push_back({"Video", videoOpened ? Opened : Closed});
+        if (videoOpened)
+            for (const char* title : {"All", "Playlists"})
+                rows.push_back({title, Leaf});
+        rows.push_back({"Browse", Leaf});
+        rows.push_back({"Discover", Closed});
+
+        if (!QTest::qCompare(m_model->rowCount(), int(rows.size()),
+                             "m_model->rowCount()", "expected rows", __FILE__, line))
+            return false;
+        for (size_t i = 0; i < rows.size(); ++i)
+            if (!compareRow(int(i), rows[i].title, rows[i].title, rows[i].state, "state", line))
+                return false;
+        return true;
+    }
+#define VERIFY_ROWS(musicOpened, videoOpened) do { \
+    if (!verifyRows(musicOpened, videoOpened, __LINE__))\
+        return;\
+} while (false)
+
+    // Row indices with everything closed, and with Music opened
+    static constexpr int HOME = 0, MUSIC = 1, VIDEO = 2, BROWSE = 3;
+    static constexpr int MUSIC_CHILDREN = 8, VIDEO_CHILDREN = 2;
+
 private slots:
     void initTestCase() {
         m_env = std::make_unique<VLCTestingEnv>();
@@ -172,13 +209,8 @@ private slots:
     void testInitialValues() {
         initWithMedialib(true);
         //all is collapsed
+        VERIFY_ROWS(false, false);
         QCOMPARE(m_model->rowCount(), 5);
-        int i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Closed);
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
     }
 
     void testInitialValuesNoML() {
@@ -193,7 +225,7 @@ private slots:
 
     void testExpandOOB() {
         initWithMedialib(true);
-        QVERIFY(m_model->setData(m_model->index(1), true, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(VIDEO), true, NavigationModel::EXPANDED));
         QCOMPARE(m_model->rowCount(), 7);
         QVERIFY(!m_model->setData(m_model->index(7), true, NavigationModel::EXPANDED));
         QVERIFY(!m_model->setData(m_model->index(7), false, NavigationModel::EXPANDED));
@@ -207,329 +239,198 @@ private slots:
 
     void testExpandVideo() {
         initWithMedialib(true);
-        QVERIFY(m_model->setData(m_model->index(1), true, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(VIDEO), true, NavigationModel::EXPANDED));
 
         QCOMPARE(m_model->rowCount(), 7);
-        VERIFY_INSERTED(2,3);
+        VERIFY_INSERTED(VIDEO + 1, VIDEO + VIDEO_CHILDREN);
         VERIFY_NOT_REMOVED;
-
-        int i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Opened);
-        {
-            COMPARE_ROW(i++, "All", Leaf);
-            COMPARE_ROW(i++, "Playlists", Leaf);
-        }
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        VERIFY_ROWS(false, true);
     }
 
     void testURI()
     {
         initWithMedialib(true);
         //expand video
-        QVERIFY(m_model->setData(m_model->index(1), true, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(VIDEO), true, NavigationModel::EXPANDED));
         QCOMPARE(m_model->rowCount(), 7);
 
         QStringList homeUri = {"home"};
         QCOMPARE(
-            m_model->data(m_model->index(0), NavigationModel::URI),
+            m_model->data(m_model->index(HOME), NavigationModel::URI),
             homeUri
             );
-        qWarning() << homeUri << m_model->data(m_model->index(0), NavigationModel::DEPTH);
-
-        QStringList videoALLUri = {"video", "all"};
-        QCOMPARE(
-            m_model->data(m_model->index(2), NavigationModel::URI),
-            videoALLUri
-            );
-        qWarning() << videoALLUri << m_model->data(m_model->index(2), NavigationModel::DEPTH);
 
         QStringList musicUri = {"music"};
         QCOMPARE(
-            m_model->data(m_model->index(4), NavigationModel::URI),
+            m_model->data(m_model->index(MUSIC), NavigationModel::URI),
             musicUri
+            );
+
+        QStringList videoUri = {"video"};
+        QCOMPARE(
+            m_model->data(m_model->index(VIDEO), NavigationModel::URI),
+            videoUri
+            );
+
+        QStringList videoALLUri = {"video", "all"};
+        QCOMPARE(
+            m_model->data(m_model->index(VIDEO + 1), NavigationModel::URI),
+            videoALLUri
+            );
+    }
+
+    void testURIMusic()
+    {
+        initWithMedialib(true);
+        //expand music
+        QVERIFY(m_model->setData(m_model->index(MUSIC), true, NavigationModel::EXPANDED));
+
+        // Composers is the first sub-item, Genres the second
+        QStringList composersUri = {"music", "composers"};
+        QCOMPARE(
+            m_model->data(m_model->index(MUSIC + 1), NavigationModel::URI),
+            composersUri
+            );
+        QStringList genresUri = {"music", "genres"};
+        QCOMPARE(
+            m_model->data(m_model->index(MUSIC + 2), NavigationModel::URI),
+            genresUri
             );
     }
 
     void testExpandMusic() {
         initWithMedialib(true);
-        QVERIFY(m_model->setData(m_model->index(2), true, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(MUSIC), true, NavigationModel::EXPANDED));
 
-        QCOMPARE(m_model->rowCount(), 10);
-        VERIFY_INSERTED(3, 7);
+        QCOMPARE(m_model->rowCount(), 13);
+        VERIFY_INSERTED(MUSIC + 1, MUSIC + MUSIC_CHILDREN);
         VERIFY_NOT_REMOVED;
-
-        int i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Closed);
-        COMPARE_ROW(i++, "Music", Opened);
-        {
-            COMPARE_ROW(i++, "Artists", Leaf);
-            COMPARE_ROW(i++, "Albums", Leaf);
-            COMPARE_ROW(i++, "Tracks", Leaf);
-            COMPARE_ROW(i++, "Genres", Leaf);
-            COMPARE_ROW(i++, "Playlists", Leaf);
-        }
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        VERIFY_ROWS(true, false);
     }
 
     void testExpandMusicTwice() {
         initWithMedialib(true);
-        QVERIFY(m_model->setData(m_model->index(2), true, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(MUSIC), true, NavigationModel::EXPANDED));
 
-        QCOMPARE(m_model->rowCount(), 10);
-        VERIFY_INSERTED(3, 7);
+        QCOMPARE(m_model->rowCount(), 13);
+        VERIFY_INSERTED(MUSIC + 1, MUSIC + MUSIC_CHILDREN);
         VERIFY_NOT_REMOVED;
+        VERIFY_ROWS(true, false);
 
-        int i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Closed);
-        COMPARE_ROW(i++, "Music", Opened);
-        {
-            COMPARE_ROW(i++, "Artists", Leaf);
-            COMPARE_ROW(i++, "Albums", Leaf);
-            COMPARE_ROW(i++, "Tracks", Leaf);
-            COMPARE_ROW(i++, "Genres", Leaf);
-            COMPARE_ROW(i++, "Playlists", Leaf);
-        }
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        QVERIFY(m_model->setData(m_model->index(MUSIC), true, NavigationModel::EXPANDED));
 
-        QVERIFY(m_model->setData(m_model->index(2), true, NavigationModel::EXPANDED));
-
-        QCOMPARE(m_model->rowCount(), 10);
+        QCOMPARE(m_model->rowCount(), 13);
         VERIFY_NOT_INSERTED;
         VERIFY_NOT_REMOVED;
-
-        i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Closed);
-        COMPARE_ROW(i++, "Music", Opened);
-        {
-            COMPARE_ROW(i++, "Artists", Leaf);
-            COMPARE_ROW(i++, "Albums", Leaf);
-            COMPARE_ROW(i++, "Tracks", Leaf);
-            COMPARE_ROW(i++, "Genres", Leaf);
-            COMPARE_ROW(i++, "Playlists", Leaf);
-        }
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        VERIFY_ROWS(true, false);
     }
 
     void testExpandBrowse() {
         initWithMedialib(true);
-        QVERIFY(m_model->setData(m_model->index(3), true, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(BROWSE), true, NavigationModel::EXPANDED));
 
         QCOMPARE(m_model->rowCount(), 5);
         VERIFY_NOT_INSERTED;
         VERIFY_NOT_REMOVED;
-
-        int i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Closed);
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        VERIFY_ROWS(false, false);
     }
 
     void testRetractBrowse() {
         initWithMedialib(true);
-        QVERIFY(m_model->setData(m_model->index(3), false, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(BROWSE), false, NavigationModel::EXPANDED));
 
         QCOMPARE(m_model->rowCount(), 5);
         VERIFY_NOT_INSERTED;
         VERIFY_NOT_REMOVED;
-
-        int i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Closed);
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        VERIFY_ROWS(false, false);
     }
 
     void testExpandVideoRetractVideo() {
         initWithMedialib(true);
-        QVERIFY(m_model->setData(m_model->index(1), true, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(VIDEO), true, NavigationModel::EXPANDED));
 
         QCOMPARE(m_model->rowCount(), 7);
-        VERIFY_INSERTED(2, 3);
+        VERIFY_INSERTED(VIDEO + 1, VIDEO + VIDEO_CHILDREN);
         VERIFY_NOT_REMOVED;
+        VERIFY_ROWS(false, true);
 
-        int i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Opened);
-        {
-            COMPARE_ROW(i++, "All", Leaf);
-            COMPARE_ROW(i++, "Playlists", Leaf);
-        }
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
-
-        QVERIFY(m_model->setData(m_model->index(1), false, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(VIDEO), false, NavigationModel::EXPANDED));
 
         QCOMPARE(m_model->rowCount(), 5);
-        VERIFY_REMOVED(2, 3);
+        VERIFY_REMOVED(VIDEO + 1, VIDEO + VIDEO_CHILDREN);
         VERIFY_NOT_INSERTED;
-
-        i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Closed);
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        VERIFY_ROWS(false, false);
     }
 
     void testExpandVideoRetractAll() {
         initWithMedialib(true);
-        QVERIFY(m_model->setData(m_model->index(1), true, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(VIDEO), true, NavigationModel::EXPANDED));
 
         QCOMPARE(m_model->rowCount(), 7);
-        VERIFY_INSERTED(2, 3);
+        VERIFY_INSERTED(VIDEO + 1, VIDEO + VIDEO_CHILDREN);
         VERIFY_NOT_REMOVED;
-
-        int i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Opened);
-        {
-            COMPARE_ROW(i++, "All", Leaf);
-            COMPARE_ROW(i++, "Playlists", Leaf);
-        }
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        VERIFY_ROWS(false, true);
 
         QVERIFY(!m_model->setData(m_model->index(8), false, NavigationModel::EXPANDED));
 
         QCOMPARE(m_model->rowCount(), 7);
         VERIFY_NOT_INSERTED;
         VERIFY_NOT_REMOVED;
-
-        i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Opened);
-        {
-            COMPARE_ROW(i++, "All", Leaf);
-            COMPARE_ROW(i++, "Playlists", Leaf);
-        }
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        VERIFY_ROWS(false, true);
     }
 
 
     void testExpandVideoExpandAudio() {
         initWithMedialib(true);
-        QVERIFY(m_model->setData(m_model->index(1), true, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(VIDEO), true, NavigationModel::EXPANDED));
 
         QCOMPARE(m_model->rowCount(), 7);
-        VERIFY_INSERTED(2,3);
+        VERIFY_INSERTED(VIDEO + 1, VIDEO + VIDEO_CHILDREN);
         VERIFY_NOT_REMOVED;
+        VERIFY_ROWS(false, true);
 
-        int i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Opened);
-        {
-            COMPARE_ROW(i++, "All", Leaf);
-            COMPARE_ROW(i++, "Playlists", Leaf);
-        }
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        // Music is above Video: opening it closes Video
+        QVERIFY(m_model->setData(m_model->index(MUSIC), true, NavigationModel::EXPANDED));
 
-        QVERIFY(m_model->setData(m_model->index(4), true, NavigationModel::EXPANDED));
-
-        QCOMPARE(m_model->rowCount(), 10);
-        VERIFY_REMOVED(2, 3);
-        VERIFY_INSERTED(3, 7);
-
-        i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Closed);
-        COMPARE_ROW(i++, "Music", Opened);
-        {
-            COMPARE_ROW(i++, "Artists", Leaf);
-            COMPARE_ROW(i++, "Albums", Leaf);
-            COMPARE_ROW(i++, "Tracks", Leaf);
-            COMPARE_ROW(i++, "Genres", Leaf);
-            COMPARE_ROW(i++, "Playlists", Leaf);
-        }
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        QCOMPARE(m_model->rowCount(), 13);
+        VERIFY_REMOVED(VIDEO + 1, VIDEO + VIDEO_CHILDREN);
+        VERIFY_INSERTED(MUSIC + 1, MUSIC + MUSIC_CHILDREN);
+        VERIFY_ROWS(true, false);
     }
 
     void testExpandVideoRetractAudio() {
         initWithMedialib(true);
-        QVERIFY(m_model->setData(m_model->index(1), true, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(VIDEO), true, NavigationModel::EXPANDED));
 
         QCOMPARE(m_model->rowCount(), 7);
-        VERIFY_INSERTED(2, 3);
+        VERIFY_INSERTED(VIDEO + 1, VIDEO + VIDEO_CHILDREN);
         VERIFY_NOT_REMOVED;
+        VERIFY_ROWS(false, true);
 
-        int i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Opened);
-        {
-            COMPARE_ROW(i++, "All", Leaf);
-            COMPARE_ROW(i++, "Playlists", Leaf);
-        }
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
-
-        QVERIFY(m_model->setData(m_model->index(4), false, NavigationModel::EXPANDED));
+        // Music is not opened, retracting it changes nothing
+        QVERIFY(m_model->setData(m_model->index(MUSIC), false, NavigationModel::EXPANDED));
 
         QCOMPARE(m_model->rowCount(), 7);
         VERIFY_NOT_INSERTED;
         VERIFY_NOT_REMOVED;
-
-        i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Opened);
-        {
-            COMPARE_ROW(i++, "All", Leaf);
-            COMPARE_ROW(i++, "Playlists", Leaf);
-        }
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        VERIFY_ROWS(false, true);
     }
 
     void testExpandVideoExpandHome() {
         initWithMedialib(true);
-        QVERIFY(m_model->setData(m_model->index(1), true, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(VIDEO), true, NavigationModel::EXPANDED));
 
         QCOMPARE(m_model->rowCount(), 7);
-        VERIFY_INSERTED(2, 3);
+        VERIFY_INSERTED(VIDEO + 1, VIDEO + VIDEO_CHILDREN);
         VERIFY_NOT_REMOVED;
+        VERIFY_ROWS(false, true);
 
-        int i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Opened);
-        {
-            COMPARE_ROW(i++, "All", Leaf);
-            COMPARE_ROW(i++, "Playlists", Leaf);
-        }
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
-
-        QVERIFY(m_model->setData(m_model->index(0), true, NavigationModel::EXPANDED));
+        QVERIFY(m_model->setData(m_model->index(HOME), true, NavigationModel::EXPANDED));
 
         QCOMPARE(m_model->rowCount(), 5);
         VERIFY_NOT_INSERTED;
-        VERIFY_REMOVED(2, 3);
-
-        i = 0;
-        COMPARE_ROW(i++, "Home", Leaf);
-        COMPARE_ROW(i++, "Video", Closed);
-        COMPARE_ROW(i++, "Music", Closed);
-        COMPARE_ROW(i++, "Browse", Leaf);
-        COMPARE_ROW(i++, "Discover", Closed);
+        VERIFY_REMOVED(VIDEO + 1, VIDEO + VIDEO_CHILDREN);
+        VERIFY_ROWS(false, false);
     }
 
 
