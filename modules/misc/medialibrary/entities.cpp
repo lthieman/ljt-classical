@@ -273,6 +273,7 @@ bool Convert( const medialibrary::IMedia* input, vlc_ml_media_t& output )
     if ( strdup_helper( input->fileName(), output.psz_filename ) == false )
         return false;
 
+    output.i_work_id = input->workId();
     output.i_movement_nb = input->movementNumber();
     if ( strdup_helper( input->movementName(), output.psz_movement_name ) == false )
         return false;

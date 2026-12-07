@@ -231,6 +231,7 @@ typedef struct vlc_ml_media_t
     bool b_is_public;
 
     /* Classical music: movement within its work (0 / NULL if unknown) */
+    int64_t i_work_id; /* the work this track belongs to, 0 if none */
     uint32_t i_movement_nb;
     char* psz_movement_name;
 
