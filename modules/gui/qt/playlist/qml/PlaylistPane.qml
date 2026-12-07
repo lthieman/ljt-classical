@@ -214,6 +214,7 @@ T.Pane {
 
                     Navigation.parentItem: root
                     Navigation.leftItem: sort
+                    Navigation.rightItem: clearButton
                     Navigation.downItem: listView
 
                     Connections {
@@ -223,6 +224,25 @@ T.Pane {
                             searchBox.retract()
                         }
                     }
+                }
+
+                Widgets.IconToolButton {
+                    id: clearButton
+
+                    font.pixelSize: VLCStyle.icon_banner
+
+                    text: VLCIcons.playlist_clear
+                    description: qsTr("Clear queue")
+
+                    AccessibleCompat.id: "playqueueClear"
+
+                    enabled: MainPlaylistController.count > 0
+
+                    onClicked: MainPlaylistController.clear()
+
+                    Navigation.parentItem: root
+                    Navigation.leftItem: searchBox
+                    Navigation.downItem: listView
                 }
             }
 
