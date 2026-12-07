@@ -24,6 +24,7 @@
 #endif
 
 #include <memory>
+#include <vector>
 
 #include <vlc_media_library.h>
 
@@ -110,6 +111,32 @@ QVariantList getVariantList(const QList<T> & desc)
     }
 
     return list;
+}
+
+/* The tracks to play for a collection. A classical work can exist in several
+ * recordings (albums): playing a work plays its first recording only, the
+ * works' tracks page still lists them all. The list is sorted by recording. */
+inline std::vector<const vlc_ml_media_t*> mediaToPlay(const vlc_ml_media_list_t* list, vlc_ml_parent_type parentType)
+{
+    std::vector<const vlc_ml_media_t*> res;
+    if (list == nullptr)
+        return res;
+    int64_t firstAlbum = 0;
+    for (size_t i = 0; i < list->i_nb_items; ++i)
+    {
+        const vlc_ml_media_t& media = list->p_items[i];
+        const int64_t album = media.i_subtype == VLC_ML_MEDIA_SUBTYPE_ALBUMTRACK
+                                ? media.album_track.i_album_id : 0;
+        if (parentType == VLC_ML_PARENT_WORK)
+        {
+            if (i == 0)
+                firstAlbum = album;
+            else if (album != firstAlbum)
+                continue;
+        }
+        res.push_back(&media);
+    }
+    return res;
 }
 
 QString urlToDisplayString(const QUrl &url);

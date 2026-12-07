@@ -75,6 +75,9 @@ MainViewLoader {
         }, {
             "text": qsTr("Enqueue"),
             "action": contextMenu.enqueue
+        }, {
+            "text": qsTr("Add to a playlist"),
+            "action": contextMenu.addToAPlaylist
         }]
     }
 

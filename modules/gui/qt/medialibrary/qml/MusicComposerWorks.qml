@@ -84,6 +84,9 @@ MainViewLoader {
         }, {
             "text": qsTr("Enqueue"),
             "action": contextMenu.enqueue
+        }, {
+            "text": qsTr("Add to a playlist"),
+            "action": contextMenu.addToAPlaylist
         }]
     }
 
@@ -97,6 +100,9 @@ MainViewLoader {
         }, {
             "text": qsTr("Enqueue"),
             "action": (dataList, options) => workModel.playCategory(options.category, true)
+        }, {
+            "text": qsTr("Add to a playlist"),
+            "action": (dataList, options) => workModel.addCategoryToAPlaylist(options.category)
         }]
 
         onRequestData: (requestID, indexes) => setData(requestID, [])

@@ -63,8 +63,9 @@ void appendMediaIntoPlaylist(vlc_medialibrary_t* ml, int64_t playlistId, const s
             if (!list)
                 continue;
 
-            for (const vlc_ml_media_t & media : ml_range_iterate<vlc_ml_media_t>(list))
-                vlc_ml_playlist_append(ml, playlistId, &media.i_id, 1);
+            // NOTE: Same selection as playing: a work adds its first recording only.
+            for (const vlc_ml_media_t * media : mediaToPlay(list.get(), static_cast<vlc_ml_parent_type>(itemId.type)))
+                vlc_ml_playlist_append(ml, playlistId, &media->i_id, 1);
         }
         // NOTE: Otherwise we add the media directly.
         else

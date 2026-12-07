@@ -19,6 +19,7 @@
 
 #include "mlhelper.hpp"
 #include "qt.hpp"
+#include "dialogs/dialogs_provider.hpp"
 
 MLWorkModel::MLWorkModel(QObject *parent)
     : MLBaseModel(parent)
@@ -62,8 +63,7 @@ QHash<int, QByteArray> MLWorkModel::roleNames() const
     };
 }
 
-void MLWorkModel::playCategory(const QString& categoryName, bool enqueueOnly)
-
+void MLWorkModel::forCategoryWorks(const QString& categoryName, std::function<void(const QVariantList&)> callback)
 {
     if (!m_mediaLib || m_parent.id <= 0)
         return;
@@ -83,13 +83,28 @@ void MLWorkModel::playCategory(const QString& categoryName, bool enqueueOnly)
                 ctx.ids.push_back(QVariant::fromValue(MLItemId(work.i_id, VLC_ML_PARENT_WORK)));
     },
     //UI thread
-    [this, enqueueOnly](quint64, Ctx& ctx) {
-        if (!m_mediaLib || ctx.ids.isEmpty())
+    [callback = std::move(callback)](quint64, Ctx& ctx) {
+        if (!ctx.ids.isEmpty())
+            callback(ctx.ids);
+    });
+}
+
+void MLWorkModel::playCategory(const QString& categoryName, bool enqueueOnly)
+{
+    forCategoryWorks(categoryName, [this, enqueueOnly](const QVariantList& ids) {
+        if (!m_mediaLib)
             return;
         if (enqueueOnly)
-            m_mediaLib->addToPlaylist(ctx.ids);
+            m_mediaLib->addToPlaylist(ids);
         else
-            m_mediaLib->addAndPlay(ctx.ids);
+            m_mediaLib->addAndPlay(ids);
+    });
+}
+
+void MLWorkModel::addCategoryToAPlaylist(const QString& categoryName)
+{
+    forCategoryWorks(categoryName, [](const QVariantList& ids) {
+        DialogsProvider::getInstance()->playlistsDialog(ids);
     });
 }
 

@@ -19,6 +19,7 @@
 #define MLWORKMODEL_HPP
 
 #ifdef HAVE_CONFIG_H
+#include <functional>
 #include "config.h"
 #endif
 
@@ -51,6 +52,12 @@ public:
     /* Plays (or enqueues) all the works of a category of the composer, in
      * title order. \a categoryName is the translated name of the category. */
     Q_INVOKABLE void playCategory(const QString& categoryName, bool enqueueOnly);
+
+    /* Opens the "Add to a playlist" dialog with all the works of a category */
+    Q_INVOKABLE void addCategoryToAPlaylist(const QString& categoryName);
+
+private:
+    void forCategoryWorks(const QString& categoryName, std::function<void(const QVariantList&)> callback);
 
 protected:
     QVariant itemRoleData(const MLItem *item, int role) const override;
