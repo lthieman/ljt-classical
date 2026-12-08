@@ -1,4 +1,4 @@
 vlc.desktop
 vlc-*.desktop
-org.videolan.vlc.appdata.xml
-org.videolan.vlc.appdata.xml.in
+io.github.lthieman.LJTClassical.metainfo.xml
+io.github.lthieman.LJTClassical.metainfo.xml.in

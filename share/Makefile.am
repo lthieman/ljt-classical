@@ -58,7 +58,7 @@ desktopdir = $(datadir)/applications
 if KDE_SOLID
 desktop_DATA = ljt-classical.desktop ljt-classical-openbd.desktop ljt-classical-opendvd.desktop ljt-classical-openvcd.desktop ljt-classical-opencda.desktop
 appdatadir = $(datarootdir)/metainfo
-appdata_DATA = org.videolan.vlc.appdata.xml
+appdata_DATA = io.github.lthieman.LJTClassical.metainfo.xml
 endif
 
 EXTRA_DIST += ljt-classical.desktop.in ljt-classical.desktop.mimetypes
@@ -73,7 +73,7 @@ CLEANFILES += $(desktop_DATA) $(appdata_DATA)
 	$(AM_V_at)$(DESKTOP_FILE_VALIDATE) tmp-$@
 	$(AM_V_at)mv -f tmp-$@ $@
 
-org.videolan.vlc.appdata.xml: org.videolan.vlc.appdata.xml.in
+io.github.lthieman.LJTClassical.metainfo.xml: io.github.lthieman.LJTClassical.metainfo.xml.in
 	$(AM_V_GEN)$(MSGFMT) --xml --template "$<" -d "$(top_srcdir)/po" \
 			-o "$@.tmp" || \
 		cp $< $@.tmp

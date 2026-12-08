@@ -1,6 +1,7 @@
 #!/bin/sh
 # Install the .deb in clean Debian/Ubuntu containers (dependencies come from apt)
-# and smoke-test it. Same requirements and checks as test-distros.sh.
+# and smoke-test it. The distro's own `vlc` package is installed first, so file
+# conflicts with it (dpkg refuses to overwrite) are caught too. Same requirements and checks as test-distros.sh.
 #
 #   extras/package/appimage/test-deb.sh path/to/ljt-classical_X_amd64.deb
 set -u
@@ -19,7 +20,7 @@ fail=0
 test_distro() { # name base-image
     name=$1; base=$2
     # Install exactly as a user would: apt resolves the Depends from the .deb.
-    printf 'FROM %s\nCOPY pkg.deb /tmp/pkg.deb\nRUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends /tmp/pkg.deb libgl1-mesa-dri >/dev/null && rm /tmp/pkg.deb\n' "$base" \
+    printf 'FROM %s\nCOPY pkg.deb /tmp/pkg.deb\nRUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends vlc && apt-get install -y -qq --no-install-recommends /tmp/pkg.deb libgl1-mesa-dri >/dev/null && rm /tmp/pkg.deb\n' "$base" \
         | "$CE" build -q -t "ljt-deb-$name" -f - "$SND" >/dev/null 2>&1 \
         || { echo "$name: FAIL (could not install the .deb)"; fail=1; return; }
     out=$("$CE" run --rm --userns=keep-id -e HOME=/tmp/h -e DISPLAY="$DISPLAY" -e XAUTHORITY=/tmp/xauth \
