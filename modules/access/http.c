@@ -614,7 +614,7 @@ static int Connect( stream_t *p_access )
 
     /* User Agent */
     vlc_memstream_printf( &stream, "User-Agent: %s\r\n",
-                          "VLC/"PACKAGE_VERSION" LibVLC/"PACKAGE_VERSION );
+                          "LJT-Classical/"LJT_VERSION" LibVLC/"PACKAGE_VERSION );
 
     /* Authentication */
     if( p_sys->url.psz_username != NULL && p_sys->url.psz_password != NULL )

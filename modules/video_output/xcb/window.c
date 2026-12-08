@@ -914,7 +914,7 @@ static int OpenCommon(vlc_window_t *wnd, char *display, xcb_connection_t *conn,
        The limitation is partially with ICCCM and partially with VLC.
        For Latin script languages, you may need to strip accents.
        For other scripts, you will need to transliterate into Latin. */
-                   vlc_pgettext("ASCII", "VLC media player"));
+                   vlc_pgettext("ASCII", "LJT-Classical"));
 
     set_ascii_prop(conn, window, XA_WM_ICON_NAME,
     /* xgettext: This is a plain ASCII spelling of "VLC"
@@ -956,7 +956,7 @@ static int OpenCommon(vlc_window_t *wnd, char *display, xcb_connection_t *conn,
         free(title);
     }
     else
-        set_string(conn, window, utf8, net_wm_name, _("VLC media player"));
+        set_string(conn, window, utf8, net_wm_name, _("LJT-Classical"));
 
     xcb_atom_t net_wm_icon_name = get_atom(conn, net_wm_icon_name_ck);
     set_string(conn, window, utf8, net_wm_icon_name, _("VLC"));
