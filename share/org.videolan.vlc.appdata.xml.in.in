@@ -5,18 +5,17 @@
     <id>org.videolan.vlc</id>
     <launchable type="desktop-id">ljt-classical.desktop</launchable>
     <metadata_license>CC0-1.0</metadata_license>
-    <name>VLC</name>
-    <summary>VLC media player, the open-source multimedia player</summary>
+    <name>LJT-Classical</name>
+    <summary>A classical-music player: browse by composer, work, movement and recording</summary>
     <description>
         <p>
-            VLC is a free and open source cross-platform multimedia player and
-            framework that plays most multimedia files as well as DVDs, Audio CDs,
-            VCDs, and various streaming protocols.
+            LJT-Classical is a free and open source music player for classical
+            listeners. It is an independent fork of VLC media player and is not
+            an official VideoLAN release.
         </p>
     </description>
-    <url type="homepage">https://www.videolan.org/vlc/</url>
-    <url type="bugtracker">https://trac.videolan.org/vlc/</url>
-    <url type="donation">https://www.videolan.org/contribute.html</url>
+    <url type="homepage">https://github.com/lthieman/ljt-classical</url>
+    <url type="bugtracker">https://github.com/lthieman/ljt-classical/issues</url>
     <releases>
         <release version="@VERSION@" date="@VERSION_DATE@" />
     </releases>
@@ -25,7 +24,7 @@
     </provides>
     <project_group>VideoLAN</project_group>
     <project_license>GPL-2.0+</project_license>
-    <developer_name>VideoLAN et al.</developer_name>
+    <developer_name>LJT-Classical contributors (based on VideoLAN VLC)</developer_name>
     <update_contact>vlc-devel -- videolan.org</update_contact>
     <screenshots>
         <screenshot type="default">
