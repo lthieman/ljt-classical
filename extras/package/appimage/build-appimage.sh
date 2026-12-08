@@ -53,4 +53,7 @@ done
 # Regenerate the plugin cache for the bundled plugins.
 LD_LIBRARY_PATH="$APPDIR/usr/lib" "$APPDIR/usr/libexec/vlc/vlc-cache-gen" "$APPDIR/usr/lib/vlc/plugins" || true
 
+# Let build-deb.sh reuse the finished AppDir
+if [ -n "${KEEP_APPDIR:-}" ]; then rm -rf "$KEEP_APPDIR"; cp -a "$APPDIR" "$KEEP_APPDIR"; fi
+
 ARCH=${ARCH:-$(uname -m)} ${APPIMAGETOOL:-appimagetool} "$APPDIR" "$OUT/LJT-Classical-$(uname -m).AppImage"

@@ -1,4 +1,4 @@
-# LJT-Classical AppImage (Linux x86_64)
+# LJT-Classical AppImage and .deb (Linux x86_64)
 
 Built inside an Ubuntu 22.04 container (glibc 2.35, Qt 6.8.3 from download.qt.io)
 so the result runs on distros at least that new. Requires Podman or Docker.
@@ -31,3 +31,13 @@ with software rendering and a dummy audio device.
 
 Re-test on several distros with `extras/package/appimage/test-distros.sh <AppImage>`
 (podman/docker + a graphical session; installs only the host libraries listed above).
+
+## The .deb
+`build.sh` also produces `out/ljt-classical_<version>_amd64.deb` (`build-deb.sh`, run inside the
+container from the finished AppDir). It is self-contained like the AppImage: the app and its bundled
+Qt/VLC libraries are installed in `/opt/ljt-classical`, `/usr/bin/ljt-classical` launches it, and
+the desktop file, icons and AppStream data go to `/usr/share`. Only the basic desktop libraries listed
+above are declared as `Depends`, so apt pulls them in. The version comes from `LJT_VERSION` in
+`configure.ac`. Test with `extras/package/appimage/test-deb.sh <deb>` (clean Ubuntu 22.04, Ubuntu 24.04
+and Debian 12 containers; installs the .deb with apt, then the same start-up checks as above).
+Tested on those three; install, run and `apt remove` verified.

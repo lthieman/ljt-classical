@@ -36,6 +36,7 @@ for f in /work/tools/*.AppImage; do
 done
 export APPIMAGE_EXTRACT_AND_RUN=1 QMAKE=/opt/qt/6.8.3/gcc_64/bin/qmake6
 export QML_SOURCES_PATHS=/work/vlc-src/modules/gui/qt
-export PREFIX=$P OUT=/work/out
+export PREFIX=$P OUT=/work/out KEEP_APPDIR=/tmp/appdir
 mkdir -p /work/out /tmp/t && cd /tmp/t
 sh /work/vlc-src/extras/package/appimage/build-appimage.sh
+sh /work/vlc-src/extras/package/appimage/build-deb.sh /tmp/appdir

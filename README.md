@@ -49,6 +49,14 @@ chmod +x LJT-Classical-x86_64.AppImage
 ./LJT-Classical-x86_64.AppImage
 ```
 
+On Debian, Ubuntu and derivatives you can instead install the **.deb** from the same release page
+(apt installs the few system libraries it needs; it installs under `/opt/ljt-classical` and adds a
+`ljt-classical` command and menu entry):
+
+```
+sudo apt install ./ljt-classical_<version>_amd64.deb
+```
+
 Requirements and tested distributions are in
 [extras/package/appimage/README.md](extras/package/appimage/README.md).
 
