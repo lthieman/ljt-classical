@@ -85,6 +85,10 @@ Widgets.PageLoader {
 
             title: qsTr("Composers - %1").arg(composerName)
 
+            // A composer's works open grouped by category (symphonies, concertos, ...)
+            defaultSortCriteria: "category"
+            defaultSortOrder: Qt.AscendingOrder
+
             contentItem: MusicComposerWorks {
                 id: worksView
 

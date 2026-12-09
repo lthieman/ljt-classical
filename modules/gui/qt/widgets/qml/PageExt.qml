@@ -37,6 +37,10 @@ T.Page {
 
     property var sortModel: contentItem?.sortModel ?? null
 
+    //sort used when the user has not picked one yet (empty: the view's own default)
+    property string defaultSortCriteria: ""
+    property int defaultSortOrder: Qt.AscendingOrder
+
     //property is *not* readOnly, a PageLoader may define a localMenuDelegate common for its subviews (music, video)
     property SortMenu sortMenu: null
 
@@ -67,10 +71,18 @@ T.Page {
         //save & restore setting of the page
         Component.onCompleted: {
             const criteria = MainCtx.settingValue(_sortCriteriaKey, undefined)
+            const order = MainCtx.settingValue(_sortOrderKey, undefined)
+
+            // nothing chosen yet (an empty criteria is what an unchanged page saves)
+            if ((criteria === undefined || criteria === "") && root.defaultSortCriteria !== "") {
+                _sortCtx.criteria = root.defaultSortCriteria
+                _sortCtx.order = root.defaultSortOrder
+                return
+            }
+
             if (criteria !== undefined)
                 _sortCtx.criteria = criteria
 
-            const order = MainCtx.settingValue(_sortOrderKey, undefined)
             if (order !== undefined)
                 _sortCtx.order = parseInt(order)
         }
