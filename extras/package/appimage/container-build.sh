@@ -23,7 +23,7 @@ ninja -C ml-build install
 if [ ! -f vlc-build/Makefile ]; then
     (cd vlc-src && ./bootstrap)
     mkdir -p vlc-build && cd vlc-build
-    ../vlc-src/configure --prefix=$P --enable-medialibrary \
+    ../vlc-src/configure --prefix=$P --enable-medialibrary --enable-update-check \
         PKG_CONFIG_PATH=$P/lib/pkgconfig:$PKG_CONFIG_PATH
     cd ..
 fi

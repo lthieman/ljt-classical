@@ -74,11 +74,9 @@
  * Remaining text is a required description of the update
  */
 
-#ifndef NDEBUG
-# define UPDATE_VLC_STATUS_URL "https://update-test.videolan.org/vlc/status"
-#else
-# define UPDATE_VLC_STATUS_URL "https://update.videolan.org/vlc/status"
-#endif
+/* LJT-Classical looks at its own GitHub releases, not at VideoLAN's server */
+#define LJT_UPDATE_URL "https://api.github.com/repos/lthieman/ljt-classical/releases/latest"
+#define LJT_UPDATE_MAX (256 * 1024)
 
 #define dialog_FatalWait( p_obj, psz_title, psz_fmt, ... ) \
     vlc_dialog_wait_question( p_obj, VLC_DIALOG_QUESTION_CRITICAL, "OK", NULL, \
@@ -164,228 +162,154 @@ static void EmptyRelease( update_t *p_update )
 }
 
 /**
- * Get the update file and parse it
+ * Pick the string value of "key" out of a JSON document (the first one).
+ * Handles the usual escapes; returns a malloc'd UTF-8 string or NULL.
+ */
+static char *JsonString( const char *json, const char *key )
+{
+    char pattern[64];
+    snprintf( pattern, sizeof pattern, "\"%s\"", key );
+    const char *p = strstr( json, pattern );
+    if( !p )
+        return NULL;
+    p += strlen( pattern );
+    while( *p == ' ' || *p == ':' || *p == '\t' || *p == '\r' || *p == '\n' )
+        p++;
+    if( *p != '"' )
+        return NULL;
+    p++;
+
+    char *out = malloc( strlen( p ) + 1 ), *o = out;
+    if( !out )
+        return NULL;
+    for( ; *p && *p != '"'; p++ )
+    {
+        if( *p != '\\' )
+        {
+            *o++ = *p;
+            continue;
+        }
+        switch( *++p )
+        {
+            case 'n': *o++ = '\n'; break;
+            case 'r': break;
+            case 't': *o++ = ' '; break;
+            case 'u':
+            {
+                unsigned c;
+                if( sscanf( p + 1, "%4x", &c ) != 1 )
+                    goto bad;
+                p += 4;
+                if( c < 0x80 )
+                    *o++ = c;
+                else if( c < 0x800 )
+                {
+                    *o++ = 0xC0 | ( c >> 6 );
+                    *o++ = 0x80 | ( c & 0x3F );
+                }
+                else
+                {
+                    *o++ = 0xE0 | ( c >> 12 );
+                    *o++ = 0x80 | ( ( c >> 6 ) & 0x3F );
+                    *o++ = 0x80 | ( c & 0x3F );
+                }
+                break;
+            }
+            case '\0': goto bad;
+            default: *o++ = *p; break; /* \" \\ \/ */
+        }
+    }
+    *o = '\0';
+    return out;
+bad:
+    free( out );
+    return NULL;
+}
+
+/** Escape text for the Qt rich-text description and turn newlines into <br /> */
+static char *DescriptionToHtml( const char *text )
+{
+    size_t len = 0;
+    for( const char *t = text; *t; t++ )
+        len += ( *t == '<' || *t == '>' ) ? 4 : ( *t == '&' ) ? 5 : ( *t == '\n' ) ? 6 : 1;
+    char *out = malloc( len + 1 ), *o = out;
+    if( !out )
+        return NULL;
+    for( const char *t = text; *t; t++ )
+        switch( *t )
+        {
+            case '<': o = stpcpy( o, "&lt;" ); break;
+            case '>': o = stpcpy( o, "&gt;" ); break;
+            case '&': o = stpcpy( o, "&amp;" ); break;
+            case '\n': o = stpcpy( o, "<br />" ); break;
+            default: *o++ = *t;
+        }
+    *o = '\0';
+    return out;
+}
+
+/**
+ * Ask GitHub for the latest LJT-Classical release and parse it.
+ * The answer comes over HTTPS from the project's own repository; nothing is
+ * downloaded or run automatically, the user is sent to the release page.
  * p_update has to be locked when calling this function
  *
  * \param p_update pointer to update struct
- * \return true if the update is valid and authenticated
+ * \return true if a release was found and parsed
  */
 static bool GetUpdateFile( update_t *p_update )
 {
-#if defined(_WIN32) && (defined(__aarch64__) || defined(_M_ARM64))
-    static const char url[] = UPDATE_VLC_STATUS_URL "-win-arm64";
-#elif defined(_WIN64)
-    static const char url[] = UPDATE_VLC_STATUS_URL "-win-x64";
-#elif defined(_WIN32)
-    static const char *urls[] = {
-        UPDATE_VLC_STATUS_URL "-win-x86", UPDATE_VLC_STATUS_URL "-win-x64"
-    };
-    BOOL sixtyfour;
-
-    if (!IsWow64Process(GetCurrentProcess(), &sixtyfour))
-        sixtyfour = FALSE; // not clear how this can fail but MSDN says so
-
-    const char *url = urls[sixtyfour != FALSE];
-#else
-    static const char url[] = UPDATE_VLC_STATUS_URL;
-#endif
-    stream_t *p_stream = NULL;
-    char *psz_version_line = NULL;
-    char *psz_update_data = NULL;
-
-    p_stream = vlc_stream_NewURL( p_update->p_libvlc, url );
+    stream_t *p_stream = vlc_stream_NewURL( p_update->p_libvlc, LJT_UPDATE_URL );
     if( !p_stream )
     {
-        msg_Err( p_update->p_libvlc, "Failed to open %s for reading",
-                 UPDATE_VLC_STATUS_URL );
-        goto error;
+        msg_Err( p_update->p_libvlc, "Failed to open %s for reading", LJT_UPDATE_URL );
+        return false;
     }
 
-    uint64_t i_read;
-    if( vlc_stream_GetSize( p_stream, &i_read ) || i_read >= UINT16_MAX )
+    char *json = malloc( LJT_UPDATE_MAX + 1 );
+    size_t i_read = 0;
+    while( json && i_read < LJT_UPDATE_MAX )
     {
-        msg_Err(p_update->p_libvlc, "Status file too large");
-        goto error;
+        ssize_t r = vlc_stream_Read( p_stream, json + i_read, LJT_UPDATE_MAX - i_read );
+        if( r <= 0 )
+            break;
+        i_read += r;
     }
-
-    psz_update_data = malloc( i_read + 1 ); /* terminating '\0' */
-    if( !psz_update_data )
-        goto error;
-
-    if( vlc_stream_Read( p_stream, psz_update_data,
-                         i_read ) != (ssize_t)i_read )
-    {
-        msg_Err( p_update->p_libvlc, "Couldn't download update file %s",
-                UPDATE_VLC_STATUS_URL );
-        goto error;
-    }
-    psz_update_data[i_read] = '\0';
-
     vlc_stream_Delete( p_stream );
-    p_stream = NULL;
-
-    /* first line : version number */
-    char *psz_update_data_parser = psz_update_data;
-    size_t i_len = strcspn( psz_update_data, "\r\n" );
-    psz_update_data_parser += i_len;
-    while( *psz_update_data_parser == '\r' || *psz_update_data_parser == '\n' )
-        psz_update_data_parser++;
-
-    if( !(psz_version_line = malloc( i_len + 1)) )
-        goto error;
-    strncpy( psz_version_line, psz_update_data, i_len );
-    psz_version_line[i_len] = '\0';
-
-    p_update->release.i_extra = 0;
-    int ret = sscanf( psz_version_line, "%i.%i.%i.%i",
-                    &p_update->release.i_major, &p_update->release.i_minor,
-                    &p_update->release.i_revision, &p_update->release.i_extra);
-    if( ret != 3 && ret != 4 )
+    if( !json || i_read == 0 )
     {
-            msg_Err( p_update->p_libvlc, "Update version false formatted" );
-            goto error;
+        msg_Err( p_update->p_libvlc, "Couldn't download the release information" );
+        free( json );
+        return false;
     }
+    json[i_read] = '\0';
 
-    /* second line : URL */
-    i_len = strcspn( psz_update_data_parser, "\r\n" );
-    if( i_len == 0 )
+    char *tag = JsonString( json, "tag_name" );
+    char *url = JsonString( json, "html_url" );
+    char *body = JsonString( json, "body" );
+    free( json );
+
+    const char *v = tag;
+    if( v && ( *v == 'v' || *v == 'V' ) )
+        v++;
+    int ret = v ? sscanf( v, "%i.%i.%i.%i", &p_update->release.i_major,
+                          &p_update->release.i_minor, &p_update->release.i_revision,
+                          &p_update->release.i_extra ) : 0;
+    if( ret < 3 || !url )
     {
-        msg_Err( p_update->p_libvlc, "Update file %s is corrupted: URL missing",
-                 UPDATE_VLC_STATUS_URL );
-
-        goto error;
+        msg_Err( p_update->p_libvlc, "Unexpected release information (tag %s)",
+                 tag ? tag : "?" );
+        free( tag ); free( url ); free( body );
+        return false;
     }
+    if( ret == 3 )
+        p_update->release.i_extra = 0;
 
-    if( !(p_update->release.psz_url = malloc( i_len + 1)) )
-        goto error;
-    strncpy( p_update->release.psz_url, psz_update_data_parser, i_len );
-    p_update->release.psz_url[i_len] = '\0';
-
-    psz_update_data_parser += i_len;
-    while( *psz_update_data_parser == '\r' || *psz_update_data_parser == '\n' )
-        psz_update_data_parser++;
-
-    /* Remaining data : description */
-    i_len = strlen( psz_update_data_parser );
-    if( i_len == 0 )
-    {
-        msg_Err( p_update->p_libvlc,
-                "Update file %s is corrupted: description missing",
-                UPDATE_VLC_STATUS_URL );
-        goto error;
-    }
-
-    if( !(p_update->release.psz_desc = malloc( i_len + 1)) )
-        goto error;
-    strncpy( p_update->release.psz_desc, psz_update_data_parser, i_len );
-    p_update->release.psz_desc[i_len] = '\0';
-
-    /* Now that we know the status is valid, we must download its signature
-     * to authenticate it */
-    signature_packet_t sign;
-    if( download_signature( VLC_OBJECT( p_update->p_libvlc ), &sign,
-            UPDATE_VLC_STATUS_URL ) != VLC_SUCCESS )
-    {
-        msg_Err( p_update->p_libvlc, "Couldn't download signature of status file" );
-        goto error;
-    }
-
-    if( sign.type != BINARY_SIGNATURE && sign.type != TEXT_SIGNATURE )
-    {
-        msg_Err( p_update->p_libvlc, "Invalid signature type" );
-        goto error;
-    }
-
-    p_update->p_pkey = (public_key_t*)malloc( sizeof( public_key_t ) );
-    if( !p_update->p_pkey )
-        goto error;
-
-    if( parse_public_key( videolan_public_key, sizeof( videolan_public_key ),
-                        p_update->p_pkey, NULL ) != VLC_SUCCESS )
-    {
-        msg_Err( p_update->p_libvlc, "Couldn't parse embedded public key, something went really wrong..." );
-        FREENULL( p_update->p_pkey );
-        goto error;
-    }
-
-    memcpy( p_update->p_pkey->longid, videolan_public_key_longid, 8 );
-
-    if( memcmp( sign.issuer_longid, p_update->p_pkey->longid , 8 ) != 0 )
-    {
-        msg_Dbg( p_update->p_libvlc, "Need to download the GPG key" );
-        public_key_t *p_new_pkey = download_key(
-                VLC_OBJECT(p_update->p_libvlc),
-                sign.issuer_longid, videolan_public_key_longid );
-        if( !p_new_pkey )
-        {
-            msg_Err( p_update->p_libvlc, "Couldn't download GPG key" );
-            FREENULL( p_update->p_pkey );
-            goto error;
-        }
-
-        uint8_t *p_hash = hash_from_public_key( p_new_pkey );
-        if( !p_hash )
-        {
-            msg_Err( p_update->p_libvlc, "Failed to hash signature" );
-            free( p_new_pkey );
-            FREENULL( p_update->p_pkey );
-            goto error;
-        }
-
-        if( verify_signature( &p_new_pkey->sig,
-                    &p_update->p_pkey->key, p_hash ) == VLC_SUCCESS )
-        {
-            free( p_hash );
-            msg_Info( p_update->p_libvlc, "Key authenticated" );
-            free( p_update->p_pkey );
-            p_update->p_pkey = p_new_pkey;
-        }
-        else
-        {
-            free( p_hash );
-            msg_Err( p_update->p_libvlc, "Key signature invalid !" );
-            goto error;
-        }
-    }
-
-    uint8_t *p_hash = hash_from_text( psz_update_data, &sign );
-    if( !p_hash )
-    {
-        msg_Warn( p_update->p_libvlc, "Can't compute hash for status file" );
-        goto error;
-    }
-
-    else if( p_hash[0] != sign.hash_verification[0] ||
-        p_hash[1] != sign.hash_verification[1] )
-    {
-        msg_Warn( p_update->p_libvlc, "Bad hash for status file" );
-        free( p_hash );
-        goto error;
-    }
-
-    else if( verify_signature( &sign, &p_update->p_pkey->key, p_hash )
-            != VLC_SUCCESS )
-    {
-        msg_Err( p_update->p_libvlc, "BAD SIGNATURE for status file" );
-        free( p_hash );
-        goto error;
-    }
-
-    else
-    {
-        msg_Info( p_update->p_libvlc, "Status file authenticated" );
-        free( p_hash );
-        free( psz_version_line );
-        free( psz_update_data );
-        return true;
-    }
-
-error:
-    if( p_stream )
-        vlc_stream_Delete( p_stream );
-    free( psz_version_line );
-    free( psz_update_data );
-    return false;
+    p_update->release.psz_url = url;
+    p_update->release.psz_desc = DescriptionToHtml( body && *body ? body : tag );
+    free( tag );
+    free( body );
+    return p_update->release.psz_desc != NULL;
 }
 
 static void* update_CheckReal( void * );
@@ -445,12 +369,8 @@ bool update_NeedUpgrade( update_t *p_update )
 {
     assert( p_update );
 
-    static const int current[4] = {
-        PACKAGE_VERSION_MAJOR,
-        PACKAGE_VERSION_MINOR,
-        PACKAGE_VERSION_REVISION,
-        PACKAGE_VERSION_EXTRA
-    };
+    int current[4] = { 0, 0, 0, 0 };
+    sscanf( LJT_VERSION, "%i.%i.%i.%i", &current[0], &current[1], &current[2], &current[3] );
     const int latest[4] = {
         p_update->release.i_major,
         p_update->release.i_minor,
@@ -467,10 +387,6 @@ bool update_NeedUpgrade( update_t *p_update )
         if (latest[i] < current[i])
             return false;
     }
-
-    /* current version is not a release, it's a -git or -rc version */
-    if (*PACKAGE_VERSION_DEV)
-        return true;
 
     /* current version is latest version */
     return false;
@@ -509,6 +425,11 @@ static void* update_DownloadReal( void * );
 void update_Download( update_t *p_update, const char *psz_destdir )
 {
     assert( p_update );
+
+    /* LJT-Classical never downloads or runs anything itself: the interface
+     * opens the GitHub release page instead (see UpdateModel::download). */
+    msg_Warn( p_update->p_libvlc, "automatic update download is not supported" );
+    return;
 
     // If the object already exist, destroy it
     if( p_update->p_download )

@@ -38,6 +38,8 @@
 #endif
 
 #include <QTextBrowser>
+#include <QDesktopServices>
+#include <QUrl>
 #include <QString>
 #include <QDialogButtonBox>
 #include <QEvent>
@@ -295,10 +297,12 @@ void UpdateModel::checkUpdate(bool explicitCheck)
 bool UpdateModel::download(QString destDir)
 {
     Q_D(UpdateModel);
-    if (d->m_status != NeedUpdate)
+    Q_UNUSED(destDir);
+    // Nothing is downloaded or run from here: the release page on GitHub
+    // opens in the browser and the user picks the package for their system.
+    if (d->m_status != NeedUpdate || !d->m_release || !d->m_release->psz_url)
         return false;
-    update_Download( d->m_update, qtu( destDir ) );
-    return true;
+    return QDesktopServices::openUrl(QUrl(qfu(d->m_release->psz_url)));
 }
 
 bool UpdateModel::download()
