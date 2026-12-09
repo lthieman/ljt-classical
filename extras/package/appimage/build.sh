@@ -1,16 +1,16 @@
 #!/bin/sh
 # One-command LJT-Classical AppImage build (needs podman or docker + network).
 #
-#   extras/package/appimage/build.sh            # -> ./ljt-classical-build/out/*.AppImage
+#   extras/package/appimage/build.sh            # -> ../ljt-classical-build/out/ (.AppImage and .deb)
 #
-# Env: WORK=dir (default ./ljt-classical-build), MEDIALIBRARY_DIR=path to the
+# Env: WORK=dir (default: ljt-classical-build next to this checkout), MEDIALIBRARY_DIR=path to the
 # medialibrary checkout (default: ../medialibrary next to this repo).
 # Only COMMITTED changes of both repos are built (the container clones HEAD).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 VLC_DIR=$(cd "$HERE/../../.." && pwd)
 ML_DIR=$(cd "${MEDIALIBRARY_DIR:-$VLC_DIR/../medialibrary}" && pwd)
-WORK=${WORK:-$PWD/ljt-classical-build}
+WORK=${WORK:-$VLC_DIR/../ljt-classical-build}
 CE=${CONTAINER_ENGINE:-$(command -v podman || command -v docker || { echo "need podman or docker" >&2; exit 1; })}
 mkdir -p "$WORK/tools" "$WORK/out"
 WORK=$(cd "$WORK" && pwd)
