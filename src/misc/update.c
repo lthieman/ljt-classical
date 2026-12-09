@@ -236,14 +236,24 @@ static char *DescriptionToHtml( const char *text )
     if( !out )
         return NULL;
     for( const char *t = text; *t; t++ )
+    {
+        const char *rep = NULL;
         switch( *t )
         {
-            case '<': o = stpcpy( o, "&lt;" ); break;
-            case '>': o = stpcpy( o, "&gt;" ); break;
-            case '&': o = stpcpy( o, "&amp;" ); break;
-            case '\n': o = stpcpy( o, "<br />" ); break;
-            default: *o++ = *t;
+            case '<': rep = "&lt;"; break;
+            case '>': rep = "&gt;"; break;
+            case '&': rep = "&amp;"; break;
+            case '\n': rep = "<br />"; break;
         }
+        if( rep )
+        {
+            size_t n = strlen( rep );
+            memcpy( o, rep, n );
+            o += n;
+        }
+        else
+            *o++ = *t;
+    }
     *o = '\0';
     return out;
 }
