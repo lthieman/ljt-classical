@@ -4,4 +4,13 @@ HERE="$(dirname "$(readlink -f "$0")")"
 export LD_LIBRARY_PATH="$HERE/usr/lib:$HERE/usr/lib/vlc${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export QT_PLUGIN_PATH="$HERE/usr/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
 export QML_IMPORT_PATH="$HERE/usr/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+# The bundled Qt cannot load the desktop's own theme plugin (KDE's, GTK's, ...), which
+# would normally supply dark mode. Ask the desktop through the portal instead, unless the
+# user chose a theme that the bundle really contains.
+case "${QT_QPA_PLATFORMTHEME:-}" in
+    xdgdesktopportal) ;;
+    *) if [ -z "${QT_QPA_PLATFORMTHEME:-}" ] || [ ! -e "$HERE/usr/plugins/platformthemes/libq${QT_QPA_PLATFORMTHEME}.so" ]; then
+           export QT_QPA_PLATFORMTHEME=xdgdesktopportal
+       fi ;;
+esac
 exec "$HERE/usr/bin/ljt-classical" "$@"
