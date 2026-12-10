@@ -709,7 +709,7 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
 
             HKEY h_key;
             char *langReg = NULL;
-            if( RegOpenKeyEx( HKEY_CURRENT_USER, TEXT("Software\\VideoLAN\\VLC\\"), 0, KEY_READ, &h_key )
+            if( RegOpenKeyEx( HKEY_CURRENT_USER, TEXT("Software\\LJT-Classical\\"), 0, KEY_READ, &h_key )
                     == ERROR_SUCCESS )
             {
                 WCHAR szData[256];
@@ -1374,13 +1374,17 @@ void SPrefsPanel::configML()
 
 #ifdef _WIN32
 #include <QDialogButtonBox>
+#include <QCoreApplication>
+#include <QFileInfo>
+#include <QDesktopServices>
+#include <QUrl>
+#include <string>
+#include <shlobj.h>
 #include "util/registry.hpp"
 
 void SPrefsPanel::cleanLang() {
     QVLCRegistry qvReg( HKEY_CURRENT_USER );
-    qvReg.DeleteValue( "Software\\VideoLAN\\VLC\\", "Lang" );
-    qvReg.DeleteKey( "Software\\VideoLAN\\", "VLC" );
-    qvReg.DeleteKey( "Software\\", "VideoLAN" );
+    qvReg.DeleteValue( "Software\\LJT-Classical\\", "Lang" );
 }
 
 void SPrefsPanel::saveLang() {
@@ -1392,262 +1396,89 @@ void SPrefsPanel::saveLang() {
     else
     {
         QVLCRegistry qvReg( HKEY_CURRENT_USER );
-        qvReg.WriteRegistry( "Software\\VideoLAN\\VLC\\", "Lang", lang );
+        qvReg.WriteRegistry( "Software\\LJT-Classical\\", "Lang", lang );
     }
 }
 
-bool SPrefsPanel::addType( const char * psz_ext, QTreeWidgetItem* current,
-                           QTreeWidgetItem* parent, QVLCRegistry *qvReg )
-{
-    bool b_temp;
-    const char* psz_VLC = "VLC";
-    current = new QTreeWidgetItem( parent, QStringList( psz_ext ) );
+/* File associations.
+ *
+ * Windows 10 and 11 do not let a program make itself the default for a file
+ * type: only the user can, in Settings. So this registers LJT-Classical as an
+ * available application for the current user (no administrator rights, no
+ * installer, and it works from any folder, including the portable one), then
+ * opens Windows' own screen where the user picks what it should open. The
+ * registry entries point at the running executable. */
+static const wchar_t *const assoExtensions[] = {
+    ".3ga", ".669", ".a52", ".aac", ".ac3", ".adt", ".adts", ".aif", ".aifc",
+    ".aiff", ".au", ".amr", ".aob", ".ape", ".caf", ".cda", ".dts", ".flac",
+    ".it", ".m4a", ".m4p", ".mid", ".mka", ".mlp", ".mod", ".mp1", ".mp2",
+    ".mp3", ".mpc", ".mpga", ".oga", ".oma", ".opus", ".qcp", ".ra", ".rmi",
+    ".snd", ".s3m", ".spx", ".tta", ".voc", ".vqf", ".w64", ".wav", ".wma",
+    ".wv", ".xa", ".xm", ".3g2", ".3gp", ".3gp2", ".3gpp", ".amrec", ".amv",
+    ".asf", ".avi", ".bik", ".divx", ".drc", ".dv", ".f4v", ".flv", ".gvi",
+    ".gxf", ".m1v", ".m2t", ".m2v", ".m2ts", ".m4v", ".mkv", ".mov", ".mp2v",
+    ".mp4", ".mp4v", ".mpa", ".mpe", ".mpeg", ".mpeg1", ".mpeg2", ".mpeg4",
+    ".mpg", ".mpv2", ".mts", ".mtv", ".mxf", ".nsv", ".nuv", ".ogg", ".ogm",
+    ".ogx", ".ogv", ".rec", ".rm", ".rmvb", ".rpl", ".thp", ".tod", ".ts",
+    ".tts", ".vob", ".vro", ".webm", ".wmv", ".xesc", ".asx", ".b4s", ".cue",
+    ".ifo", ".m3u", ".m3u8", ".pls", ".ram", ".sdp", ".vlc", ".wvx", ".xspf",
+};
 
-    char* psz_reg = qvReg->ReadRegistry( psz_ext, "", "" );
-    if( psz_reg == NULL )
-        return false;
-    if( strstr( psz_reg, psz_VLC ) )
+static void regSet( const std::wstring &key, const wchar_t *name, const std::wstring &value )
+{
+    RegSetKeyValueW( HKEY_CURRENT_USER, key.c_str(), name, REG_SZ, value.c_str(),
+                     DWORD( ( value.size() + 1 ) * sizeof(wchar_t) ) );
+}
+
+static void registerApplication()
+{
+    const std::wstring exe = QDir::toNativeSeparators( QCoreApplication::applicationFilePath() ).toStdWString();
+    const std::wstring command = L"\"" + exe + L"\" --started-from-file \"%1\"";
+    const std::wstring classes = L"Software\\Classes\\";
+    const std::wstring cap = L"Software\\LJT-Classical\\Capabilities";
+    const std::wstring progId = L"LJTClassical.Media";
+
+    /* How a file opened with LJT-Classical looks and what it runs */
+    regSet( classes + progId, nullptr, L"LJT-Classical media file" );
+    regSet( classes + progId + L"\\DefaultIcon", nullptr, exe + L",0" );
+    regSet( classes + progId + L"\\shell\\open\\command", nullptr, command );
+
+    /* Listed in "Open with" */
+    const std::wstring app = classes + L"Applications\\" + QFileInfo( QString::fromStdWString( exe ) ).fileName().toStdWString();
+    regSet( app, L"FriendlyAppName", L"LJT-Classical" );
+    regSet( app + L"\\shell\\open\\command", nullptr, command );
+
+    /* Offered in Settings > Default apps */
+    regSet( cap, L"ApplicationName", L"LJT-Classical" );
+    regSet( cap, L"ApplicationDescription", L"Classical music player based on VLC" );
+    for( const wchar_t *ext : assoExtensions )
     {
-        current->setCheckState( 0, Qt::Checked );
-        b_temp = true;
+        regSet( cap + L"\\FileAssociations", ext, progId );
+        regSet( app + L"\\SupportedTypes", ext, L"" );
     }
-    else
-    {
-        current->setCheckState( 0, Qt::Unchecked );
-        b_temp = false;
-    }
-    free( psz_reg );
-    listAsso.append( current );
-    return b_temp;
+    regSet( L"Software\\RegisteredApplications", L"LJT-Classical", cap );
+
+    SHChangeNotify( SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr );
 }
 
 void SPrefsPanel::assoDialog()
 {
-    HRESULT hr;
+    registerApplication();
 
-    hr = CoInitializeEx( NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE );
-    if( SUCCEEDED(hr) )
+    bool opened = false;
+    if( SUCCEEDED( CoInitializeEx( NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE ) ) )
     {
         {
             Microsoft::WRL::ComPtr<IApplicationAssociationRegistrationUI> p_regui;
-
-            hr = CoCreateInstance(__uuidof(ApplicationAssociationRegistrationUI),
-                                NULL, CLSCTX_INPROC_SERVER,
-                                IID_PPV_ARGS(&p_regui));
-            if( SUCCEEDED(hr) )
-                p_regui->LaunchAdvancedAssociationUI(L"VLC" );
+            if( SUCCEEDED( CoCreateInstance( __uuidof(ApplicationAssociationRegistrationUI),
+                                             NULL, CLSCTX_INPROC_SERVER,
+                                             IID_PPV_ARGS(&p_regui) ) ) )
+                opened = SUCCEEDED( p_regui->LaunchAdvancedAssociationUI( L"LJT-Classical" ) );
         }
         CoUninitialize();
     }
-
-    if( SUCCEEDED(hr) )
-        return;
-
-    QDialog *d = new QDialog( this );
-    d->setWindowTitle( qtr( "File associations" ) );
-    QGridLayout *assoLayout = new QGridLayout( d );
-
-    QTreeWidget *filetypeList = new QTreeWidget;
-    assoLayout->addWidget( filetypeList, 0, 0, 1, 4 );
-    filetypeList->header()->hide();
-
-    QVLCRegistry qvReg( HKEY_CLASSES_ROOT );
-
-    QTreeWidgetItem *audioType = new QTreeWidgetItem( QStringList( qtr( "Audio Files" ) ) );
-    QTreeWidgetItem *videoType = new QTreeWidgetItem( QStringList( qtr( "Video Files" ) ) );
-    QTreeWidgetItem *otherType = new QTreeWidgetItem( QStringList( qtr( "Playlist Files" ) ) );
-
-    filetypeList->addTopLevelItem( audioType );
-    filetypeList->addTopLevelItem( videoType );
-    filetypeList->addTopLevelItem( otherType );
-
-    audioType->setExpanded( true ); audioType->setCheckState( 0, Qt::Unchecked );
-    videoType->setExpanded( true ); videoType->setCheckState( 0, Qt::Unchecked );
-    otherType->setExpanded( true ); otherType->setCheckState( 0, Qt::Unchecked );
-
-    QTreeWidgetItem *currentItem = NULL;
-
-    int i_temp = 0;
-#define aTa( name ) i_temp += addType( name, currentItem, audioType, &qvReg )
-#define aTv( name ) i_temp += addType( name, currentItem, videoType, &qvReg )
-#define aTo( name ) i_temp += addType( name, currentItem, otherType, &qvReg )
-
-    aTa( ".3ga" ); aTa( ".669" ); aTa( ".a52" ); aTa( ".aac" ); aTa( ".ac3" );
-    aTa( ".adt" ); aTa( ".adts" ); aTa( ".aif" ); aTa( ".aifc" ); aTa( ".aiff" );
-    aTa( ".au" ); aTa( ".amr" ); aTa( ".aob" ); aTa( ".ape" ); aTa( ".caf" );
-    aTa( ".cda" ); aTa( ".dts" ); aTa( ".flac" ); aTa( ".it" ); aTa( ".m4a" );
-    aTa( ".m4p" ); aTa( ".mid" ); aTa( ".mka" ); aTa( ".mlp" ); aTa( ".mod" );
-    aTa( ".mp1" ); aTa( ".mp2" ); aTa( ".mp3" ); aTa( ".mpc" ); aTa( ".mpga" );
-    aTa( ".oga" ); aTa( ".oma" ); aTa( ".opus" ); aTa( ".qcp" ); aTa( ".ra" );
-    aTa( ".rmi" ); aTa( ".snd" ); aTa( ".s3m" ); aTa( ".spx" ); aTa( ".tta" );
-    aTa( ".voc" ); aTa( ".vqf" ); aTa( ".w64" ); aTa( ".wav" ); aTa( ".wma" );
-    aTa( ".wv" ); aTa( ".xa" ); aTa( ".xm" );
-    audioType->setCheckState( 0, ( i_temp > 0 ) ?
-                              ( ( i_temp == audioType->childCount() ) ?
-                               Qt::Checked : Qt::PartiallyChecked )
-                            : Qt::Unchecked );
-
-    i_temp = 0;
-    aTv( ".3g2" ); aTv( ".3gp" ); aTv( ".3gp2" ); aTv( ".3gpp" ); aTv( ".amrec" );
-    aTv( ".amv" ); aTv( ".asf" ); aTv( ".avi" ); aTv( ".bik" ); aTv( ".divx" );
-    aTv( ".drc" ); aTv( ".dv" ); aTv( ".f4v" ); aTv( ".flv" ); aTv( ".gvi" );
-    aTv( ".gxf" ); aTv( ".m1v" ); aTv( ".m2t" ); aTv( ".m2v" ); aTv( ".m2ts" );
-    aTv( ".m4v" ); aTv( ".mkv" ); aTv( ".mov" ); aTv( ".mp2v" ); aTv( ".mp4" );
-    aTv( ".mp4v" ); aTv( ".mpa" ); aTv( ".mpe" ); aTv( ".mpeg" ); aTv( ".mpeg1" );
-    aTv( ".mpeg2" ); aTv( ".mpeg4" ); aTv( ".mpg" ); aTv( ".mpv2" ); aTv( ".mts" );
-    aTv( ".mtv" ); aTv( ".mxf" ); aTv( ".nsv" ); aTv( ".nuv" ); aTv( ".ogg" );
-    aTv( ".ogm" ); aTv( ".ogx" ); aTv( ".ogv" ); aTv( ".rec" ); aTv( ".rm" );
-    aTv( ".rmvb" ); aTv( ".rpl" ); aTv( ".thp" ); aTv( ".tod" ); aTv( ".ts" );
-    aTv( ".tts" ); aTv( ".vob" ); aTv( ".vro" ); aTv( ".webm" ); aTv( ".wmv" );
-    aTv( ".xesc" );
-    videoType->setCheckState( 0, ( i_temp > 0 ) ?
-                              ( ( i_temp == videoType->childCount() ) ?
-                               Qt::Checked : Qt::PartiallyChecked )
-                            : Qt::Unchecked );
-
-    i_temp = 0;
-    aTo( ".asx" ); aTo( ".b4s" ); aTo( ".cue" ); aTo( ".ifo" ); aTo( ".m3u" );
-    aTo( ".m3u8" ); aTo( ".pls" ); aTo( ".ram" ); aTo( ".sdp" ); aTo( ".vlc" );
-    aTo( ".wvx" ); aTo( ".xspf" );
-    otherType->setCheckState( 0, ( i_temp > 0 ) ?
-                              ( ( i_temp == otherType->childCount() ) ?
-                               Qt::Checked : Qt::PartiallyChecked )
-                            : Qt::Unchecked );
-
-#undef aTo
-#undef aTv
-#undef aTa
-
-    connect( filetypeList, &QTreeWidget::itemChanged, this, &SPrefsPanel::updateCheckBoxes );
-
-    QDialogButtonBox *buttonBox = new QDialogButtonBox( d );
-    QPushButton *closeButton = new QPushButton( qtr( "&Apply" ) );
-    QPushButton *clearButton = new QPushButton( qtr( "&Cancel" ) );
-    buttonBox->addButton( closeButton, QDialogButtonBox::AcceptRole );
-    buttonBox->addButton( clearButton, QDialogButtonBox::ActionRole );
-
-    assoLayout->addWidget( buttonBox, 1, 2, 1, 2 );
-
-    connect( closeButton, &QPushButton::clicked, [=]() {
-        this->saveAsso();
-        d->reject();
-    } );
-    d->resize( 300, 400 );
-    d->exec();
-    listAsso.clear();
-}
-
-void SPrefsPanel::updateCheckBoxes(QTreeWidgetItem* item, int column)
-{
-    if( column != 0 )
-        return;
-
-    /* temporarily block signals to avoid signal loops */
-    bool b_signalsBlocked = item->treeWidget()->blockSignals(true);
-
-    /* A parent checkbox was changed */
-    if( item->parent() == 0 )
-    {
-        Qt::CheckState checkState = item->checkState(0);
-        for( int i = 0; i < item->childCount(); i++ )
-        {
-            item->child(i)->setCheckState(0, checkState);
-        }
-    }
-
-    /* A child checkbox was changed */
-    else
-    {
-        bool b_diff = false;
-        for( int i = 0; i < item->parent()->childCount(); i++ )
-        {
-            if( i != item->parent()->indexOfChild(item) && item->checkState(0) != item->parent()->child(i)->checkState(0) )
-            {
-                b_diff = true;
-                break;
-            }
-        }
-
-        if( b_diff )
-            item->parent()->setCheckState(0, Qt::PartiallyChecked);
-        else
-            item->parent()->setCheckState(0, item->checkState(0));
-    }
-
-    /* Stop signal blocking */
-    item->treeWidget()->blockSignals(b_signalsBlocked);
-}
-
-void addAsso( QVLCRegistry *qvReg, const char *psz_ext )
-{
-    QString s_path( "VLC" ); s_path += psz_ext;
-    QString s_path2 = s_path;
-
-    /* Save a backup if already assigned */
-    char *psz_value = qvReg->ReadRegistry( psz_ext, "", ""  );
-
-    if( !EMPTY_STR(psz_value) && strcmp( qtu(s_path), psz_value ) )
-        qvReg->WriteRegistry( psz_ext, "VLC.backup", psz_value );
-    free( psz_value );
-
-    /* Put a "link" to VLC.EXT as default */
-    qvReg->WriteRegistry( psz_ext, "", qtu( s_path ) );
-
-    /* Create the needed Key if they weren't done in the installer */
-    if( !qvReg->RegistryKeyExists( qtu( s_path ) ) )
-    {
-        qvReg->WriteRegistry( psz_ext, "", qtu( s_path ) );
-        qvReg->WriteRegistry( qtu( s_path ), "", "Media file" );
-        qvReg->WriteRegistry( qtu( s_path.append( "\\shell" ) ), "", "Play" );
-
-        /* Get the installer path */
-        QVLCRegistry qvReg2( HKEY_LOCAL_MACHINE );
-        QString str_temp = qvReg2.ReadRegistry( "Software\\VideoLAN\\VLC", "", "" );
-
-        if( str_temp.size() )
-        {
-            qvReg->WriteRegistry( qtu( s_path.append( "\\Play\\command" ) ),
-                "", qtu( str_temp.append(" --started-from-file \"%1\"" ) ) );
-
-            qvReg->WriteRegistry( qtu( s_path2.append( "\\DefaultIcon" ) ),
-                        "", qtu( str_temp.append(",0") ) );
-        }
-    }
-}
-
-void delAsso( QVLCRegistry *qvReg, const char *psz_ext )
-{
-    QString s_path( "VLC"); s_path += psz_ext;
-    char *psz_value = qvReg->ReadRegistry( psz_ext, "", "" );
-
-    if( psz_value && !strcmp( qtu(s_path), psz_value ) )
-    {
-        free( psz_value );
-        psz_value = qvReg->ReadRegistry( psz_ext, "VLC.backup", "" );
-        if( psz_value )
-            qvReg->WriteRegistry( psz_ext, "", psz_value );
-
-        qvReg->DeleteValue( psz_ext, "VLC.backup" );
-    }
-    free( psz_value );
-}
-
-void SPrefsPanel::saveAsso()
-{
-    QVLCRegistry qvReg( HKEY_CLASSES_ROOT );
-    for( int i = 0; i < listAsso.size(); i ++ )
-    {
-        if( listAsso[i]->checkState( 0 ) > 0 )
-        {
-            addAsso( &qvReg, qtu( listAsso[i]->text( 0 ) ) );
-        }
-        else
-        {
-            delAsso( &qvReg, qtu( listAsso[i]->text( 0 ) ) );
-        }
-    }
-    /* Gruik ? Naaah */
-    qobject_cast<QDialog *>(listAsso[0]->treeWidget()->parent())->accept();
+    if( !opened )
+        QDesktopServices::openUrl( QUrl( QStringLiteral( "ms-settings:defaultapps" ) ) );
 }
 
 #endif /* _WIN32 */

@@ -142,8 +142,6 @@ private:
     MLFoldersEditor *mlBannedFoldersEditor {};
 
 #ifdef _WIN32
-    QList<QTreeWidgetItem *> listAsso;
-    bool addType( const char * psz_ext, QTreeWidgetItem*, QTreeWidgetItem*, QVLCRegistry* );
     void saveLang();
 #endif
 
@@ -169,8 +167,6 @@ private slots:
     void updateLayoutSelection();
 #ifdef _WIN32
     void assoDialog();
-    void updateCheckBoxes( QTreeWidgetItem*, int );
-    void saveAsso();
 #endif
     void MLaddNewFolder( );
     void MLBanFolder( );
