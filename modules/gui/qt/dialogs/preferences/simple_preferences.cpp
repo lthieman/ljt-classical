@@ -1409,19 +1409,19 @@ void SPrefsPanel::saveLang() {
  * opens Windows' own screen where the user picks what it should open. The
  * registry entries point at the running executable. */
 static const wchar_t *const assoExtensions[] = {
-    ".3ga", ".669", ".a52", ".aac", ".ac3", ".adt", ".adts", ".aif", ".aifc",
-    ".aiff", ".au", ".amr", ".aob", ".ape", ".caf", ".cda", ".dts", ".flac",
-    ".it", ".m4a", ".m4p", ".mid", ".mka", ".mlp", ".mod", ".mp1", ".mp2",
-    ".mp3", ".mpc", ".mpga", ".oga", ".oma", ".opus", ".qcp", ".ra", ".rmi",
-    ".snd", ".s3m", ".spx", ".tta", ".voc", ".vqf", ".w64", ".wav", ".wma",
-    ".wv", ".xa", ".xm", ".3g2", ".3gp", ".3gp2", ".3gpp", ".amrec", ".amv",
-    ".asf", ".avi", ".bik", ".divx", ".drc", ".dv", ".f4v", ".flv", ".gvi",
-    ".gxf", ".m1v", ".m2t", ".m2v", ".m2ts", ".m4v", ".mkv", ".mov", ".mp2v",
-    ".mp4", ".mp4v", ".mpa", ".mpe", ".mpeg", ".mpeg1", ".mpeg2", ".mpeg4",
-    ".mpg", ".mpv2", ".mts", ".mtv", ".mxf", ".nsv", ".nuv", ".ogg", ".ogm",
-    ".ogx", ".ogv", ".rec", ".rm", ".rmvb", ".rpl", ".thp", ".tod", ".ts",
-    ".tts", ".vob", ".vro", ".webm", ".wmv", ".xesc", ".asx", ".b4s", ".cue",
-    ".ifo", ".m3u", ".m3u8", ".pls", ".ram", ".sdp", ".vlc", ".wvx", ".xspf",
+    L".3ga", L".669", L".a52", L".aac", L".ac3", L".adt", L".adts", L".aif", L".aifc",
+    L".aiff", L".au", L".amr", L".aob", L".ape", L".caf", L".cda", L".dts", L".flac",
+    L".it", L".m4a", L".m4p", L".mid", L".mka", L".mlp", L".mod", L".mp1", L".mp2",
+    L".mp3", L".mpc", L".mpga", L".oga", L".oma", L".opus", L".qcp", L".ra", L".rmi",
+    L".snd", L".s3m", L".spx", L".tta", L".voc", L".vqf", L".w64", L".wav", L".wma",
+    L".wv", L".xa", L".xm", L".3g2", L".3gp", L".3gp2", L".3gpp", L".amrec", L".amv",
+    L".asf", L".avi", L".bik", L".divx", L".drc", L".dv", L".f4v", L".flv", L".gvi",
+    L".gxf", L".m1v", L".m2t", L".m2v", L".m2ts", L".m4v", L".mkv", L".mov", L".mp2v",
+    L".mp4", L".mp4v", L".mpa", L".mpe", L".mpeg", L".mpeg1", L".mpeg2", L".mpeg4",
+    L".mpg", L".mpv2", L".mts", L".mtv", L".mxf", L".nsv", L".nuv", L".ogg", L".ogm",
+    L".ogx", L".ogv", L".rec", L".rm", L".rmvb", L".rpl", L".thp", L".tod", L".ts",
+    L".tts", L".vob", L".vro", L".webm", L".wmv", L".xesc", L".asx", L".b4s", L".cue",
+    L".ifo", L".m3u", L".m3u8", L".pls", L".ram", L".sdp", L".vlc", L".wvx", L".xspf",
 };
 
 static void regSet( const std::wstring &key, const wchar_t *name, const std::wstring &value )
