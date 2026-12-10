@@ -1465,7 +1465,14 @@ void SPrefsPanel::assoDialog()
 {
     registerApplication();
 
-    bool opened = false;
+    /* Windows 10 and 11: Settings > Default apps, opened on our own entry.
+     * (The older association dialog only shows a message there telling the
+     * user to find that screen themselves.) */
+    if( QDesktopServices::openUrl( QUrl( QStringLiteral(
+            "ms-settings:defaultapps?registeredAppUser=LJT-Classical" ) ) ) )
+        return;
+
+    /* Older Windows has no Settings app: use the classic dialog */
     if( SUCCEEDED( CoInitializeEx( NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE ) ) )
     {
         {
@@ -1473,12 +1480,10 @@ void SPrefsPanel::assoDialog()
             if( SUCCEEDED( CoCreateInstance( __uuidof(ApplicationAssociationRegistrationUI),
                                              NULL, CLSCTX_INPROC_SERVER,
                                              IID_PPV_ARGS(&p_regui) ) ) )
-                opened = SUCCEEDED( p_regui->LaunchAdvancedAssociationUI( L"LJT-Classical" ) );
+                p_regui->LaunchAdvancedAssociationUI( L"LJT-Classical" );
         }
         CoUninitialize();
     }
-    if( !opened )
-        QDesktopServices::openUrl( QUrl( QStringLiteral( "ms-settings:defaultapps" ) ) );
 }
 
 #endif /* _WIN32 */
