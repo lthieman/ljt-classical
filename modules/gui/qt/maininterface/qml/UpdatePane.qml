@@ -82,13 +82,13 @@ T.Pane {
                     switch (UpdateModel.updateStatus) {
                         case UpdateModel.NeedUpdate:
                             const extra = UpdateModel.extra
-                            return qsTr("A new version of VLC is available: <font color=\"%1\">%2.%3.%4%5</font>").arg(theme.fg.positive)
+                            return qsTr("A new version of LJT-Classical is available: <font color=\"%1\">%2.%3.%4%5</font>").arg(theme.fg.positive)
                                                                                                                   .arg(UpdateModel.major)
                                                                                                                   .arg(UpdateModel.minor)
                                                                                                                   .arg(UpdateModel.revision)
                                                                                                                   .arg(extra === 0 ? "" : "." + extra)
                         case UpdateModel.UpToDate:
-                            return qsTr("You have the latest version of VLC media player: <font color=\"%1\">%2</font>.").arg(theme.accent)
+                            return qsTr("You have the latest version of LJT-Classical: <font color=\"%1\">%2</font>.").arg(theme.accent)
                                                                                                                          .arg(Application.version)
                         case UpdateModel.CheckFailed:
                             return qsTr("An <font color=\"%1\">error</font> occurred while checking for updates...").arg(theme.fg.negative)
