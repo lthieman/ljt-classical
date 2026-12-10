@@ -1,0 +1,48 @@
+# Builds the LJT-Classical Windows (64-bit) portable zip.
+# - manual runs: artifact only
+# - tag v*: also published as a GitHub release asset
+# Not run on ordinary pushes: building all dependencies from source takes hours.
+name: Windows
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: write   # to attach the zip to a release on tag builds
+    steps:
+      - name: Free disk space (the dependency build needs about 25 GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@v4
+        with:
+          path: vlc
+      - name: Build the zip (VideoLAN mingw-w64 image)
+        env:
+          WORK: ${{ github.workspace }}/work
+          CONTAINER_ENGINE: docker
+        run: vlc/extras/package/win32/ljt/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LJT-Classical-win64
+          path: work/out/*.zip
+          if-no-files-found: error
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd work/out
+          sha256sum *.zip > SHA256SUMS-windows
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes \
+            --title "LJT-Classical $GITHUB_REF_NAME" *.zip SHA256SUMS-windows \
+            || gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber *.zip SHA256SUMS-windows

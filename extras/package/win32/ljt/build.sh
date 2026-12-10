@@ -17,10 +17,11 @@ IMG=registry.videolan.org/vlc-debian-win64-posix:20261109074440
 mkdir -p "$WORK/out" "$WORK/vlc-src" "$WORK/build"
 WORK=$(cd "$WORK" && pwd)
 
+case "$CE" in *docker*) HOST_CHOWN=1 ;; esac
 "$CE" pull -q "$IMG" >/dev/null
 # (rootless podman maps container root to you; with docker the files are chowned back at the end)
 "$CE" run --rm --user 0 \
-    -e JOBS="${JOBS:-$(nproc)}" -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+    -e JOBS="${JOBS:-$(nproc)}" ${HOST_CHOWN:+-e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)"} \
     -v "$VLC_DIR:/src/vlc:ro" -v "$WORK/vlc-src:/vlc-src" -v "$WORK/build:/build" -v "$WORK/out:/out" \
     -v "$HERE:/ljt:ro" -w /build "$IMG" \
     sh /ljt/container-build.sh

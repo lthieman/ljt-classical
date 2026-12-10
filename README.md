@@ -60,6 +60,12 @@ sudo apt install ./ljt-classical_<version>_amd64.deb
 Requirements and tested distributions are in
 [extras/package/appimage/README.md](extras/package/appimage/README.md).
 
+**Windows** (64-bit, Windows 10 or later): download `LJT-Classical-<version>-win64.zip` from the release
+page, unpack it anywhere and run `ljt-classical.exe`. Nothing is installed; the `portable` folder next to
+the program keeps your settings and library (delete it to use `%APPDATA%\ljt-classical` instead). The
+download is **not code-signed**, so Windows SmartScreen may warn: choose "More info", then "Run anyway",
+and compare the zip with the SHA-256 checksum on the release page if you like.
+
 ## Build from source
 
 Needs both repositories side by side:
@@ -70,6 +76,8 @@ git clone -b classical/main https://github.com/lthieman/medialibrary.git
 ```
 
 - **AppImage in one command** (Podman or Docker): `ljt-classical/extras/package/appimage/build.sh`
+- **Windows zip in one command** (Podman or Docker; the first run builds every dependency and takes
+  hours): `ljt-classical/extras/package/win32/ljt/build.sh`
 - **Private-prefix install, no root needed beyond the prefix:**
 
 ```
@@ -94,4 +102,6 @@ unless stated otherwise, so please do not report problems with this fork to Vide
 
 Licensing is unchanged: the application is released under the **GPLv2 (or later)**
 ([COPYING](COPYING)) and libVLC under the **LGPLv2 (or later)** ([COPYING.LIB](COPYING.LIB)).
+The Windows build is made with VideoLAN's default dependency set, which includes GPLv3 libraries, so
+that binary is distributed under the **GPLv3 (or later)**.
 "VLC" and the VLC cone are trademarks of VideoLAN; LJT-Classical does not use the cone.
