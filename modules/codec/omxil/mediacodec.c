@@ -1226,7 +1226,11 @@ static int OpenDecoder(vlc_object_t *p_this, pf_MediaCodecApi_init pf_init, bool
             mime = "video/av01";
             break;
         case VLC_CODEC_H263: mime = "video/3gpp"; break;
-        case VLC_CODEC_MP4V: mime = "video/mp4v-es"; break;
+        case VLC_CODEC_MP4V:
+            /* No OMX profile mapping for MPEG-4 Part 2, select by mime only */
+            i_profile = -1;
+            mime = "video/mp4v-es";
+            break;
         case VLC_CODEC_MPGV:
         case VLC_CODEC_MP2V:
             mime = "video/mpeg2";
@@ -1899,6 +1903,7 @@ static int Audio_ProcessOutput(decoder_t *p_dec, mc_api_out *p_out,
             msg_Warn(p_dec, "need channel extraction: %d -> %d",
                      p_sys->audio.i_channels, i_channels_dst);
 
+        p_dec->fmt_out.audio.i_channels = i_channels_dst;
         p_dec->fmt_out.audio.i_physical_channels = i_layout_dst;
         aout_FormatPrepare(&p_dec->fmt_out.audio);
 

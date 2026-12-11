@@ -26,6 +26,7 @@
 #include "mlthreadpool.hpp"
 #include "mlqmltypes.hpp"
 #include "playlist/playlist_item.hpp"
+#include "util/singleton.hpp"
 
 namespace vlc {
 namespace playlist {
@@ -35,9 +36,11 @@ class Media;
 
 struct vlc_medialibrary_t;
 
-class MediaLib : public QObject
+class MediaLib : public QObject, public QMLSingleton<MediaLib>
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
 
 public:
     Q_PROPERTY(bool discoveryPending READ discoveryPending NOTIFY discoveryPendingChanged FINAL)
@@ -46,10 +49,12 @@ public:
     Q_PROPERTY(bool idle READ idle NOTIFY idleChanged FINAL)
     Q_PROPERTY(bool queueShuffled READ queueShuffled NOTIFY queueShuffledChanged FINAL)
 
-public:
+private:
     MediaLib(qt_intf_t* _intf, vlc::playlist::PlaylistController* playlistController, QObject* _parent = nullptr );
     ~MediaLib();
+    friend class QMLSingleton<MediaLib>;
 
+public:
     Q_INVOKABLE static MLItemId deserializeMlItemIdFromString(const QString& serialized_id);
 
     Q_INVOKABLE void addToPlaylist(const MLItemId &itemId, const QStringList &options = {});

@@ -1439,7 +1439,20 @@ libqml_module_widgets_a_QML = \
 	widgets/qml/VoronoiSnow.qml \
 	widgets/qml/DualKawaseBlur.qml \
 	widgets/qml/CheckBoxExt.qml \
-	widgets/qml/ProgressBarExt.qml
+	widgets/qml/ProgressBarExt.qml \
+	widgets/qml/DefaultShaderEffect.qml
+
+if HAVE_QT_QUICK_PRIVATE
+libqt_plugin_la_CXXFLAGS += -DQT_QUICK_PRIVATE
+
+libqt_plugin_la_SOURCES += \
+	widgets/native/shadereffectext.hpp
+nodist_libqt_plugin_la_SOURCES += \
+	widgets/native/shadereffectext.moc.cpp
+else
+libqml_module_widgets_a_QML += widgets/qml/ShaderEffectExt.qml
+endif
+
 libqml_module_widgets_a_Singleton_QML =
 libqml_module_widgets_a_SOURCES = $(QML_MODULE_widgets_SRC)
 nodist_libqml_module_widgets_a_SOURCES = widgets/qmlassets.cpp $(QML_MODULE_widgets_NODIST_EXTRA)
@@ -1528,7 +1541,8 @@ libqt_plugin_la_SHADER_FRAG = shaders/FadingEdge.frag \
                               shaders/Arc.frag \
                               shaders/FadingEdgeMask.frag
 
-libqt_plugin_la_SHADER_VERT = shaders/FadingEdgeX.vert \
+libqt_plugin_la_SHADER_VERT = shaders/TexturedPoint2D.vert \
+                              shaders/FadingEdgeX.vert \
                               shaders/FadingEdgeY.vert \
                               shaders/SubTexture.vert \
                               shaders/BackdropBlend.vert
@@ -1564,9 +1578,9 @@ QSB_PARAMS_VERBOSE_ = $(QSB_PARAMS_VERBOSE__$(AM_DEFAULT_VERBOSITY))
 QSB_PARAMS_VERBOSE_0 = -s
 QSB_PARAMS_VERBOSE__0 = $(QSB_PARAMS_VERBOSE_0)
 
-EXTRA_DIST += shaders/Common.glsl
+EXTRA_DIST += shaders/Common.glsl shaders/SDF.glsl
 
-$(libqt_plugin_la_SHADER_FRAG:.frag=.frag.qsb) $(libqt_plugin_la_SHADER_VERT:.vert=.vert.qsb): shaders/Common.glsl
+$(libqt_plugin_la_SHADER_FRAG:.frag=.frag.qsb) $(libqt_plugin_la_SHADER_VERT:.vert=.vert.qsb): shaders/Common.glsl shaders/SDF.glsl
 
 $(libqt_plugin_la_SHADER_FRAG:.frag=.frag.qsb):
 	$(qsb_verbose)PATH="$(QSB_EXTRA_PATH)$$PATH" $(QSB) $(QSB_PARAMS) $(QSB_PARAMS_VERBOSE) -o $@ $(srcdir)/$(@:.qsb=)
@@ -1627,7 +1641,7 @@ QML_RULES_DEPS = $(libqt_plugin_la_QML_MODULES:=/qml.deps)
 QML_QMLTYPES_DEP =
 if HAVE_QMLTYPEREGISTRAR
 if HAVE_QMLCACHEGEN
-QML_QMLTYPES_DEP = $(@D)/plugins.qmltypes
+QML_QMLTYPES_DEP += $(@D)/plugins.qmltypes
 endif
 endif
 
@@ -1638,6 +1652,8 @@ $(QML_RULES_DEPS): Makefile
 	$(AM_V_at){ \
 	  echo '$(@D)/qmldir.qrc: $(@D)/qmldir'; \
 	  echo '$(@D)/res.qrc $(@D)/qmldir: $(@D)/qml_modules.stamp $(QML_QMLTYPES_DEP)'; \
+	  echo '$(@D)/metatypes.moc.json: $(@D)/metatypes.stamp'; \
+	  echo '$(@D)/plugins.qmltypes: $(@D)/qmltypes.stamp'; \
 	  echo '$(@D)/qmlcachegen.rsp: $$(builddir)/$(@D)/res.qrc'; \
 	  echo '$(@D)/qmlcache_loader.cpp: $(@D)/qmlcachegen.rsp'; \
 	  echo '$(@D)/qmlassets.cpp: $$(builddir)/$(@D)/qmldir.qrc $$(builddir)/$(@D)/res.qrc'; \
@@ -1729,12 +1745,35 @@ BUILT_SOURCES += $(QML_SYMLINK_FILE_DEPS)
 # qmldir must remain because `qmlcachegen` needs it:
 .PRECIOUS: $(libqt_plugin_la_QML_MODULES:=/qmldir)
 
+# The metatypes and qmltypes files are only rewritten when their content
+# changes, so that a change in one module does not trigger a rebuild of
+# every other modules
 QT_METATYPES = $(libqt_plugin_la_QML_MODULES:=/metatypes.moc.json)
-$(QT_METATYPES): $(nodist_libqt_plugin_la_SOURCES)
-	$(AM_V_GEN)$(PYTHON3) $(srcdir)/scripts/collectmetatypejson.py \
-	-o $@ \
-	--moc $(MOC) \
-	--metatypejsondir="$(@D)/"
+QT_METATYPES_STAMPS = $(libqt_plugin_la_QML_MODULES:=/metatypes.stamp)
+$(QT_METATYPES_STAMPS): $(nodist_libqt_plugin_la_SOURCES)
+	$(AM_V_GEN)files=; \
+	for f in $(nodist_libqt_plugin_la_SOURCES); do \
+	    case "$$f" in \
+	        $(@D)/*.moc.cpp) files="$$files $$f.json" ;; \
+	    esac; \
+	done; \
+	if [ -n "$$files" ]; then \
+	    $(MOC) --collect-json -o $(@D)/metatypes.moc.json.tmp $$files; \
+	else \
+	    echo '[]' > $(@D)/metatypes.moc.json.tmp; \
+	fi && \
+	if cmp -s $(@D)/metatypes.moc.json.tmp $(@D)/metatypes.moc.json; then \
+	    rm -f $(@D)/metatypes.moc.json.tmp; \
+	else \
+	    mv -f $(@D)/metatypes.moc.json.tmp $(@D)/metatypes.moc.json; \
+	fi
+	$(AM_V_at)touch $@
+
+$(QT_METATYPES):
+	@test -f $@ || rm -f $(@D)/metatypes.stamp
+	@test -f $@ || $(MAKE) $(AM_MAKEFLAGS) $(@D)/metatypes.stamp
+
+CLEANFILES += $(QT_METATYPES_STAMPS)
 
 # FIXME: It does not seem qmake is able to query the path for metatypes
 QT_METATYPES_DIR = $(QT_ARCHDATA_DIRECTORY)/metatypes
@@ -1753,7 +1792,12 @@ QMLTYPEREGISTRAR_EXTRA_ARGS = --follow-foreign-versioning
 # Note that we currently do not make use of `qmltyperegistrations.cpp`
 
 QML_TYPES = $(libqt_plugin_la_QML_MODULES:=/plugins.qmltypes)
-$(QML_TYPES): $(QT_METATYPES)
+QML_TYPES_STAMPS = $(libqt_plugin_la_QML_MODULES:=/qmltypes.stamp)
+
+# qmltyperegistrar always rewrites its output,
+# so generate into a temporary file and only replace plugins.qmltypes
+# when its content changes.
+$(QML_TYPES_STAMPS): $(QT_METATYPES)
 	$(qmltyperegistrar_verbose) \
 	found=; \
 	for f in $(QT_METATYPES_DIR)/*.json; do \
@@ -1765,6 +1809,7 @@ $(QML_TYPES): $(QT_METATYPES)
 	fi; \
 	foreign=; \
 	for f in $^ $(QT_METATYPES_DIR)/*.json; do \
+	    [ "$$f" = "$(@D)/metatypes.moc.json" ] && continue; \
 	    [ -f "$$f" ] || continue; \
 	    foreign="$${foreign:+$$foreign,}$$f"; \
 	done; \
@@ -1773,12 +1818,22 @@ $(QML_TYPES): $(QT_METATYPES)
 	    --major-version=1 --minor-version=0 \
 	    --private-includes $(QMLTYPEREGISTRAR_EXTRA_ARGS) \
 	    -o $(@D)/qmltyperegistrations.cpp \
-	    --generate-qmltypes=$@ $(@D)/metatypes.moc.json \
-	    --foreign-types="$$foreign"
+	    --generate-qmltypes=$(@D)/plugins.qmltypes.tmp $(@D)/metatypes.moc.json \
+	    --foreign-types="$$foreign" && \
+	if cmp -s $(@D)/plugins.qmltypes.tmp $(@D)/plugins.qmltypes; then \
+	    rm -f $(@D)/plugins.qmltypes.tmp; \
+	else \
+	    mv -f $(@D)/plugins.qmltypes.tmp $(@D)/plugins.qmltypes; \
+	fi
 	$(AM_V_at) $(MKDIR_P) qmlimportdir/$(libqml_module_$(@D)_a_ModulePath)
-	$(AM_V_at) $(LN_S) -f $(abs_builddir)/$@ qmlimportdir/$(libqml_module_$(@D)_a_ModulePath)
+	$(AM_V_at) $(LN_S) -f $(abs_builddir)/$(@D)/plugins.qmltypes qmlimportdir/$(libqml_module_$(@D)_a_ModulePath)
+	$(AM_V_at)touch $@
 
-CLEANFILES += $(QML_TYPES) $(libqt_plugin_la_QML_MODULES:=/qmltyperegistrations.cpp) $(libqt_plugin_la_QML_MODULES:=/metatypes.moc.json)
+$(QML_TYPES):
+	@test -f $@ || rm -f $(@D)/qmltypes.stamp
+	@test -f $@ || $(MAKE) $(AM_MAKEFLAGS) $(@D)/qmltypes.stamp
+
+CLEANFILES += $(QML_TYPES) $(QML_TYPES_STAMPS) $(libqt_plugin_la_QML_MODULES:=/qmltyperegistrations.cpp) $(libqt_plugin_la_QML_MODULES:=/metatypes.moc.json)
 
 if ENABLE_QT
 BUILT_SOURCES += $(QML_TYPES)

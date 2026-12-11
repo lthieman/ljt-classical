@@ -1,7 +1,7 @@
 /*****************************************************************************
- * VLCLibraryHeroView.h: MacOS X interface module
+ * VLCPlaybackSettingsPopoverController.h: MacOS X interface module
  *****************************************************************************
- * Copyright (C) 2023 VLC authors and VideoLAN
+ * Copyright (C) 2026 VLC authors and VideoLAN
  *
  * Authors: Claudio Cambra <developer@claudiocambra.com>
  *
@@ -22,33 +22,33 @@
 
 #import <Cocoa/Cocoa.h>
 
+@class VLCPlayerController;
+
 NS_ASSUME_NONNULL_BEGIN
 
-@class VLCCarouselView;
-@class VLCImageView;
-@class VLCLibraryRepresentedItem;
-@protocol VLCMediaLibraryItemProtocol;
+@interface VLCPlaybackSettingsPopoverController : NSViewController
 
-typedef NS_ENUM(NSUInteger, VLCLibraryHeroViewSelectionMode) {
-    VLCLibraryHeroViewSelectionModeRandomItem,
-    VLCLibraryHeroViewSelectionModeMostRecentVideo,
-};
+- (instancetype)initWithPlayerController:(VLCPlayerController *)playerController;
+- (void)showPopover:(NSPopover *)popover relativeToView:(NSView *)anchor;
 
-@interface VLCLibraryHeroView : NSView
+@end
 
-@property (readwrite, weak) IBOutlet VLCImageView *largeImageView;
-@property (readwrite, weak) IBOutlet NSTextField *explanationTextField;
-@property (readwrite, weak) IBOutlet NSTextField *titleTextField;
-@property (readwrite, weak) IBOutlet NSTextField *detailTextField;
-@property (readwrite, weak) IBOutlet NSButton *playButton;
+@interface VLCPlaybackRatePopoverController : VLCPlaybackSettingsPopoverController
 
-@property (readwrite, nonatomic, nullable) VLCLibraryRepresentedItem *representedItem;
-@property (readwrite, nonatomic) VLCLibraryHeroViewSelectionMode selectionMode;
-@property (nonatomic, readwrite, weak, nullable) VLCCarouselView *carouselView;
++ (NSString *)displayStringForRate:(float)rate;
 
-- (IBAction)playRepresentedItem:(id)sender;
-- (void)setOptimalRepresentedItem;
+@end
 
+@interface VLCAudioPopoverController : VLCPlaybackSettingsPopoverController
+@end
+
+@interface VLCSubtitlesPopoverController : VLCPlaybackSettingsPopoverController
+@end
+
+@interface VLCVideoPopoverController : VLCPlaybackSettingsPopoverController
+@end
+
+@interface VLCBookmarksPopoverController : VLCPlaybackSettingsPopoverController
 @end
 
 NS_ASSUME_NONNULL_END
