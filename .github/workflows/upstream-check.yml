@@ -1,0 +1,52 @@
+name: Upstream check
+
+# Monthly reminder: opens (or updates) an issue when upstream VLC or
+# upstream medialibrary has commits that classical/main does not.
+on:
+  schedule:
+    - cron: '0 13 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: classical/main
+          fetch-depth: 0
+      - name: Compare with upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gap() {  # dir upstream-url
+            git -C "$1" remote add upstream "$2" 2>/dev/null || true
+            git -C "$1" fetch -q --filter=blob:none upstream master
+            mb=$(git -C "$1" merge-base HEAD upstream/master)
+            echo "$(git -C "$1" rev-list --count "$mb"..upstream/master) $(git -C "$1" log -1 --format=%ad --date=short upstream/master)"
+          }
+          read -r vlc_n vlc_d <<EOF2
+          $(gap . https://code.videolan.org/videolan/vlc.git)
+          EOF2
+          git clone -q --filter=blob:none --branch classical/main \
+            "https://github.com/${GITHUB_REPOSITORY%/*}/medialibrary.git" "$RUNNER_TEMP/ml"
+          read -r ml_n ml_d <<EOF2
+          $(gap "$RUNNER_TEMP/ml" https://code.videolan.org/videolan/medialibrary.git)
+          EOF2
+          echo "vlc: $vlc_n commits behind (upstream tip $vlc_d); medialibrary: $ml_n ($ml_d)"
+          [ "$vlc_n" -gt 0 ] || [ "$ml_n" -gt 0 ] || exit 0
+          title="Upstream check: VLC is $vlc_n commits ahead, medialibrary $ml_n"
+          body="Upstream VLC (tip $vlc_d) has $vlc_n commits not in classical/main; upstream medialibrary (tip $ml_d) has $ml_n.
+
+          Merge medialibrary first, then VLC, on a branch. Build the Linux .deb (extras/package/appimage/build.sh, test-deb.sh) and try the app before merging to classical/main. Also check VideoLAN's security advisories for fixes we should take sooner.
+
+          Run $GITHUB_RUN_ID, $(date -u +%F)."
+          gh label create upstream --color 5319e7 --force >/dev/null
+          num=$(gh issue list --label upstream --state open --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then gh issue edit "$num" --title "$title" --body "$body"
+          else gh issue create --label upstream --title "$title" --body "$body"; fi
