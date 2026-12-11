@@ -8,11 +8,17 @@ Start
 -----
 Unpack this folder anywhere and run ljt-classical.exe. Nothing is installed.
 
-Settings
---------
-The "portable" folder next to the program keeps your settings and music library
-there, so the whole folder can be moved or copied. Delete the "portable" folder
-to keep them in %APPDATA%\ljt-classical instead.
+Settings and updates
+--------------------
+Your settings and music library are kept in %APPDATA%\ljt-classical, so they
+stay when you update: unpack the new version anywhere (or over the old folder)
+and run it.
+
+Portable mode: create an empty folder named "portable" next to
+ljt-classical.exe. The program then keeps its settings and library in that
+folder instead, so the whole folder can be moved or copied (for example to a
+USB stick). To keep settings when updating a portable copy, copy the "portable"
+folder from the old version into the new one.
 
 Windows may warn
 ----------------

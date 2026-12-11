@@ -61,8 +61,9 @@ Requirements and tested distributions are in
 [extras/package/appimage/README.md](extras/package/appimage/README.md).
 
 **Windows** (64-bit, Windows 10 or later): download `LJT-Classical-<version>-win64.zip` from the release
-page, unpack it anywhere and run `ljt-classical.exe`. Nothing is installed; the `portable` folder next to
-the program keeps your settings and library (delete it to use `%APPDATA%\ljt-classical` instead). The
+page, unpack it anywhere and run `ljt-classical.exe`. Nothing is installed. Settings and library
+are kept in `%APPDATA%\ljt-classical`, so updating is just unpacking the new zip (for a fully portable copy,
+create an empty folder named `portable` next to the exe). The
 download is **not code-signed**, so Windows SmartScreen may warn: choose "More info", then "Run anyway",
 and compare the zip with the SHA-256 checksum on the release page if you like.
 

@@ -18,14 +18,14 @@ RELEASE=yes /vlc-src/extras/package/win32/build.sh -a x86_64
 cd win64
 make -j"$JOBS" package-win-strip
 
-# The portable zip: unpack anywhere and run ljt-classical.exe. The "portable" folder keeps the
-# settings next to the program; delete it to use %APPDATA%\ljt-classical instead.
+# The zip: unpack anywhere and run ljt-classical.exe. Settings live in %APPDATA%\ljt-classical,
+# so they survive updates. (Portable mode: an empty "portable" folder next to the exe; it is not
+# shipped, because a new zip would then start with empty settings.)
 NAME=LJT-Classical-$VER-win64
 rm -rf "/build/stage/$NAME" "/out/$NAME.zip"
 mkdir -p "/build/stage/$NAME"
 cp -r vlc-*-dev/. "/build/stage/$NAME/"
 rm -rf "/build/stage/$NAME/sdk"
-mkdir "/build/stage/$NAME/portable"
 sed "s/@VERSION@/$VER/" /ljt/README-WINDOWS.txt | unix2dos > "/build/stage/$NAME/README-WINDOWS.txt"
 (cd /build/stage && zip -qr "/out/$NAME.zip" "$NAME")
 [ -z "${HOST_UID:-}" ] || chown -R "$HOST_UID:$HOST_GID" /out /build/stage /build /vlc-src /build/bootstrap.log 2>/dev/null || true
