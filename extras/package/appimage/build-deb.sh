@@ -70,11 +70,25 @@ if [ "$1" = configure ]; then
 fi
 exit 0
 EOF
-chmod 755 "$ROOT/DEBIAN/postinst"
+cat > "$ROOT/DEBIAN/preinst" <<'EOF'
+#!/bin/sh
+set -e
+# From 0.1.9 the package ships the apt source itself. If the user added the same source by hand
+# (README instructions), move theirs out of the way so dpkg does not ask about a "modified" file.
+case "$1" in install|upgrade)
+    list=/etc/apt/sources.list.d/ljt-classical.list
+    if [ -f "$list" ] && grep -q lthieman.github.io "$list" \
+       && { [ -z "${2:-}" ] || dpkg --compare-versions "$2" lt 0.1.9; }; then
+        mv -f "$list" "$list.manual-backup"
+    fi ;;
+esac
+exit 0
+EOF
+chmod 755 "$ROOT/DEBIAN/postinst" "$ROOT/DEBIAN/preinst"
 
 find "$ROOT" -type d -exec chmod 755 {} +
 find "$ROOT" -type f ! -perm -u+x -exec chmod 644 {} +
 find "$ROOT" -type f -perm -u+x -exec chmod 755 {} +
-chmod 755 "$ROOT/DEBIAN/postinst"
+chmod 755 "$ROOT/DEBIAN/postinst" "$ROOT/DEBIAN/preinst"
 mkdir -p "$OUT"
 dpkg-deb --root-owner-group -Zxz -z6 --build "$ROOT" "$OUT/ljt-classical_${VERSION}_${ARCH}.deb"
