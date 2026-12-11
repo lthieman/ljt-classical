@@ -54,3 +54,47 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes \
             --title "LJT-Classical $GITHUB_REF_NAME" *.AppImage *.deb SHA256SUMS \
             || gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber *.AppImage *.deb SHA256SUMS
+
+  # apt repository on GitHub Pages: signed index plus the three newest .deb files
+  # (https://lthieman.github.io/ljt-classical). Needs the APT_SIGNING_KEY secret.
+  apt-repo:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: appimage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect the newest .deb files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir debs
+          for tag in $(gh release list --limit 20 --json tagName -q '.[].tagName' | grep '^v' | head -3); do
+            gh release download "$tag" --pattern 'ljt-classical_*_amd64.deb' --dir debs || true
+          done
+          ls -l debs
+      - name: Build and sign the repository
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          sudo apt-get install -y --no-install-recommends apt-utils
+          export GNUPGHOME=$(mktemp -d)
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+          export GPG_KEY=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
+          extras/package/appimage/build-apt-repo.sh site debs
+          rm -rf "$GNUPGHOME"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
