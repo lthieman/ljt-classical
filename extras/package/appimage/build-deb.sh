@@ -33,6 +33,16 @@ done
 printf '#!/bin/sh\nexec /opt/ljt-classical/AppRun "$@"\n' > "$ROOT/usr/bin/ljt-classical"
 chmod 755 "$ROOT/usr/bin/ljt-classical"
 
+# apt repository, so later versions arrive with "apt upgrade". The sources file is a
+# conffile: delete it (or the key) to opt out, dpkg will not put it back.
+mkdir -p "$ROOT/etc/apt/sources.list.d" "$ROOT/usr/share/keyrings"
+cp "$(dirname "$0")/ljt-classical-archive-keyring.gpg" "$ROOT/usr/share/keyrings/ljt-classical-archive-keyring.gpg"
+cat > "$ROOT/etc/apt/sources.list.d/ljt-classical.list" <<'EOF'
+# LJT-Classical updates (https://lthieman.github.io/ljt-classical). Remove this file to stop using the repository.
+deb [signed-by=/usr/share/keyrings/ljt-classical-archive-keyring.gpg] https://lthieman.github.io/ljt-classical stable main
+EOF
+echo /etc/apt/sources.list.d/ljt-classical.list > "$ROOT/DEBIAN/conffiles"
+
 SIZE=$(du -sk "$ROOT" | cut -f1)
 cat > "$ROOT/DEBIAN/control" <<EOF
 Package: ljt-classical

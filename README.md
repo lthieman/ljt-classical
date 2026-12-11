@@ -57,6 +57,24 @@ On Debian, Ubuntu and derivatives you can instead install the **.deb** from the 
 sudo apt install ./ljt-classical_<version>_amd64.deb
 ```
 
+Installing the .deb also adds the project's **apt repository** (a signed source in
+`/etc/apt/sources.list.d/ljt-classical.list`), so later versions arrive with the usual
+`sudo apt update && sudo apt upgrade`. To opt out, delete that file.
+
+If you would rather add the repository first (for example on a machine with no downloaded .deb), or you
+installed a version before 0.1.9:
+
+```
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL https://lthieman.github.io/ljt-classical/ljt-classical.gpg -o /etc/apt/keyrings/ljt-classical.gpg
+echo "deb [signed-by=/etc/apt/keyrings/ljt-classical.gpg] https://lthieman.github.io/ljt-classical stable main" | sudo tee /etc/apt/sources.list.d/ljt-classical.list
+sudo apt update
+sudo apt install ljt-classical
+```
+
+The repository is signed with a dedicated key (fingerprint `2897 B9E4 751E F5C3 5491 3CE0 D1FF B468 3450 8D66`).
+It is for 64-bit Intel/AMD systems and keeps the three newest versions.
+
 Requirements and tested distributions are in
 [extras/package/appimage/README.md](extras/package/appimage/README.md).
 

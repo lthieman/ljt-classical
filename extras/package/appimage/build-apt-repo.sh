@@ -42,7 +42,7 @@ sudo curl -fsSL $BASE_URL/ljt-classical.gpg -o /etc/apt/keyrings/ljt-classical.g
 echo "deb [signed-by=/etc/apt/keyrings/ljt-classical.gpg] $BASE_URL stable main" | sudo tee /etc/apt/sources.list.d/ljt-classical.list
 sudo apt update
 sudo apt install ljt-classical</pre>
-<p>After that, <code>sudo apt upgrade</code> brings new versions.
+<p>After that, <code>sudo apt upgrade</code> brings new versions. Installing the .deb from the release page sets this up for you.
 Source and releases: <a href="https://github.com/lthieman/ljt-classical">github.com/lthieman/ljt-classical</a>.</p>
 EOF
 find . -type f | sort

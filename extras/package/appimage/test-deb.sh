@@ -20,7 +20,7 @@ fail=0
 test_distro() { # name base-image
     name=$1; base=$2
     # Install exactly as a user would: apt resolves the Depends from the .deb.
-    printf 'FROM %s\nCOPY pkg.deb /tmp/pkg.deb\nRUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends vlc && apt-get install -y -qq --no-install-recommends /tmp/pkg.deb libgl1-mesa-dri >/dev/null && rm /tmp/pkg.deb\n' "$base" \
+    printf 'FROM %s\nCOPY pkg.deb /tmp/pkg.deb\nRUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends vlc && apt-get install -y -qq --no-install-recommends /tmp/pkg.deb libgl1-mesa-dri >/dev/null && test -f /etc/apt/sources.list.d/ljt-classical.list && test -f /usr/share/keyrings/ljt-classical-archive-keyring.gpg && apt-get update 2>&1 | grep -q lthieman.github.io && ! apt-get update 2>&1 | grep -q "NO_PUBKEY\\|not signed" && rm /tmp/pkg.deb\n' "$base" \
         | "$CE" build -q -t "ljt-deb-$name" -f - "$SND" >/dev/null 2>&1 \
         || { echo "$name: FAIL (could not install the .deb)"; fail=1; return; }
     out=$("$CE" run --rm --userns=keep-id -e HOME=/tmp/h -e DISPLAY="$DISPLAY" -e XAUTHORITY=/tmp/xauth \
