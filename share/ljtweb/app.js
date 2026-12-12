@@ -345,6 +345,81 @@ function render() {
   });
 })();
 
+/* ---- context menu: right-click, or press and hold on a touch screen, on a row
+ * or cover that stands for some tracks. Same two actions as the desktop menu. */
+function tracksFrom(path, sub, keepSub) {
+  return async () => (await api(path)).map(t => ({ ...t, sub: keepSub ? sub : (t.artist || sub) }));
+}
+/* a composer: every work, then the tracks that belong to no work */
+function composerTracks(id, name) {
+  return async () => {
+    const works = await api(`api/composers/${id}/works`);
+    const parts = await Promise.all([...works.map(w => api(`api/works/${w.id}/tracks`)), api(`api/composers/${id}/tracks`)]);
+    return parts.flat().map(t => ({ ...t, sub: t.artist || name }));
+  };
+}
+(() => {
+  let box = null, timer = null, touching = false, swallow = false, sx = 0, sy = 0, touchEnd = null;
+  const close = () => { if (box) { box.remove(); box = null; } };
+  const owner = e => {
+    const t = e.target;
+    if (!t.closest || t.closest('button.icon')) return null;
+    const el = t.closest('.row, .card');
+    return el && el._menu ? el : null;
+  };
+  function open(el, x, y) {
+    close();
+    const { title, get } = el._menu;
+    const run = fn => async () => {
+      close();
+      try { fn(await get()); } catch (err) { toast(err.message); }
+    };
+    const menu = h('div', { class: 'ctx', role: 'menu', onclick: e => e.stopPropagation() },
+      h('div', { class: 'ctx-title' }, title),
+      h('button', { role: 'menuitem', onclick: run(playTracks) }, 'Play'),
+      h('button', { role: 'menuitem', onclick: run(enqueue) }, 'Add to queue'));
+    box = h('div', { class: 'ctx-backdrop', onclick: close, oncontextmenu: e => { e.preventDefault(); close(); } }, menu);
+    document.body.append(box);
+    if (!matchMedia('(pointer: coarse)').matches) {          /* a popup at the pointer; touch gets a sheet */
+      menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
+      menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8))}px`;
+    }
+    const first = menu.querySelector('button');
+    if (first) first.focus({ preventScroll: true });
+  }
+  document.addEventListener('contextmenu', e => {
+    const el = owner(e);
+    if (!el) return;
+    e.preventDefault();
+    if (box) return;
+    clearTimeout(timer); timer = null;
+    if (touching) swallow = true;              /* the finger is still down: its release must not click */
+    let x = e.clientX, y = e.clientY;
+    if (!x && !y) { const r = el.getBoundingClientRect(); x = r.left + 24; y = r.bottom; }   /* the keyboard menu key */
+    open(el, x, y);
+  });
+  document.addEventListener('touchstart', e => {
+    touching = true; clearTimeout(touchEnd);
+    const el = e.touches.length === 1 ? owner(e) : null;
+    if (!el) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    timer = setTimeout(() => { timer = null; swallow = true; open(el, sx, sy); }, 500);
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    if (timer && Math.hypot(t.clientX - sx, t.clientY - sy) > 10) { clearTimeout(timer); timer = null; }
+  }, { passive: true });
+  for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, () => {
+    clearTimeout(timer); timer = null;
+    touchEnd = setTimeout(() => { touching = false; swallow = false; }, 400);
+  }, { passive: true });
+  document.addEventListener('click', e => {
+    if (swallow) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  addEventListener('hashchange', close);
+})();
+
 function mediaSession(t) {
   if (!('mediaSession' in navigator)) return;
   const art = new URL(artUrl(t), location.href).href;
@@ -386,7 +461,7 @@ function closeSheets() { sheets.forEach(s => { $(s).hidden = true; }); }
 /* ---------------------------------------------------------------- views */
 function row(opts) {
   const { name, sub, count, num, onclick, disabled, track } = opts;
-  return h('li', {
+  const li = h('li', {
     class: 'row' + (disabled ? ' disabled' : ''), tabindex: disabled ? null : 0, role: 'button',
     'data-track': track != null ? track : null,
     onclick: disabled ? null : onclick,
@@ -396,6 +471,8 @@ function row(opts) {
     h('span', { class: 'main' }, h('div', { class: 'name' }, name), sub ? h('div', { class: 'sub' }, sub) : null),
     count ? h('span', { class: 'count' }, count) : null,
     opts.action || null);
+  if (opts.menu && !disabled) li._menu = { title: name, get: opts.menu };
+  return li;
 }
 function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
 function playButton(label, fn) {
@@ -413,6 +490,7 @@ function tracksList(tracks, sub, opts = {}) {
       sub: ok ? (opts.artist ? t.artist : null) : 'This format cannot be played in a browser',
       count: fmt((t.duration || 0) / 1000), track: t.id, disabled: !ok,
       onclick: () => playTracks(tracks, tracks.filter(x => x.playable !== false).indexOf(t)),
+      menu: async () => [t],
     }));
   });
   return ol;
@@ -431,11 +509,15 @@ function hero(art, title, sub, round) {
 /* a grid of covers: {href, art, title, sub, round} */
 function grid(items) {
   if (!items.length) return h('p', { class: 'empty' }, 'Nothing here yet.');
-  return h('div', { class: 'grid' }, items.map(i => h('a', { class: 'card', href: i.href },
-    h('div', { class: 'cover' + (i.round ? ' round' : '') },
-      i.art ? h('img', { src: i.art, alt: '', loading: 'lazy', onerror: e => e.target.remove() }) : null),
-    h('div', { class: 'ct' }, i.title),
-    i.sub ? h('div', { class: 'cs' }, i.sub) : null)));
+  return h('div', { class: 'grid' }, items.map(i => {
+    const a = h('a', { class: 'card', href: i.href },
+      h('div', { class: 'cover' + (i.round ? ' round' : '') },
+        i.art ? h('img', { src: i.art, alt: '', loading: 'lazy', draggable: 'false', onerror: e => e.target.remove() }) : null),
+      h('div', { class: 'ct' }, i.title),
+      i.sub ? h('div', { class: 'cs' }, i.sub) : null);
+    if (i.menu) a._menu = { title: i.title, get: i.menu };
+    return a;
+  }));
 }
 /* Play / Add to queue for a list that is fetched when the button is pressed */
 function lazyActions(fetchTracks, sub) {
@@ -469,22 +551,27 @@ const view = {
         holder.replaceChildren(grid(shown.map(i => ({
           href: `#/albums/${i.id}`, art: i.art ? `art/album/${i.id}?size=small` : null, title: i.title,
           sub: [i.artist, i.year || ''].filter(Boolean).join(' · '),
+          menu: tracksFrom(`api/albums/${i.id}/tracks`, [i.artist, i.title].filter(Boolean).join(' – '), true),
         }))));
       } else if (kind === 'artists') {
         holder.replaceChildren(grid(shown.map(i => ({
           href: `#/artists/${i.id}`, art: i.art ? `art/artist/${i.id}?size=small` : null, title: i.name,
           sub: plural(i.albums, 'album', 'albums'), round: true,
+          menu: tracksFrom(`api/artists/${i.id}/tracks`, i.name),
         }))));
       } else if (kind === 'genres' && shown.some(i => i.art)) {
         holder.replaceChildren(grid(shown.map(i => ({
           href: `#/genres/${i.id}`, art: i.art ? `art/genre/${i.id}?size=small` : null, title: i.name,
           sub: plural(i.tracks, 'track', 'tracks'),
+          menu: tracksFrom(`api/genres/${i.id}/tracks`, i.name),
         }))));
       } else {
         const ol = h('ol', {});
         shown.forEach(i => ol.append(row({
           name: keyOf(i), count: plural(i.tracks, 'track', 'tracks'),
           onclick: () => { location.hash = `#/${kind}/${i.id}`; },
+          menu: kind === 'composers' ? composerTracks(i.id, i.name)
+              : kind === 'tracks' ? null : tracksFrom(`api/${kind}/${i.id}/tracks`, keyOf(i)),
         })));
         holder.replaceChildren(ol);
       }
@@ -508,6 +595,7 @@ const view = {
           const ok = loaded.filter(x => x.playable !== false);
           playTracks(ok, ok.indexOf(t));
         },
+        menu: async () => [t],
       }); }));
       status.textContent = total ? `${loaded.length} of ${total} tracks` : (q ? 'No match.' : 'No tracks in the library yet.');
       more.hidden = loaded.length >= total;
@@ -553,7 +641,8 @@ const view = {
       lazyActions(() => api(`api/artists/${id}/tracks`), name),
       h('h3', { class: 'section' }, 'Albums'),
       grid(albums.map(x => ({ href: `#/albums/${x.id}`, art: x.art ? `art/album/${x.id}?size=small` : null,
-                              title: x.title, sub: x.year || '' }))),
+                              title: x.title, sub: x.year || '',
+                              menu: tracksFrom(`api/albums/${x.id}/tracks`, [x.artist || name, x.title].join(' – '), true) }))),
       h('ol', {}, row({ name: 'All tracks', onclick: () => { location.hash = `#/artists/${id}/tracks`; } })),
     ];
   },
@@ -574,7 +663,8 @@ const view = {
       lazyActions(() => api(`api/genres/${id}/tracks`), name),
       h('h3', { class: 'section' }, 'Albums'),
       grid(albums.map(x => ({ href: `#/albums/${x.id}`, art: x.art ? `art/album/${x.id}?size=small` : null,
-                              title: x.title, sub: x.artist }))),
+                              title: x.title, sub: x.artist,
+                              menu: tracksFrom(`api/albums/${x.id}/tracks`, [x.artist, x.title].filter(Boolean).join(' – '), true) }))),
       h('ol', {}, row({ name: 'All tracks', onclick: () => { location.hash = `#/genres/${id}/tracks`; } })),
     ];
   },
@@ -612,6 +702,7 @@ const view = {
       byCat.get(k).forEach(w => ol.append(row({
         name: w.title, sub: w.catalogue || null, count: plural(w.tracks, 'track', 'tracks'),
         onclick: () => { location.hash = `#/composers/${id}/works/${w.id}`; },
+        menu: tracksFrom(`api/works/${w.id}/tracks`, `${full} – ${w.title}`, true),
         action: playButton(`Play ${w.title}`, async () => {
           try { playTracks((await api(`api/works/${w.id}/tracks`)).map(t => ({ ...t, sub: `${full} – ${w.title}` }))); }
           catch (e) { toast(e.message); }
@@ -620,7 +711,8 @@ const view = {
       out.push(ol);
     }
     const ol = h('ol', {});
-    ol.append(row({ name: 'Tracks without a work', onclick: () => { location.hash = `#/composers/${id}/other`; } }));
+    ol.append(row({ name: 'Tracks without a work', onclick: () => { location.hash = `#/composers/${id}/other`; },
+                   menu: tracksFrom(`api/composers/${id}/tracks`, full, true) }));
     out.push(h('h3', { class: 'section' }, 'Individual tracks'), ol);
     if (!works.length) out.unshift(h('p', { class: 'empty' }, 'No works recorded for this composer.'));
     return out;
