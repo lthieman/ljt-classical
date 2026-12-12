@@ -321,7 +321,29 @@ function render() {
   renderQueue();
   document.querySelectorAll('[data-track]').forEach(r =>
     r.classList.toggle('current', !!t && Number(r.dataset.track) === t.id));
+  /* the hover text of the icon buttons is their label (desktop) */
+  document.querySelectorAll('button.icon[aria-label]').forEach(b => { b.title = b.getAttribute('aria-label'); });
 }
+
+/* Touch screens have no hover: holding a button for half a second shows its
+ * label instead (and does not press it). */
+(() => {
+  let timer = null, shown = false;
+  const stop = () => { clearTimeout(timer); timer = null; };
+  document.addEventListener('touchstart', e => {
+    const b = e.target.closest && e.target.closest('button.icon[aria-label]');
+    shown = false;
+    if (!b) return;
+    timer = setTimeout(() => { shown = true; toast(b.getAttribute('aria-label')); }, 500);
+  }, { passive: true });
+  for (const ev of ['touchmove', 'touchend', 'touchcancel']) document.addEventListener(ev, stop, { passive: true });
+  document.addEventListener('click', e => {
+    if (shown) { e.preventDefault(); e.stopPropagation(); shown = false; }
+  }, true);
+  document.addEventListener('contextmenu', e => {
+    if (e.target.closest && e.target.closest('button.icon')) e.preventDefault();
+  });
+})();
 
 function mediaSession(t) {
   if (!('mediaSession' in navigator)) return;
@@ -720,6 +742,7 @@ function init() {
   const cycleRepeat = () => {
     player.repeat = { off: 'all', all: 'one', one: 'off' }[player.repeat];
     preloadNext(); render(); save();
+    toast({ off: 'Repeat off', all: 'Repeat all', one: 'Repeat this track' }[player.repeat]);
   };
   $('repeat').addEventListener('click', cycleRepeat);
   $('mini-repeat').addEventListener('click', cycleRepeat);
