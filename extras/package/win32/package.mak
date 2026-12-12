@@ -86,10 +86,10 @@ endif
 # BD-J JAR
 	-cp $(CONTRIB_DIR)/share/java/libbluray*.jar $(win32_destdir)/plugins/access/
 
+# (nothing is installed under share/lua since the old web remote was retired)
 if BUILD_LUA
 	mkdir -p $(win32_destdir)/lua/
 	cp -r $(pkglibexecdir)/lua/* $(win32_destdir)/lua/
-	# nothing is installed under share/lua since the old web remote was retired
 	-if [ -d $(pkgdatadir)/lua ]; then cp -r $(pkgdatadir)/lua/* $(win32_destdir)/lua/; fi
 endif
 	mkdir -p $(win32_destdir)/ljtweb/
