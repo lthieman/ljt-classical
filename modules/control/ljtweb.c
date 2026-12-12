@@ -1445,6 +1445,47 @@ static void *AcceptThread(void *data)
 /* Module                                                              */
 /* ------------------------------------------------------------------ */
 
+/* Listens on every address of a comma-separated list ("127.0.0.1,100.64.1.2").
+ * An address that cannot be opened (a VPN that is not up yet, say) is logged
+ * and skipped; it fails only if none could be opened. The result is the
+ * -1-terminated array net_ListenClose() expects. */
+static int *ListenOnAll(vlc_object_t *obj, const char *list, unsigned port)
+{
+    char *copy = strdup(list != NULL && list[0] != '\0' ? list : "127.0.0.1");
+    if (copy == NULL)
+        return NULL;
+
+    int *all = NULL;
+    size_t count = 0;
+    char *save = NULL;
+    for (char *a = strtok_r(copy, ", ", &save); a != NULL; a = strtok_r(NULL, ", ", &save))
+    {
+        int *fds = net_ListenTCP(obj, a, port);
+        if (fds == NULL)
+        {
+            msg_Warn(obj, "cannot listen on %s port %u", a, port);
+            continue;
+        }
+        size_t n = 0;
+        while (fds[n] != -1)
+            n++;
+        int *grown = realloc(all, (count + n + 1) * sizeof (int));
+        if (grown == NULL)
+        {
+            net_ListenClose(fds);
+            continue;
+        }
+        all = grown;
+        memcpy(all + count, fds, n * sizeof (int));
+        count += n;
+        all[count] = -1;
+        free(fds);                  /* the descriptors now belong to 'all' */
+        msg_Info(obj, "LJT-Classical web server listening on %s port %u", a, port);
+    }
+    free(copy);
+    return count > 0 ? all : (free(all), NULL);
+}
+
 static int Open(vlc_object_t *obj)
 {
     intf_thread_t *intf = (intf_thread_t *)obj;
@@ -1466,7 +1507,7 @@ static int Open(vlc_object_t *obj)
 
     char *host = var_InheritString(intf, "ljtweb-host");
     unsigned port = var_InheritInteger(intf, "ljtweb-port");
-    sys->fds = net_ListenTCP(obj, host != NULL ? host : "127.0.0.1", port);
+    sys->fds = ListenOnAll(obj, host, port);
     if (sys->fds == NULL)
     {
         msg_Err(intf, "cannot listen on %s port %u",
@@ -1476,8 +1517,6 @@ static int Open(vlc_object_t *obj)
         free(sys);
         return VLC_EGENERIC;
     }
-    msg_Info(intf, "LJT-Classical web server listening on %s port %u",
-             host != NULL ? host : "127.0.0.1", port);
     free(host);
 
     sys->password = password;
@@ -1518,9 +1557,9 @@ static void Close(vlc_object_t *obj)
 }
 
 #define HOST_TEXT N_("Listen address")
-#define HOST_LONGTEXT N_("Address the web server listens on. The default only " \
-    "accepts connections from this computer. Use the address of your VPN " \
-    "interface (for example NetBird) to reach it from your phone.")
+#define HOST_LONGTEXT N_("Address(es) the web server listens on, separated by " \
+    "commas. The default only accepts connections from this computer. Add the " \
+    "address of your VPN interface (for example NetBird) to reach it from your phone.")
 #define PORT_TEXT N_("Port")
 #define PASS_TEXT N_("Password")
 #define PASS_LONGTEXT N_("Password to open the web app. The web server does " \

@@ -72,7 +72,8 @@
 #endif
 
 #include <QRandomGenerator>
-#include <QComboBox>
+#include <QListWidget>
+#include <QSignalBlocker>
 
 #ifdef _WIN32
 # include <winsock2.h>
@@ -1118,13 +1119,23 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
             ui.portSpinBox->setRange( 1, 65535 );
             configGeneric<StringConfigControl>( "ljtweb-password", ui.passwordLabel, ui.passwordLineEdit );
 
-            /* Listen-on list: this computer only, each local address, all networks. */
+            /* Listen-on list: tick any number of addresses. The setting is the
+             * comma-separated list of the ticked ones. */
             char *curHost = config_GetPsz( "ljtweb-host" );
-            QString current = curHost ? QString::fromUtf8( curHost ) : QString( "127.0.0.1" );
+            const QStringList current = QString( curHost ? curHost : "127.0.0.1" )
+                .split( QRegularExpression( "[,\\s]+" ), Qt::SkipEmptyParts );
             free( curHost );
 
+            auto addHost = [&ui, &current]( const QString &text, const QString &addr ) {
+                auto *item = new QListWidgetItem( text, ui.hostList );
+                item->setData( Qt::UserRole, addr );
+                item->setFlags( item->flags() | Qt::ItemIsUserCheckable );
+                item->setCheckState( current.contains( addr ) ? Qt::Checked : Qt::Unchecked );
+            };
+
             QString vpnAddr;
-            ui.hostComboBox->addItem( qtr("This computer only (127.0.0.1)"), "127.0.0.1" );
+            QStringList known( { "127.0.0.1", "0.0.0.0" } );
+            addHost( qtr("This computer only (127.0.0.1)"), "127.0.0.1" );
             for( const auto &a : ListLocalAddresses() )
             {
                 const bool vpn = LooksLikeVpn( a.first, a.second );
@@ -1137,61 +1148,93 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                 }
                 else if( !a.second.isEmpty() )
                     text += QString(" (%1)").arg( a.second );
-                ui.hostComboBox->addItem( text, a.first );
+                addHost( text, a.first );
+                known << a.first;
             }
-            ui.hostComboBox->addItem( qtr("All networks (0.0.0.0, less secure)"), "0.0.0.0" );
+            addHost( qtr("All networks (0.0.0.0, less secure)"), "0.0.0.0" );
+            for( const QString &c : current )
+                if( !known.contains( c ) )
+                {
+                    /* an address that is not present right now: keep it in the list */
+                    addHost( c, c );
+                    known << c;
+                }
+            ui.hostList->setFixedHeight( ui.hostList->sizeHintForRow( 0 ) * ui.hostList->count()
+                                         + 2 * ui.hostList->frameWidth() + 4 );
 
-            int idx = ui.hostComboBox->findData( current );
-            if( idx < 0 )
-            {
-                /* an address that is not present right now: keep it selectable */
-                ui.hostComboBox->insertItem( 1, current, current );
-                idx = 1;
-            }
-            ui.hostComboBox->setCurrentIndex( idx );
+            /* The ticked addresses; "all networks" covers the others, so it
+             * is exclusive. */
+            auto checkedHosts = [&ui]() {
+                QStringList out;
+                for( int i = 0; i < ui.hostList->count(); i++ )
+                    if( ui.hostList->item( i )->checkState() == Qt::Checked )
+                        out << ui.hostList->item( i )->data( Qt::UserRole ).toString();
+                return out;
+            };
 
-            /* Turning the server on while it still listens on this computer
-             * only is almost never what you want for a phone: suggest the VPN. */
+            connect( ui.hostList, &QListWidget::itemChanged, this,
+                [&ui]( QListWidgetItem *changed ) {
+                    if( changed->checkState() != Qt::Checked )
+                        return;
+                    const bool all = changed->data( Qt::UserRole ).toString() == "0.0.0.0";
+                    QSignalBlocker block( ui.hostList );
+                    for( int i = 0; i < ui.hostList->count(); i++ )
+                    {
+                        QListWidgetItem *it = ui.hostList->item( i );
+                        const bool itAll = it->data( Qt::UserRole ).toString() == "0.0.0.0";
+                        if( it != changed && ( all || itAll ) )
+                            it->setCheckState( Qt::Unchecked );
+                    }
+                } );
+
+            /* Turning the server on while it listens on this computer only is
+             * almost never what you want for a phone: also tick the VPN address. */
             if( !vpnAddr.isEmpty() )
             {
                 connect( ui.enableCheckBox, &QCheckBox::toggled, this,
-                    [&ui, vpnAddr]( bool on ) {
-                        if( on && ui.hostComboBox->currentData().toString() == "127.0.0.1" )
-                        {
-                            int i = ui.hostComboBox->findData( vpnAddr );
-                            if( i >= 0 )
-                                ui.hostComboBox->setCurrentIndex( i );
-                        }
+                    [&ui, vpnAddr, checkedHosts]( bool on ) {
+                        if( on && checkedHosts() == QStringList( "127.0.0.1" ) )
+                            for( int i = 0; i < ui.hostList->count(); i++ )
+                                if( ui.hostList->item( i )->data( Qt::UserRole ).toString() == vpnAddr )
+                                    ui.hostList->item( i )->setCheckState( Qt::Checked );
                     } );
             }
 
-            auto refresh = [&ui]() {
-                const QString host = ui.hostComboBox->currentData().toString();
+            auto refresh = [&ui, checkedHosts]() {
+                const QStringList hosts = checkedHosts();
                 const bool on = ui.enableCheckBox->isChecked();
-                ui.hostComboBox->setEnabled( on );
+                ui.hostList->setEnabled( on );
                 ui.portSpinBox->setEnabled( on );
                 ui.passwordLineEdit->setEnabled( on );
                 ui.showPasswordButton->setEnabled( on );
                 ui.generatePasswordButton->setEnabled( on );
 
-                QString shown = host == "0.0.0.0" ? QString( "this-computers-address" ) : host;
-                ui.addressLabel->setText( on
-                    ? qtr("Open this on your phone: %1")
-                          .arg( QString( "http://%1:%2/" ).arg( shown ).arg( ui.portSpinBox->value() ).toHtmlEscaped() )
+                QStringList urls;
+                for( const QString &h : hosts )
+                {
+                    if( h == "127.0.0.1" )
+                        continue;
+                    const QString shown = h == "0.0.0.0" ? QString( "this-computers-address" ) : h;
+                    urls << QString( "http://%1:%2/" ).arg( shown ).arg( ui.portSpinBox->value() ).toHtmlEscaped();
+                }
+                ui.addressLabel->setText( on && !urls.isEmpty()
+                    ? qtr("Open this on your phone: %1").arg( urls.join( qtr("  or  ") ) )
                     : QString() );
 
                 QString warn;
                 if( on && ui.passwordLineEdit->text().isEmpty() )
                     warn = qtr("Enter a password: the server will not start without one.");
-                else if( on && host == "0.0.0.0" )
+                else if( on && hosts.isEmpty() )
+                    warn = qtr("Tick at least one address to listen on.");
+                else if( on && hosts.contains( "0.0.0.0" ) )
                     warn = qtr("Listening on all networks exposes the server to every network this computer is on. "
                                "Prefer your VPN address.");
-                else if( on && host == "127.0.0.1" )
-                    warn = qtr("Only this computer can connect. Pick your VPN or local network address to use a phone.");
+                else if( on && hosts == QStringList( "127.0.0.1" ) )
+                    warn = qtr("Only this computer can connect. Tick your VPN or local network address to use a phone.");
                 ui.warningLabel->setText( warn );
             };
             connect( ui.enableCheckBox, &QCheckBox::toggled, this, refresh );
-            connect( ui.hostComboBox, QOverload<int>::of( &QComboBox::currentIndexChanged ), this, refresh );
+            connect( ui.hostList, &QListWidget::itemChanged, this, refresh );
             connect( ui.portSpinBox, QOverload<int>::of( &QSpinBox::valueChanged ), this, refresh );
             connect( ui.passwordLineEdit, &QLineEdit::textChanged, this, refresh );
 
@@ -1520,8 +1563,13 @@ void SPrefsPanel::apply()
 
     case SPrefsWeb:
     {
-        QByteArray host = m_webUI.hostComboBox->currentData().toString().toUtf8();
-        config_PutPsz( "ljtweb-host", host.constData() );
+        QStringList hosts;
+        for( int i = 0; i < m_webUI.hostList->count(); i++ )
+            if( m_webUI.hostList->item( i )->checkState() == Qt::Checked )
+                hosts << m_webUI.hostList->item( i )->data( Qt::UserRole ).toString();
+        if( hosts.isEmpty() )
+            hosts << "127.0.0.1";
+        config_PutPsz( "ljtweb-host", hosts.join( ',' ).toUtf8().constData() );
         break;
     }
 
