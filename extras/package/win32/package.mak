@@ -90,9 +90,9 @@ if BUILD_LUA
 	mkdir -p $(win32_destdir)/lua/
 	cp -r $(pkglibexecdir)/lua/* $(win32_destdir)/lua/
 	cp -r $(pkgdatadir)/lua/* $(win32_destdir)/lua/
+endif
 	mkdir -p $(win32_destdir)/ljtweb/
 	cp -r $(pkgdatadir)/ljtweb/* $(win32_destdir)/ljtweb/
-endif
 
 if BUILD_SKINS
 	rm -fr $(win32_destdir)/skins
