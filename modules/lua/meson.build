@@ -199,6 +199,8 @@ if lua_dep.found() and get_option('lua').allowed()
     '../../share/lua/http/js/ui.js',
     '../../share/lua/http/js/common.js',
     '../../share/lua/http/js/jquery.jstree.js',
+    '../../share/lua/http/js/jquery-1.6.1.min.js',
+    '../../share/lua/http/js/jquery-ui-1.8.13.min.js',
     '../../share/lua/http/js/controllers.js',
   )
 

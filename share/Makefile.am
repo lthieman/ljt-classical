@@ -251,6 +251,8 @@ nobase_dist_pkgdata_DATA += \
 	lua/http/js/ui.js \
 	lua/http/js/common.js \
 	lua/http/js/jquery.jstree.js \
+	lua/http/js/jquery-1.6.1.min.js \
+	lua/http/js/jquery-ui-1.8.13.min.js \
 	lua/http/js/controllers.js \
 	$(LUA_MODULES_PKGDATA) \
 	$(NULL)
