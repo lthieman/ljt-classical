@@ -71,6 +71,18 @@
 #include <wrl/client.h>
 #endif
 
+#include <QRandomGenerator>
+#include <QComboBox>
+
+#ifdef _WIN32
+# include <winsock2.h>
+# include <ws2tcpip.h>
+#else
+# include <ifaddrs.h>
+# include <arpa/inet.h>
+# include <net/if.h>
+#endif
+
 #define ICON_HEIGHT 48
 #define ICON_WIDTH 48
 
@@ -264,6 +276,8 @@ SPrefsCatList::SPrefsCatList( qt_intf_t *_p_intf, QWidget *_parent ) :
     if ( vlc_ml_instance_get( p_intf ) != nullptr )
         addCategory( qfut(ML_TITLE), qfut(ML_TOOLTIP), ":/prefsmenu/spref_medialibrary.png", SPrefsMediaLibrary );
 
+    addCategory( qtr("Web"), qtr("Stream your library to a phone or browser"), ":/prefsmenu/spref_web.png", SPrefsWeb );
+
     qobject_cast<QToolButton*>(mapper->mapping(SPrefsInterface))->setChecked(true);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing( 1 );
@@ -347,6 +361,69 @@ void SPrefsPanel::configBool(const char* option, QAbstractButton* control)
     {
         control->setEnabled( false );
     }
+}
+
+
+/* IPv4 addresses of this computer, for the web server's "Listen on" list.
+ * Returns {address, interface name}; the name is empty where unknown. */
+static QList<QPair<QString, QString>> ListLocalAddresses()
+{
+    QList<QPair<QString, QString>> out;
+#ifdef _WIN32
+    SOCKET s = WSASocketW( AF_INET, SOCK_DGRAM, 0, nullptr, 0, 0 );
+    if( s == INVALID_SOCKET )
+        return out;
+    INTERFACE_INFO info[32];
+    DWORD bytes = 0;
+    if( WSAIoctl( s, SIO_GET_INTERFACE_LIST, nullptr, 0, info, sizeof info,
+                  &bytes, nullptr, nullptr ) == 0 )
+    {
+        for( DWORD i = 0; i < bytes / sizeof(INTERFACE_INFO); i++ )
+        {
+            if( !(info[i].iiFlags & IFF_UP) || (info[i].iiFlags & IFF_LOOPBACK) )
+                continue;
+            if( info[i].iiAddress.Address.sa_family != AF_INET )
+                continue;
+            char buf[INET_ADDRSTRLEN];
+            inet_ntop( AF_INET, &info[i].iiAddress.AddressIn.sin_addr, buf, sizeof buf );
+            out.append( { QString::fromLatin1( buf ), QString() } );
+        }
+    }
+    closesocket( s );
+#else
+    struct ifaddrs *list = nullptr;
+    if( getifaddrs( &list ) != 0 )
+        return out;
+    for( struct ifaddrs *a = list; a != nullptr; a = a->ifa_next )
+    {
+        if( a->ifa_addr == nullptr || a->ifa_addr->sa_family != AF_INET )
+            continue;
+        if( !(a->ifa_flags & IFF_UP) || (a->ifa_flags & IFF_LOOPBACK) )
+            continue;
+        char buf[INET_ADDRSTRLEN];
+        inet_ntop( AF_INET, &((struct sockaddr_in *)a->ifa_addr)->sin_addr, buf, sizeof buf );
+        out.append( { QString::fromLatin1( buf ), QString::fromLatin1( a->ifa_name ) } );
+    }
+    freeifaddrs( list );
+#endif
+    return out;
+}
+
+/* VPN-style interfaces: WireGuard/NetBird, Tailscale, tunnels, or the
+ * 100.64.0.0/10 range those tools hand out. */
+static bool LooksLikeVpn( const QString &addr, const QString &ifname )
+{
+    static const char *prefixes[] = { "wt", "wg", "tailscale", "tun", "zt", "utun", "nb-" };
+    for( const char *p : prefixes )
+        if( ifname.startsWith( QLatin1String( p ) ) )
+            return true;
+    const QStringList parts = addr.split( '.' );
+    if( parts.size() == 4 && parts[0] == "100" )
+    {
+        int b = parts[1].toInt();
+        return b >= 64 && b <= 127;
+    }
+    return false;
 }
 
 SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
@@ -1028,6 +1105,115 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
         }
 
         /**************************************
+         * WEB SERVER Panel Implementation    *
+         **************************************/
+        case SPrefsWeb:
+        {
+            auto& ui = m_webUI;
+            ui.setupUi( panel );
+            panel_label->setText( qtr("Web Server Settings") );
+
+            configBool( "ljtweb-enable", ui.enableCheckBox );
+            configGeneric<IntegerConfigControl>( "ljtweb-port", ui.portLabel, ui.portSpinBox );
+            ui.portSpinBox->setRange( 1, 65535 );
+            configGeneric<StringConfigControl>( "ljtweb-password", ui.passwordLabel, ui.passwordLineEdit );
+
+            /* Listen-on list: this computer only, each local address, all networks. */
+            char *curHost = config_GetPsz( "ljtweb-host" );
+            QString current = curHost ? QString::fromUtf8( curHost ) : QString( "127.0.0.1" );
+            free( curHost );
+
+            QString vpnAddr;
+            ui.hostComboBox->addItem( qtr("This computer only (127.0.0.1)"), "127.0.0.1" );
+            for( const auto &a : ListLocalAddresses() )
+            {
+                const bool vpn = LooksLikeVpn( a.first, a.second );
+                QString text = a.first;
+                if( vpn )
+                {
+                    text += qtr(" (VPN, recommended)");
+                    if( vpnAddr.isEmpty() )
+                        vpnAddr = a.first;
+                }
+                else if( !a.second.isEmpty() )
+                    text += QString(" (%1)").arg( a.second );
+                ui.hostComboBox->addItem( text, a.first );
+            }
+            ui.hostComboBox->addItem( qtr("All networks (0.0.0.0, less secure)"), "0.0.0.0" );
+
+            int idx = ui.hostComboBox->findData( current );
+            if( idx < 0 )
+            {
+                /* an address that is not present right now: keep it selectable */
+                ui.hostComboBox->insertItem( 1, current, current );
+                idx = 1;
+            }
+            ui.hostComboBox->setCurrentIndex( idx );
+
+            /* Turning the server on while it still listens on this computer
+             * only is almost never what you want for a phone: suggest the VPN. */
+            if( !vpnAddr.isEmpty() )
+            {
+                connect( ui.enableCheckBox, &QCheckBox::toggled, this,
+                    [&ui, vpnAddr]( bool on ) {
+                        if( on && ui.hostComboBox->currentData().toString() == "127.0.0.1" )
+                        {
+                            int i = ui.hostComboBox->findData( vpnAddr );
+                            if( i >= 0 )
+                                ui.hostComboBox->setCurrentIndex( i );
+                        }
+                    } );
+            }
+
+            auto refresh = [&ui]() {
+                const QString host = ui.hostComboBox->currentData().toString();
+                const bool on = ui.enableCheckBox->isChecked();
+                ui.hostComboBox->setEnabled( on );
+                ui.portSpinBox->setEnabled( on );
+                ui.passwordLineEdit->setEnabled( on );
+                ui.showPasswordButton->setEnabled( on );
+                ui.generatePasswordButton->setEnabled( on );
+
+                QString shown = host == "0.0.0.0" ? QString( "this-computers-address" ) : host;
+                ui.addressLabel->setText( on
+                    ? qtr("Open this on your phone: %1")
+                          .arg( QString( "http://%1:%2/" ).arg( shown ).arg( ui.portSpinBox->value() ).toHtmlEscaped() )
+                    : QString() );
+
+                QString warn;
+                if( on && ui.passwordLineEdit->text().isEmpty() )
+                    warn = qtr("Enter a password: the server will not start without one.");
+                else if( on && host == "0.0.0.0" )
+                    warn = qtr("Listening on all networks exposes the server to every network this computer is on. "
+                               "Prefer your VPN address.");
+                else if( on && host == "127.0.0.1" )
+                    warn = qtr("Only this computer can connect. Pick your VPN or local network address to use a phone.");
+                ui.warningLabel->setText( warn );
+            };
+            connect( ui.enableCheckBox, &QCheckBox::toggled, this, refresh );
+            connect( ui.hostComboBox, QOverload<int>::of( &QComboBox::currentIndexChanged ), this, refresh );
+            connect( ui.portSpinBox, QOverload<int>::of( &QSpinBox::valueChanged ), this, refresh );
+            connect( ui.passwordLineEdit, &QLineEdit::textChanged, this, refresh );
+
+            connect( ui.showPasswordButton, &QPushButton::toggled, this,
+                [&ui]( bool show ) {
+                    ui.passwordLineEdit->setEchoMode( show ? QLineEdit::Normal : QLineEdit::Password );
+                    ui.showPasswordButton->setText( show ? qtr("Hide") : qtr("Show") );
+                } );
+            connect( ui.generatePasswordButton, &QPushButton::clicked, this,
+                [&ui]() {
+                    static const char alphabet[] = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+                    QString pw;
+                    for( int i = 0; i < 16; i++ )
+                        pw += QLatin1Char( alphabet[QRandomGenerator::system()->bounded( (int)sizeof(alphabet) - 1 )] );
+                    ui.passwordLineEdit->setText( pw );
+                    ui.showPasswordButton->setChecked( true );
+                } );
+            refresh();
+        }
+        break;
+
+        /**************************************
          * MEDIA LIBRARY Panel Implementation *
          **************************************/
         case SPrefsMediaLibrary:
@@ -1329,6 +1515,13 @@ void SPrefsPanel::apply()
         else if (!b_checked ) {
             config_PutInt( "freetype-background-opacity", 0 );
         }
+        break;
+    }
+
+    case SPrefsWeb:
+    {
+        QByteArray host = m_webUI.hostComboBox->currentData().toString().toUtf8();
+        config_PutPsz( "ljtweb-host", host.constData() );
         break;
     }
 

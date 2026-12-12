@@ -622,6 +622,7 @@ ui_sources = files(
     'dialogs/preferences/sprefs_input.ui',
     'dialogs/preferences/sprefs_interface.ui',
     'dialogs/preferences/sprefs_medialibrary.ui',
+    'dialogs/preferences/sprefs_web.ui',
     'dialogs/preferences/sprefs_subtitles.ui',
     'dialogs/preferences/sprefs_video.ui',
     'dialogs/sout/profiles.ui',

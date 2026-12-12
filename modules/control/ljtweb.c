@@ -1380,6 +1380,17 @@ static void Close(vlc_object_t *obj)
 #define ROOT_LONGTEXT N_("Folder holding the web app (index.html and so on). " \
     "Leave empty to use the one installed with LJT-Classical.")
 
+#define ENABLE_TEXT N_("Start the web server automatically")
+#define ENABLE_LONGTEXT N_("Start the web server whenever LJT-Classical starts. " \
+    "A password is required.")
+
+/* Starts the interface at launch when the user turned it on in Preferences. */
+static void AutoRun(libvlc_int_t *libvlc)
+{
+    if (var_InheritBool(libvlc, "ljtweb-enable"))
+        intf_Create(libvlc, MODULE_STRING);
+}
+
 vlc_module_begin()
     set_shortname(N_("Web server"))
     set_description(N_("LJT-Classical web server (stream your library to a browser)"))
@@ -1391,4 +1402,8 @@ vlc_module_begin()
     add_password("ljtweb-password", "", PASS_TEXT, PASS_LONGTEXT)
     add_directory("ljtweb-root", NULL, ROOT_TEXT, ROOT_LONGTEXT)
     add_shortcut("ljtweb")
+    add_bool("ljtweb-enable", false, ENABLE_TEXT, ENABLE_LONGTEXT)
+    add_submodule()
+        set_capability("autorun", 30)
+        set_callback(AutoRun)
 vlc_module_end()

@@ -36,6 +36,7 @@
 #include "ui_sprefs_subtitles.h"
 #include "ui_sprefs_interface.h"
 #include "ui_sprefs_medialibrary.h"
+#include "ui_sprefs_web.h"
 
 class MLFoldersEditor;
 
@@ -57,6 +58,7 @@ enum {
     SPrefsInputAndCodecs,
     SPrefsHotkeys,
     SPrefsMediaLibrary,
+    SPrefsWeb,
     SPrefsMax
 };
 #define SPrefsDefaultCat SPrefsInterface
@@ -155,6 +157,7 @@ private:
     Ui::SPrefsInputAndCodecs m_inputCodecUI;
     Ui::SPrefsSubtitles m_subtitlesUI;
     Ui::SPrefsMediaLibrary m_medialibUI;
+    Ui::SPrefsWeb m_webUI;
 
 /* Display only the options for the selected audio output */
 private slots:

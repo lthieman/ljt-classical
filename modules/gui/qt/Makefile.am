@@ -87,7 +87,7 @@ endif
 
 if HAVE_WIN32
 libqt_plugin_la_CXXFLAGS += $(LIBCOMCXXFLAGS)
-libqt_plugin_la_LIBADD += $(LIBCOM) -lcomctl32 -luuid -ldwmapi
+libqt_plugin_la_LIBADD += $(LIBCOM) -lcomctl32 -luuid -ldwmapi -lws2_32
 endif
 if UPDATE_CHECK
 libqt_plugin_la_CPPFLAGS += -DUPDATE_CHECK
@@ -596,6 +596,7 @@ nodist_libqt_plugin_la_SOURCES += \
 	dialogs/preferences/ui_sprefs_input.h \
 	dialogs/preferences/ui_sprefs_interface.h \
 	dialogs/preferences/ui_sprefs_medialibrary.h \
+	dialogs/preferences/ui_sprefs_web.h \
 	dialogs/preferences/ui_sprefs_subtitles.h \
 	dialogs/preferences/ui_sprefs_video.h \
 	dialogs/sout/ui_profiles.h \
@@ -808,6 +809,7 @@ libqt_plugin_la_UI = \
 	dialogs/preferences/sprefs_input.ui \
 	dialogs/preferences/sprefs_interface.ui \
 	dialogs/preferences/sprefs_medialibrary.ui \
+	dialogs/preferences/sprefs_web.ui \
 	dialogs/preferences/sprefs_subtitles.ui \
 	dialogs/preferences/sprefs_video.ui \
 	dialogs/sout/profiles.ui \
@@ -1006,6 +1008,7 @@ libqt_plugin_la_RES = \
 	pixmaps/prefs/spref_input.png \
 	pixmaps/prefs/spref_interface.png \
 	pixmaps/prefs/spref_medialibrary.png \
+	pixmaps/prefs/spref_web.png \
 	pixmaps/prefs/spref_subtitles.png \
 	pixmaps/prefs/spref_video.png \
 	pixmaps/sd/assembleenationale.svg \
