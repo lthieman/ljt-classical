@@ -20,6 +20,14 @@ vlc_modules += {
     'plugin_dir' : 'control',
 }
 
+# LJT-Classical web server
+vlc_modules += {
+    'name' : 'ljtweb',
+    'sources' : files('ljtweb.c'),
+    'dependencies' : [socket_libs],
+    'plugin_dir' : 'control',
+}
+
 # XXX: netsync disabled, move current code to new playlist/player and add a
 #      way to control the output clock from the player
 # vlc_modules += {

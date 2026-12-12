@@ -1,0 +1,1101 @@
+/*****************************************************************************
+ * ljtweb.c: LJT-Classical web server (library browsing and audio streaming)
+ *****************************************************************************
+ * Copyright (C) 2026 the LJT-Classical project
+ *
+ * This program is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation; either version 2.1 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin Street, Fifth Floor, Boston MA 02110-1301, USA.
+ *****************************************************************************/
+
+/*
+ * A small HTTP/1.1 server that lets a browser (typically on a phone) browse
+ * the classical music library and play the tracks.  VLC's own httpd cannot do
+ * this: it has no Range support and builds every response in memory.
+ *
+ *   GET /api/ping
+ *   GET /api/composers | /api/conductors | /api/ensembles
+ *   GET /api/composers/<id>/works
+ *   GET /api/{composers,conductors,ensembles,works}/<id>/tracks
+ *   GET /media/<track id>            audio, with Range support
+ *   GET /art/<track id>[?size=small] artwork of a track
+ *   GET /<anything else>             static files of the web app
+ *
+ * Security rules:
+ *  - everything needs the password (HTTP Basic, the user name is ignored);
+ *  - media and artwork are only ever looked up by media-library id, never by
+ *    a path given by the client; static files are limited to one directory
+ *    and to a strict set of characters in their names;
+ *  - the server is off unless enabled and refuses to start without a password.
+ */
+
+#ifdef HAVE_CONFIG_H
+# include "config.h"
+#endif
+
+#include <assert.h>
+#include <errno.h>
+#include <stdatomic.h>
+#include <stdlib.h>
+#include <string.h>
+#include <fcntl.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#ifdef HAVE_UNISTD_H
+# include <unistd.h>
+#endif
+#ifdef _WIN32
+# include <io.h>
+#else
+# include <poll.h>
+#endif
+
+#include <vlc_common.h>
+#include <vlc_plugin.h>
+#include <vlc_interface.h>
+#include <vlc_threads.h>
+#include <vlc_network.h>
+#include <vlc_tls.h>
+#include <vlc_interrupt.h>
+#include <vlc_poll.h>
+#include <vlc_fs.h>
+#include <vlc_url.h>
+#include <vlc_strings.h>
+#include <vlc_memstream.h>
+#include <vlc_configuration.h>
+#include <vlc_media_library.h>
+
+#define MAX_CONNECTIONS   32
+#define MAX_REQUEST_SIZE  8192
+#define IDLE_TIMEOUT_MS   30000   /* waiting for a new request */
+#define READ_TIMEOUT_MS   10000   /* the rest of a request */
+#define WRITE_TIMEOUT_MS  60000   /* a client that stops reading */
+#define FILE_CHUNK        (32 * 1024)
+
+typedef struct conn conn_t;
+
+struct intf_sys_t
+{
+    vlc_thread_t thread;
+    int *fds;
+    char *password;
+    char *root;                 /* directory of the web app, may not exist */
+    vlc_mutex_t lock;
+    conn_t *conns;
+    unsigned nconns;
+};
+
+struct conn
+{
+    conn_t *next;
+    vlc_thread_t thread;
+    intf_thread_t *intf;
+    vlc_tls_t *tls;
+    atomic_bool done;
+};
+
+/* ------------------------------------------------------------------ */
+/* Small helpers                                                       */
+/* ------------------------------------------------------------------ */
+
+static const char *MimeOf(const char *name)
+{
+    static const struct { const char *ext, *mime; } map[] = {
+        { "mp3", "audio/mpeg" },  { "flac", "audio/flac" },
+        { "m4a", "audio/mp4" },   { "m4b", "audio/mp4" },
+        { "aac", "audio/aac" },   { "ogg", "audio/ogg" },
+        { "oga", "audio/ogg" },   { "opus", "audio/ogg" },
+        { "wav", "audio/wav" },   { "weba", "audio/webm" },
+        { "html", "text/html; charset=utf-8" },
+        { "css", "text/css; charset=utf-8" },
+        { "js", "text/javascript; charset=utf-8" },
+        { "mjs", "text/javascript; charset=utf-8" },
+        { "json", "application/json" },
+        { "webmanifest", "application/manifest+json" },
+        { "svg", "image/svg+xml" },
+        { "png", "image/png" },   { "jpg", "image/jpeg" },
+        { "jpeg", "image/jpeg" }, { "webp", "image/webp" },
+        { "gif", "image/gif" },   { "ico", "image/x-icon" },
+        { "txt", "text/plain; charset=utf-8" },
+    };
+    const char *dot = strrchr(name, '.');
+    if (dot == NULL)
+        return NULL;
+    for (size_t i = 0; i < ARRAY_SIZE(map); i++)
+        if (!strcasecmp(dot + 1, map[i].ext))
+            return map[i].mime;
+    return NULL;
+}
+
+static bool IsAudioMime(const char *mime)
+{
+    return mime != NULL && !strncmp(mime, "audio/", 6);
+}
+
+/* Constant-time comparison, so the password cannot be guessed byte by byte. */
+static bool SecretEquals(const char *a, const char *b)
+{
+    size_t la = strlen(a), lb = strlen(b);
+    unsigned char diff = la != lb;
+    for (size_t i = 0; i < la; i++)
+        diff |= (unsigned char)a[i] ^ (unsigned char)b[i % (lb ? lb : 1)];
+    return diff == 0;
+}
+
+static bool ParseId(const char *s, int64_t *id)
+{
+    if (*s == '\0' || strlen(s) > 18)
+        return false;
+    int64_t v = 0;
+    for (; *s; s++)
+    {
+        if (*s < '0' || *s > '9')
+            return false;
+        v = v * 10 + (*s - '0');
+    }
+    *id = v;
+    return true;
+}
+
+/* Waits until the socket is readable. */
+static int WaitReadable(vlc_tls_t *tls, int timeout_ms)
+{
+    struct pollfd ufd = { .fd = vlc_tls_GetFD(tls), .events = POLLIN };
+    int ret = vlc_poll_i11e(&ufd, 1, timeout_ms);
+    if (ret <= 0)
+        return -1;
+    return 0;
+}
+
+static int WaitWritable(vlc_tls_t *tls, int timeout_ms)
+{
+    struct pollfd ufd = { .fd = vlc_tls_GetFD(tls), .events = POLLOUT };
+    int ret = vlc_poll_i11e(&ufd, 1, timeout_ms);
+    return ret > 0 ? 0 : -1;
+}
+
+static int SendAll(vlc_tls_t *tls, const void *data, size_t len)
+{
+    const char *p = data;
+    while (len > 0)
+    {
+        if (WaitWritable(tls, WRITE_TIMEOUT_MS))
+            return -1;
+        ssize_t n = vlc_tls_Write(tls, p, len);
+        if (n <= 0)
+            return -1;
+        p += n;
+        len -= n;
+    }
+    return 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Responses                                                           */
+/* ------------------------------------------------------------------ */
+
+typedef struct
+{
+    const char *method;     /* "GET" or "HEAD" */
+    bool head;
+    bool keepalive;
+    const char *range;      /* value of the Range header or NULL */
+} request_t;
+
+static int SendHead(vlc_tls_t *tls, const request_t *rq, int code,
+                    const char *reason, const char *ctype, int64_t length,
+                    const char *extra, bool nostore)
+{
+    char head[1024];
+    int n = snprintf(head, sizeof (head),
+        "HTTP/1.1 %d %s\r\n"
+        "Server: LJT-Classical\r\n"
+        "Content-Type: %s\r\n"
+        "Content-Length: %" PRId64 "\r\n"
+        "X-Content-Type-Options: nosniff\r\n"
+        "%s"
+        "%s"
+        "Connection: %s\r\n"
+        "\r\n",
+        code, reason, ctype, length,
+        nostore ? "Cache-Control: no-store\r\n" : "Cache-Control: no-cache\r\n",
+        extra ? extra : "",
+        rq->keepalive ? "keep-alive" : "close");
+    if (n < 0 || (size_t)n >= sizeof (head))
+        return -1;
+    return SendAll(tls, head, n);
+}
+
+static int SendBody(vlc_tls_t *tls, const request_t *rq, int code,
+                    const char *reason, const char *ctype, const char *body,
+                    size_t len, const char *extra, bool nostore)
+{
+    if (SendHead(tls, rq, code, reason, ctype, len, extra, nostore))
+        return -1;
+    if (!rq->head && len > 0)
+        return SendAll(tls, body, len);
+    return 0;
+}
+
+static int SendError(vlc_tls_t *tls, const request_t *rq, int code,
+                     const char *reason, const char *extra)
+{
+    char body[128];
+    int n = snprintf(body, sizeof (body), "{\"error\":\"%s\"}", reason);
+    return SendBody(tls, rq, code, reason, "application/json", body, n,
+                    extra, true);
+}
+
+/* ------------------------------------------------------------------ */
+/* Files                                                               */
+/* ------------------------------------------------------------------ */
+
+ * first and last are set) or -1 (not satisfiable). */
+ * *first/*last set) or -1 (not satisfiable). */
+static int ParseRange(const char *h, int64_t size, int64_t *first, int64_t *last)
+{
+    if (h == NULL)
+        return 0;
+    if (strncasecmp(h, "bytes=", 6))
+        return 0;                   /* unknown unit: ignore the header */
+    h += 6;
+    if (strchr(h, ','))
+        return 0;                   /* several ranges: send everything */
+
+    char *end;
+    int64_t a, b;
+    if (*h == '-')
+    {                               /* suffix: the last N bytes */
+        errno = 0;
+        b = strtoll(h + 1, &end, 10);
+        if (errno || end == h + 1 || *end != '\0' || b <= 0)
+            return -1;
+        if (b > size)
+            b = size;
+        *first = size - b;
+        *last = size - 1;
+        return size > 0 ? 1 : -1;
+    }
+    errno = 0;
+    a = strtoll(h, &end, 10);
+    if (errno || end == h || *end != '-' || a < 0)
+        return -1;
+    if (end[1] == '\0')
+        b = size - 1;
+    else
+    {
+        char *end2;
+        b = strtoll(end + 1, &end2, 10);
+        if (errno || *end2 != '\0' || b < a)
+            return -1;
+    }
+    if (a >= size)
+        return -1;
+    if (b >= size)
+        b = size - 1;
+    *first = a;
+    *last = b;
+    return 1;
+}
+
+static void CloseFd(void *fd)
+{
+    vlc_close((int)(intptr_t)fd);
+}
+
+static int SendFile(vlc_tls_t *tls, const request_t *rq, const char *path,
+                    const char *mime, bool cache)
+{
+    struct stat st;
+    if (vlc_stat(path, &st) || !S_ISREG(st.st_mode))
+        return SendError(tls, rq, 404, "Not Found", NULL);
+
+    int64_t size = st.st_size, first = 0, last = size - 1;
+    int part = ParseRange(rq->range, size, &first, &last);
+    if (part < 0)
+    {
+        char extra[64];
+        snprintf(extra, sizeof (extra), "Content-Range: bytes */%" PRId64 "\r\n", size);
+        return SendError(tls, rq, 416, "Range Not Satisfiable", extra);
+    }
+
+    int fd = vlc_open(path, O_RDONLY);
+    if (fd == -1)
+        return SendError(tls, rq, 404, "Not Found", NULL);
+
+    int ret = -1;
+    char extra[160];
+    char buf[FILE_CHUNK];
+    int64_t length = size > 0 ? last - first + 1 : 0;
+    snprintf(extra, sizeof (extra), "Accept-Ranges: bytes\r\n");
+    if (part == 1)
+        snprintf(extra, sizeof (extra),
+                 "Accept-Ranges: bytes\r\n"
+                 "Content-Range: bytes %" PRId64 "-%" PRId64 "/%" PRId64 "\r\n",
+                 first, last, size);
+
+    vlc_cleanup_push(CloseFd, (void *)(intptr_t)fd);
+    if (SendHead(tls, rq, part == 1 ? 206 : 200,
+                 part == 1 ? "Partial Content" : "OK", mime, length, extra,
+                 !cache))
+        goto out;
+    if (rq->head || length == 0)
+    {
+        ret = 0;
+        goto out;
+    }
+    if (first > 0 && lseek(fd, first, SEEK_SET) == (off_t)-1)
+        goto out;
+
+    int64_t left = length;
+    ret = 0;
+    while (left > 0)
+    {
+        size_t want = left < FILE_CHUNK ? (size_t)left : FILE_CHUNK;
+        ssize_t n = read(fd, buf, want);
+        if (n <= 0 || SendAll(tls, buf, n))
+        {
+            ret = -1;           /* file shrank or client left: drop the link */
+            break;
+        }
+        left -= n;
+    }
+out:
+    vlc_cleanup_pop();
+    vlc_close(fd);
+    return ret;
+}
+
+/* Maps a media-library track id to the path of its main file. */
+static char *TrackPath(intf_thread_t *intf, int64_t id, bool thumbnail, bool small)
+{
+    vlc_medialibrary_t *ml = vlc_ml_instance_get(intf);
+    if (ml == NULL)
+        return NULL;
+    vlc_ml_media_t *m = vlc_ml_get_media(ml, id);
+    if (m == NULL)
+        return NULL;
+
+    char *path = NULL;
+    const char *mrl = NULL;
+    if (thumbnail)
+    {
+        vlc_ml_thumbnail_t *t = &m->thumbnails[small ? VLC_ML_THUMBNAIL_SMALL
+                                                     : VLC_ML_THUMBNAIL_BANNER];
+        if (t->i_status != VLC_ML_THUMBNAIL_STATUS_AVAILABLE)
+            t = &m->thumbnails[small ? VLC_ML_THUMBNAIL_BANNER
+                                     : VLC_ML_THUMBNAIL_SMALL];
+        if (t->i_status == VLC_ML_THUMBNAIL_STATUS_AVAILABLE)
+            mrl = t->psz_mrl;
+    }
+    else if (m->b_is_public && m->i_type == VLC_ML_MEDIA_TYPE_AUDIO
+          && m->p_files != NULL)
+    {
+        for (size_t i = 0; i < m->p_files->i_nb_items; i++)
+            if (m->p_files->p_items[i].i_type == VLC_ML_FILE_TYPE_MAIN)
+            {
+                mrl = m->p_files->p_items[i].psz_mrl;
+                break;
+            }
+    }
+    if (mrl != NULL && !strncasecmp(mrl, "file://", 7))
+        path = vlc_uri2path(mrl);
+    vlc_ml_release(m);
+    return path;
+}
+
+static int ServeMedia(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
+                      int64_t id)
+{
+    char *path = TrackPath(intf, id, false, false);
+    if (path == NULL)
+        return SendError(tls, rq, 404, "Not Found", NULL);
+    const char *mime = MimeOf(path);
+    int ret;
+    if (!IsAudioMime(mime))
+        ret = SendError(tls, rq, 415, "Unsupported Media Type", NULL);
+    else
+        ret = SendFile(tls, rq, path, mime, true);
+    free(path);
+    return ret;
+}
+
+static int ServeArt(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
+                    int64_t id, bool small)
+{
+    char *path = TrackPath(intf, id, true, small);
+    if (path == NULL)
+        return SendError(tls, rq, 404, "Not Found", NULL);
+    const char *mime = MimeOf(path);
+    int ret;
+    if (mime == NULL || strncmp(mime, "image/", 6))
+        ret = SendError(tls, rq, 404, "Not Found", NULL);
+    else
+        ret = SendFile(tls, rq, path, mime, true);
+    free(path);
+    return ret;
+}
+
+/* Static files of the web app. The name may only contain letters, digits,
+ * '.', '_', '-' and '/', no "..", no hidden files. */
+static bool SafeStaticName(const char *name)
+{
+    if (name[0] != '/')
+        return false;
+    for (const char *p = name; *p; p++)
+    {
+        unsigned char c = *p;
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+           || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'
+           || c == '/'))
+            return false;
+        if (c == '.' && (p[1] == '.' || p == name || p[-1] == '/'))
+            return false;        /* "..", and hidden files */
+        if (c == '/' && p[1] == '/')
+            return false;
+    }
+    return true;
+}
+
+static const char placeholder[] =
+    "<!DOCTYPE html><meta charset=\"utf-8\"><meta name=\"viewport\" "
+    "content=\"width=device-width,initial-scale=1\"><title>LJT-Classical</title>"
+    "<body style=\"font-family:sans-serif;margin:2em\"><h1>LJT-Classical</h1>"
+    "<p>The web server is running, but the web app is not installed.</p>";
+
+static int ServeStatic(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
+                       const char *name)
+{
+    intf_sys_t *sys = intf->p_sys;
+    if (!strcmp(name, "/"))
+        name = "/index.html";
+    if (!SafeStaticName(name))
+        return SendError(tls, rq, 404, "Not Found", NULL);
+
+    const char *mime = MimeOf(name);
+    if (mime == NULL)
+        return SendError(tls, rq, 404, "Not Found", NULL);
+
+    char *path;
+    if (sys->root == NULL || asprintf(&path, "%s%s", sys->root, name) < 0)
+        path = NULL;
+    struct stat st;
+    if (path == NULL || vlc_stat(path, &st) || !S_ISREG(st.st_mode))
+    {
+        free(path);
+        if (!strcmp(name, "/index.html"))
+            return SendBody(tls, rq, 200, "OK", "text/html; charset=utf-8",
+                            placeholder, sizeof (placeholder) - 1, NULL, false);
+        return SendError(tls, rq, 404, "Not Found", NULL);
+    }
+    int ret = SendFile(tls, rq, path, mime, false);
+    free(path);
+    return ret;
+}
+
+/* ------------------------------------------------------------------ */
+/* JSON API                                                            */
+/* ------------------------------------------------------------------ */
+
+static void JsonString(struct vlc_memstream *ms, const char *s)
+{
+    vlc_memstream_putc(ms, '"');
+    for (; s != NULL && *s; s++)
+    {
+        unsigned char c = *s;
+        switch (c)
+        {
+            case '"':  vlc_memstream_puts(ms, "\\\""); break;
+            case '\\': vlc_memstream_puts(ms, "\\\\"); break;
+            case '\n': vlc_memstream_puts(ms, "\\n"); break;
+            case '\r': vlc_memstream_puts(ms, "\\r"); break;
+            case '\t': vlc_memstream_puts(ms, "\\t"); break;
+            default:
+                if (c < 0x20)
+                    vlc_memstream_printf(ms, "\\u%04x", c);
+                else
+                    vlc_memstream_putc(ms, c);
+        }
+    }
+    vlc_memstream_putc(ms, '"');
+}
+
+static void JsonNamed(struct vlc_memstream *ms, bool first, int64_t id,
+                      const char *name, size_t nb)
+{
+    vlc_memstream_printf(ms, "%s{\"id\":%" PRId64 ",\"name\":", first ? "" : ",", id);
+    JsonString(ms, name);
+    vlc_memstream_printf(ms, ",\"tracks\":%zu", nb);
+}
+
+static void JsonTrack(struct vlc_memstream *ms, bool first, const vlc_ml_media_t *m)
+{
+    const char *mime = NULL;
+    if (m->p_files != NULL)
+        for (size_t i = 0; i < m->p_files->i_nb_items; i++)
+            if (m->p_files->p_items[i].i_type == VLC_ML_FILE_TYPE_MAIN)
+            {
+                mime = MimeOf(m->p_files->p_items[i].psz_mrl);
+                break;
+            }
+    bool playable = m->b_is_public && m->i_type == VLC_ML_MEDIA_TYPE_AUDIO
+                 && IsAudioMime(mime);
+    bool art = m->thumbnails[VLC_ML_THUMBNAIL_SMALL].i_status
+                    == VLC_ML_THUMBNAIL_STATUS_AVAILABLE
+            || m->thumbnails[VLC_ML_THUMBNAIL_BANNER].i_status
+                    == VLC_ML_THUMBNAIL_STATUS_AVAILABLE;
+
+    vlc_memstream_printf(ms, "%s{\"id\":%" PRId64 ",\"title\":", first ? "" : ",", m->i_id);
+    JsonString(ms, m->psz_title);
+    vlc_memstream_printf(ms, ",\"duration\":%" PRId64 ",\"workId\":%" PRId64
+                         ",\"movement\":%u,\"movementName\":",
+                         m->i_duration, m->i_work_id, (unsigned)m->i_movement_nb);
+    JsonString(ms, m->psz_movement_name);
+    vlc_memstream_printf(ms, ",\"track\":%d,\"mime\":",
+                         m->i_subtype == VLC_ML_MEDIA_SUBTYPE_ALBUMTRACK
+                             ? m->album_track.i_track_nb : 0);
+    if (mime != NULL)
+        JsonString(ms, mime);
+    else
+        vlc_memstream_puts(ms, "null");
+    vlc_memstream_printf(ms, ",\"playable\":%s,\"art\":%s}",
+                         playable ? "true" : "false", art ? "true" : "false");
+}
+
+static int SendJson(vlc_tls_t *tls, const request_t *rq, struct vlc_memstream *ms)
+{
+    if (vlc_memstream_close(ms))
+        return SendError(tls, rq, 500, "Internal Server Error", NULL);
+    int ret = SendBody(tls, rq, 200, "OK", "application/json; charset=utf-8",
+                       ms->ptr, ms->length, NULL, true);
+    free(ms->ptr);
+    return ret;
+}
+
+static int ApiLists(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
+                    const char *kind, const char *sub, int64_t id, bool has_id)
+{
+    vlc_medialibrary_t *ml = vlc_ml_instance_get(intf);
+    if (ml == NULL)
+        return SendError(tls, rq, 503, "Media library not available", NULL);
+
+    vlc_ml_query_params_t params = vlc_ml_query_params_create();
+    struct vlc_memstream ms;
+    if (vlc_memstream_open(&ms))
+        return SendError(tls, rq, 500, "Internal Server Error", NULL);
+    vlc_memstream_puts(&ms, "{\"items\":[");
+    bool first = true;
+
+    if (!has_id && !strcmp(kind, "composers"))
+    {
+        vlc_ml_composer_list_t *l = vlc_ml_list_composers(ml, &params);
+        if (l == NULL) goto fail;
+        for (size_t i = 0; i < l->i_nb_items; i++, first = false)
+        {
+            const vlc_ml_composer_t *c = &l->p_items[i];
+            JsonNamed(&ms, first, c->i_id, c->psz_name, c->i_nb_present_tracks);
+            vlc_memstream_puts(&ms, ",\"displayName\":");
+            JsonString(&ms, c->psz_display_name);
+            vlc_memstream_putc(&ms, '}');
+        }
+        vlc_ml_composer_list_release(l);
+    }
+    else if (!has_id && !strcmp(kind, "conductors"))
+    {
+        vlc_ml_conductor_list_t *l = vlc_ml_list_conductors(ml, &params);
+        if (l == NULL) goto fail;
+        for (size_t i = 0; i < l->i_nb_items; i++, first = false)
+        {
+            const vlc_ml_conductor_t *c = &l->p_items[i];
+            JsonNamed(&ms, first, c->i_id, c->psz_name, c->i_nb_present_tracks);
+            vlc_memstream_putc(&ms, '}');
+        }
+        vlc_ml_conductor_list_release(l);
+    }
+    else if (!has_id && !strcmp(kind, "ensembles"))
+    {
+        vlc_ml_ensemble_list_t *l = vlc_ml_list_ensembles(ml, &params);
+        if (l == NULL) goto fail;
+        for (size_t i = 0; i < l->i_nb_items; i++, first = false)
+        {
+            const vlc_ml_ensemble_t *e = &l->p_items[i];
+            JsonNamed(&ms, first, e->i_id, e->psz_name, e->i_nb_present_tracks);
+            vlc_memstream_putc(&ms, '}');
+        }
+        vlc_ml_ensemble_list_release(l);
+    }
+    else if (has_id && !strcmp(kind, "composers") && sub && !strcmp(sub, "works"))
+    {
+        vlc_ml_work_list_t *l = vlc_ml_list_composer_works(ml, &params, id);
+        if (l == NULL) goto fail;
+        for (size_t i = 0; i < l->i_nb_items; i++, first = false)
+        {
+            const vlc_ml_work_t *w = &l->p_items[i];
+            vlc_memstream_printf(&ms, "%s{\"id\":%" PRId64 ",\"title\":",
+                                 first ? "" : ",", w->i_id);
+            JsonString(&ms, w->psz_title);
+            vlc_memstream_puts(&ms, ",\"catalogue\":");
+            JsonString(&ms, w->psz_catalogue);
+            vlc_memstream_printf(&ms, ",\"category\":%u,\"tracks\":%zu}",
+                                 (unsigned)w->i_category, w->i_nb_present_tracks);
+        }
+        vlc_ml_work_list_release(l);
+    }
+    else if (has_id && sub && !strcmp(sub, "tracks"))
+    {
+        int parent;
+        if (!strcmp(kind, "works"))           parent = VLC_ML_PARENT_WORK;
+        else if (!strcmp(kind, "conductors")) parent = VLC_ML_PARENT_CONDUCTOR;
+        else if (!strcmp(kind, "ensembles"))  parent = VLC_ML_PARENT_ENSEMBLE;
+        else if (!strcmp(kind, "composers"))  parent = VLC_ML_PARENT_COMPOSER_NO_WORK;
+        else goto notfound;
+        vlc_ml_media_list_t *l = vlc_ml_list_media_of(ml, &params, parent, id);
+        if (l == NULL) goto fail;
+        for (size_t i = 0; i < l->i_nb_items; i++, first = false)
+            JsonTrack(&ms, first, &l->p_items[i]);
+        vlc_ml_release(l);
+    }
+    else
+        goto notfound;
+
+    vlc_memstream_puts(&ms, "]}");
+    return SendJson(tls, rq, &ms);
+
+fail:
+    if (vlc_memstream_close(&ms) == 0)
+        free(ms.ptr);
+    return SendError(tls, rq, 500, "Internal Server Error", NULL);
+notfound:
+    if (vlc_memstream_close(&ms) == 0)
+        free(ms.ptr);
+    return SendError(tls, rq, 404, "Not Found", NULL);
+}
+
+/* ------------------------------------------------------------------ */
+/* Request handling                                                    */
+/* ------------------------------------------------------------------ */
+
+static bool Authorized(const intf_sys_t *sys, const char *header)
+{
+    if (header == NULL || strncasecmp(header, "Basic ", 6))
+        return false;
+    char *decoded = vlc_b64_decode(header + 6);
+    if (decoded == NULL)
+        return false;
+    const char *colon = strchr(decoded, ':');
+    bool ok = colon != NULL && SecretEquals(colon + 1, sys->password);
+    free(decoded);
+    return ok;
+}
+
+static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
+                 char *target)
+{
+    char *query = strchr(target, '?');
+    if (query != NULL)
+        *query++ = '\0';
+    if (vlc_uri_decode(target) == NULL || strchr(target, '\\') != NULL)
+        return SendError(tls, rq, 400, "Bad Request", NULL);
+
+    if (!strcmp(target, "/api/ping"))
+    {
+        char body[96];
+        int n = snprintf(body, sizeof (body),
+                         "{\"name\":\"LJT-Classical\",\"version\":\"%s\"}", LJT_VERSION);
+        return SendBody(tls, rq, 200, "OK", "application/json", body, n, NULL, true);
+    }
+
+    if (!strncmp(target, "/media/", 7) || !strncmp(target, "/art/", 5))
+    {
+        bool art = target[1] == 'a';
+        int64_t id;
+        if (!ParseId(target + (art ? 5 : 7), &id))
+            return SendError(tls, rq, 404, "Not Found", NULL);
+        if (art)
+            return ServeArt(intf, tls, rq, id,
+                            query != NULL && strstr(query, "size=small") != NULL);
+        return ServeMedia(intf, tls, rq, id);
+    }
+
+    if (!strncmp(target, "/api/", 5))
+    {
+        /* /api/<kind>[/<id>/<sub>] */
+        char *kind = target + 5, *idstr = NULL, *sub = NULL;
+        char *slash = strchr(kind, '/');
+        if (slash != NULL)
+        {
+            *slash = '\0';
+            idstr = slash + 1;
+            slash = strchr(idstr, '/');
+            if (slash != NULL)
+            {
+                *slash = '\0';
+                sub = slash + 1;
+                if (strchr(sub, '/'))
+                    return SendError(tls, rq, 404, "Not Found", NULL);
+            }
+        }
+        int64_t id = 0;
+        bool has_id = idstr != NULL;
+        if (has_id && !ParseId(idstr, &id))
+            return SendError(tls, rq, 404, "Not Found", NULL);
+        return ApiLists(intf, tls, rq, kind, sub, id, has_id);
+    }
+
+    return ServeStatic(intf, tls, rq, target);
+}
+
+/* Reads a request head (up to the empty line). Returns its length, 0 on a
+ * clean close, -1 on error / timeout / oversized request. */
+static ssize_t ReadHead(vlc_tls_t *tls, char *buf, size_t max, bool idle)
+{
+    size_t len = 0;
+    int timeout = idle ? IDLE_TIMEOUT_MS : READ_TIMEOUT_MS;
+    while (len < max - 1)
+    {
+        if (WaitReadable(tls, timeout))
+            return -1;
+        ssize_t n = vlc_tls_Read(tls, buf + len, max - 1 - len, false);
+        if (n < 0)
+            return -1;
+        if (n == 0)
+            return len == 0 ? 0 : -1;
+        len += n;
+        buf[len] = '\0';
+        if (strstr(buf, "\r\n\r\n") != NULL)
+            return len;
+        timeout = READ_TIMEOUT_MS;
+    }
+    return -1;                  /* head too large */
+}
+
+static void Serve(intf_thread_t *intf, vlc_tls_t *tls)
+{
+    intf_sys_t *sys = intf->p_sys;
+    char buf[MAX_REQUEST_SIZE];
+
+    for (;;)
+    {
+        ssize_t len = ReadHead(tls, buf, sizeof (buf), true);
+        if (len <= 0)
+            return;
+
+        /* Request line: METHOD SP target SP HTTP/1.x */
+        char *eol = strstr(buf, "\r\n");
+        *eol = '\0';
+        char *method = buf;
+        char *target = strchr(method, ' ');
+        if (target == NULL)
+            return;
+        *target++ = '\0';
+        char *version = strchr(target, ' ');
+        if (version == NULL)
+            return;
+        *version++ = '\0';
+
+        request_t rq = { .method = method, .keepalive = !strcmp(version, "HTTP/1.1") };
+        const char *auth = NULL;
+        bool has_body = false;
+
+        /* Headers */
+        char *line = eol + 2;
+        while (*line != '\0' && strncmp(line, "\r\n", 2))
+        {
+            char *next = strstr(line, "\r\n");
+            if (next == NULL)
+                return;
+            *next = '\0';
+            char *colon = strchr(line, ':');
+            if (colon != NULL)
+            {
+                *colon++ = '\0';
+                while (*colon == ' ' || *colon == '\t')
+                    colon++;
+                if (!strcasecmp(line, "Authorization"))
+                    auth = colon;
+                else if (!strcasecmp(line, "Range"))
+                    rq.range = colon;
+                else if (!strcasecmp(line, "Connection"))
+                {
+                    if (!strcasecmp(colon, "close"))
+                        rq.keepalive = false;
+                    else if (!strcasecmp(colon, "keep-alive"))
+                        rq.keepalive = true;
+                }
+                else if ((!strcasecmp(line, "Content-Length") && strcmp(colon, "0"))
+                      || !strcasecmp(line, "Transfer-Encoding"))
+                    has_body = true;
+            }
+            line = next + 2;
+        }
+
+        int ret;
+        rq.head = !strcmp(method, "HEAD");
+        if (strncmp(version, "HTTP/1.", 7))
+        {
+            rq.keepalive = false;
+            ret = SendError(tls, &rq, 400, "Bad Request", NULL);
+        }
+        else if (strcmp(method, "GET") && !rq.head)
+        {
+            rq.keepalive = false;
+            ret = SendError(tls, &rq, 405, "Method Not Allowed", "Allow: GET, HEAD\r\n");
+        }
+        else if (has_body)
+        {
+            rq.keepalive = false;
+            ret = SendError(tls, &rq, 400, "Bad Request", NULL);
+        }
+        else if (!Authorized(sys, auth))
+        {
+            msg_Warn(intf, "rejected a request without a valid password");
+            vlc_tick_sleep(VLC_TICK_FROM_SEC(1));   /* slow down guessing */
+            rq.keepalive = false;
+            ret = SendError(tls, &rq, 401, "Unauthorized",
+                            "WWW-Authenticate: Basic realm=\"LJT-Classical\"\r\n");
+        }
+        else if (target[0] != '/')
+            ret = SendError(tls, &rq, 400, "Bad Request", NULL);
+        else
+            ret = Route(intf, tls, &rq, target);
+
+        if (ret || !rq.keepalive)
+            return;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Threads                                                             */
+/* ------------------------------------------------------------------ */
+
+static void TlsCleanup(void *tls)
+{
+    vlc_tls_SessionDelete(tls);
+}
+
+static void *ConnThread(void *data)
+{
+    conn_t *c = data;
+
+    vlc_cleanup_push(TlsCleanup, c->tls);
+    Serve(c->intf, c->tls);
+    vlc_cleanup_pop();
+    TlsCleanup(c->tls);
+    atomic_store(&c->done, true);
+    return NULL;
+}
+
+/* Joins finished connection threads (all of them, cancelling the ones still
+ * running, when closing). */
+static void ReapConns(intf_sys_t *sys, bool all)
+{
+    conn_t *gone = NULL;
+
+    vlc_mutex_lock(&sys->lock);
+    conn_t **pp = &sys->conns;
+    while (*pp != NULL)
+    {
+        conn_t *c = *pp;
+        if (all || atomic_load(&c->done))
+        {
+            *pp = c->next;
+            c->next = gone;
+            gone = c;
+            sys->nconns--;
+        }
+        else
+            pp = &c->next;
+    }
+    vlc_mutex_unlock(&sys->lock);
+
+    while (gone != NULL)
+    {
+        conn_t *c = gone;
+        gone = c->next;
+        if (!atomic_load(&c->done))
+            vlc_cancel(c->thread);
+        vlc_join(c->thread, NULL);
+        free(c);
+    }
+}
+
+static void *AcceptThread(void *data)
+{
+    intf_thread_t *intf = data;
+    intf_sys_t *sys = intf->p_sys;
+
+    unsigned nfds = 0;
+    while (sys->fds[nfds] != -1)
+        nfds++;
+
+    struct pollfd ufd[nfds];
+    for (unsigned i = 0; i < nfds; i++)
+        ufd[i] = (struct pollfd){ .fd = sys->fds[i], .events = POLLIN };
+
+    for (;;)
+    {
+        int ret = vlc_poll_i11e(ufd, nfds, 1000);
+        ReapConns(sys, false);
+        if (ret <= 0)
+            continue;
+
+        for (unsigned i = 0; i < nfds; i++)
+        {
+            if (!(ufd[i].revents & POLLIN))
+                continue;
+            int fd = vlc_accept(sys->fds[i], NULL, NULL, true);
+            if (fd == -1)
+                continue;
+
+            vlc_mutex_lock(&sys->lock);
+            unsigned n = sys->nconns;
+            vlc_mutex_unlock(&sys->lock);
+            if (n >= MAX_CONNECTIONS)
+            {
+                net_Close(fd);
+                continue;
+            }
+            vlc_tls_t *tls = vlc_tls_SocketOpen(fd);
+            if (tls == NULL)
+            {
+                net_Close(fd);
+                continue;
+            }
+            conn_t *c = malloc(sizeof (*c));
+            if (c == NULL)
+            {
+                vlc_tls_SessionDelete(tls);
+                continue;
+            }
+            c->intf = intf;
+            c->tls = tls;
+            atomic_init(&c->done, false);
+
+            vlc_mutex_lock(&sys->lock);
+            if (vlc_clone(&c->thread, ConnThread, c) == 0)
+            {
+                c->next = sys->conns;
+                sys->conns = c;
+                sys->nconns++;
+            }
+            else
+            {
+                vlc_tls_SessionDelete(tls);
+                free(c);
+            }
+            vlc_mutex_unlock(&sys->lock);
+        }
+    }
+    return NULL;
+}
+
+/* ------------------------------------------------------------------ */
+/* Module                                                              */
+/* ------------------------------------------------------------------ */
+
+static int Open(vlc_object_t *obj)
+{
+    intf_thread_t *intf = (intf_thread_t *)obj;
+
+    char *password = var_InheritString(intf, "ljtweb-password");
+    if (password == NULL || password[0] == '\0')
+    {
+        free(password);
+        msg_Err(intf, "the web server needs a password (--ljtweb-password)");
+        return VLC_EGENERIC;
+    }
+
+    intf_sys_t *sys = malloc(sizeof (*sys));
+    if (sys == NULL)
+    {
+        free(password);
+        return VLC_ENOMEM;
+    }
+
+    char *host = var_InheritString(intf, "ljtweb-host");
+    unsigned port = var_InheritInteger(intf, "ljtweb-port");
+    sys->fds = net_ListenTCP(obj, host != NULL ? host : "127.0.0.1", port);
+    if (sys->fds == NULL)
+    {
+        msg_Err(intf, "cannot listen on %s port %u",
+                host != NULL ? host : "127.0.0.1", port);
+        free(host);
+        free(password);
+        free(sys);
+        return VLC_EGENERIC;
+    }
+    msg_Info(intf, "LJT-Classical web server listening on %s port %u",
+             host != NULL ? host : "127.0.0.1", port);
+    free(host);
+
+    sys->password = password;
+    sys->root = var_InheritString(intf, "ljtweb-root");
+    if (sys->root == NULL || sys->root[0] == '\0')
+    {
+        free(sys->root);
+        sys->root = config_GetSysPath(VLC_PKG_DATA_DIR, "ljtweb");
+    }
+    vlc_mutex_init(&sys->lock);
+    sys->conns = NULL;
+    sys->nconns = 0;
+    intf->p_sys = sys;
+
+    if (vlc_clone(&sys->thread, AcceptThread, intf))
+    {
+        net_ListenClose(sys->fds);
+        free(sys->root);
+        free(sys->password);
+        free(sys);
+        return VLC_EGENERIC;
+    }
+    return VLC_SUCCESS;
+}
+
+static void Close(vlc_object_t *obj)
+{
+    intf_thread_t *intf = (intf_thread_t *)obj;
+    intf_sys_t *sys = intf->p_sys;
+
+    vlc_cancel(sys->thread);
+    vlc_join(sys->thread, NULL);
+    ReapConns(sys, true);
+    net_ListenClose(sys->fds);
+    free(sys->root);
+    free(sys->password);
+    free(sys);
+}
+
+#define HOST_TEXT N_("Listen address")
+#define HOST_LONGTEXT N_("Address the web server listens on. The default only " \
+    "accepts connections from this computer. Use the address of your VPN " \
+    "interface (for example NetBird) to reach it from your phone.")
+#define PORT_TEXT N_("Port")
+#define PASS_TEXT N_("Password")
+#define PASS_LONGTEXT N_("Password to open the web app. The web server does " \
+    "not start without one.")
+#define ROOT_TEXT N_("Web app folder")
+#define ROOT_LONGTEXT N_("Folder holding the web app (index.html and so on). " \
+    "Leave empty to use the one installed with LJT-Classical.")
+
+vlc_module_begin()
+    set_shortname(N_("Web server"))
+    set_description(N_("LJT-Classical web server (stream your library to a browser)"))
+    set_subcategory(SUBCAT_INTERFACE_CONTROL)
+    set_capability("interface", 0)
+    set_callbacks(Open, Close)
+    add_string("ljtweb-host", "127.0.0.1", HOST_TEXT, HOST_LONGTEXT)
+    add_integer_with_range("ljtweb-port", 8090, 1, 65535, PORT_TEXT, PORT_TEXT)
+    add_password("ljtweb-password", "", PASS_TEXT, PASS_LONGTEXT)
+    add_directory("ljtweb-root", NULL, ROOT_TEXT, ROOT_LONGTEXT)
+    add_shortcut("ljtweb")
+vlc_module_end()

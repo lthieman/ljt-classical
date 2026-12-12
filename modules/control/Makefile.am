@@ -11,6 +11,9 @@ libdummy_plugin_la_SOURCES = control/dummy.c control/intromsg.h
 libgestures_plugin_la_SOURCES = control/gestures.c
 libhotkeys_plugin_la_SOURCES = control/hotkeys.c
 libhotkeys_plugin_la_LIBADD = $(LIBM)
+
+libljtweb_plugin_la_SOURCES = control/ljtweb.c
+libljtweb_plugin_la_LIBADD = $(SOCKET_LIBS)
 # XXX: netsync disabled, move current code to new playlist/player and add a
 # way to control the output clock from the player
 #libnetsync_plugin_la_SOURCES = control/netsync.c
@@ -25,6 +28,7 @@ control_PLUGINS += \
 	libdummy_plugin.la \
 	libgestures_plugin.la \
 	libhotkeys_plugin.la \
+	libljtweb_plugin.la \
 	librc_plugin.la
 
 liblirc_plugin_la_SOURCES = control/lirc.c
