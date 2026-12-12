@@ -1135,7 +1135,7 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
 
             QString vpnAddr;
             QStringList known( { "127.0.0.1", "0.0.0.0" } );
-            addHost( qtr("This computer only (127.0.0.1)"), "127.0.0.1" );
+            addHost( qtr("This computer (127.0.0.1)"), "127.0.0.1" );
             for( const auto &a : ListLocalAddresses() )
             {
                 const bool vpn = LooksLikeVpn( a.first, a.second );
@@ -1159,6 +1159,13 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                     addHost( c, c );
                     known << c;
                 }
+            /* While the server is still off and listens on the default (this
+             * computer), start with the VPN address ticked too, where there is
+             * one. It is shown in the list and can be unticked. */
+            if( !vpnAddr.isEmpty() && current == QStringList( "127.0.0.1" ) && !config_GetInt( "ljtweb-enable" ) )
+                for( int i = 0; i < ui.hostList->count(); i++ )
+                    if( ui.hostList->item( i )->data( Qt::UserRole ).toString() == vpnAddr )
+                        ui.hostList->item( i )->setCheckState( Qt::Checked );
             ui.hostList->setFixedHeight( ui.hostList->sizeHintForRow( 0 ) * ui.hostList->count()
                                          + 2 * ui.hostList->frameWidth() + 4 );
 
@@ -1186,19 +1193,6 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                             it->setCheckState( Qt::Unchecked );
                     }
                 } );
-
-            /* Turning the server on while it listens on this computer only is
-             * almost never what you want for a phone: also tick the VPN address. */
-            if( !vpnAddr.isEmpty() )
-            {
-                connect( ui.enableCheckBox, &QCheckBox::toggled, this,
-                    [&ui, vpnAddr, checkedHosts]( bool on ) {
-                        if( on && checkedHosts() == QStringList( "127.0.0.1" ) )
-                            for( int i = 0; i < ui.hostList->count(); i++ )
-                                if( ui.hostList->item( i )->data( Qt::UserRole ).toString() == vpnAddr )
-                                    ui.hostList->item( i )->setCheckState( Qt::Checked );
-                    } );
-            }
 
             auto refresh = [&ui, checkedHosts]() {
                 const QStringList hosts = checkedHosts();
