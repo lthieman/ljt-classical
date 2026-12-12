@@ -122,7 +122,7 @@ function enqueue(tracks) {
   toast(`Added ${tracks.length} track${tracks.length > 1 ? 's' : ''} to the queue`);
   if (wasEmpty) load(0, true); else { preloadNext(); render(); save(); }
 }
-function slim(t) { return { id: t.id, title: t.title, sub: t.sub || '', duration: t.duration, mime: t.mime }; }
+function slim(t) { return { id: t.id, title: t.movementName || t.title, sub: t.sub || '', duration: t.duration, mime: t.mime }; }
 
 function load(i, autoplay, seekTo = 0) {
   if (i < 0 || i >= player.queue.length) return;
@@ -341,7 +341,7 @@ function tracksList(tracks, sub) {
     ol.append(row({
       num: t.movement || t.track || null,
       name: t.movementName || t.title,
-      sub: ok ? (t.movementName ? t.title : null) : 'This format cannot be played in a browser',
+      sub: ok ? null : 'This format cannot be played in a browser',
       count: fmt((t.duration || 0) / 1000), track: t.id, disabled: !ok,
       onclick: () => playTracks(tracks, tracks.filter(x => x.playable !== false).indexOf(t)),
     }));
@@ -382,6 +382,7 @@ const view = {
     const composers = await list('composers');
     const c = composers.find(x => x.id === id);
     const name = c ? (c.displayName || c.name) : 'Composer';
+    const full = c ? c.name : name;
     this.title(name, true);
     const works = await api(`api/composers/${id}/works`);
     const out = [];
@@ -398,7 +399,7 @@ const view = {
         name: w.title, sub: w.catalogue || null, count: plural(w.tracks, 'track', 'tracks'),
         onclick: () => { location.hash = `#/composers/${id}/works/${w.id}`; },
         action: playButton(`Play ${w.title}`, async () => {
-          try { playTracks((await api(`api/works/${w.id}/tracks`)).map(t => ({ ...t, sub: `${name} – ${w.title}` }))); }
+          try { playTracks((await api(`api/works/${w.id}/tracks`)).map(t => ({ ...t, sub: `${full} – ${w.title}` }))); }
           catch (e) { toast(e.message); }
         }),
       })));
@@ -406,14 +407,14 @@ const view = {
     }
     const ol = h('ol', {});
     ol.append(row({ name: 'Tracks without a work', onclick: () => { location.hash = `#/composers/${id}/other`; } }));
-    out.push(h('h3', { class: 'section' }, 'Other'), ol);
+    out.push(h('h3', { class: 'section' }, 'Individual tracks'), ol);
     if (!works.length) out.unshift(h('p', { class: 'empty' }, 'No works recorded for this composer.'));
     return out;
   },
   async work(cid, wid) {
     const composers = await list('composers');
     const c = composers.find(x => x.id === cid);
-    const cname = c ? (c.displayName || c.name) : '';
+    const cname = c ? c.name : '';
     const works = await api(`api/composers/${cid}/works`);
     const w = works.find(x => x.id === wid);
     const title = w ? w.title : 'Work';
@@ -431,7 +432,7 @@ const view = {
   async other(cid) {
     const composers = await list('composers');
     const c = composers.find(x => x.id === cid);
-    const name = c ? (c.displayName || c.name) : '';
+    const name = c ? c.name : '';
     this.title(`${name}: other tracks`, true);
     const tracks = await api(`api/composers/${cid}/tracks`);
     return [actionsBar(tracks.map(t => ({ ...t, sub: name }))), tracksList(tracks, name)];
