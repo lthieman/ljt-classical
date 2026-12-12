@@ -259,6 +259,8 @@ function render() {
   const t = current(), a = active();
   const playing = t && !a.paused;
   $('mini').hidden = !t;
+  document.body.classList.toggle('has-mini', !!t);
+  if (t) document.documentElement.style.setProperty('--mini-h', `${$('mini').offsetHeight}px`);
   $('view').style.paddingBottom = t ? '' : '24px';
   setIcon($('mini-play'), playing ? 'pause' : 'play');
   setIcon($('play'), playing ? 'pause' : 'play');
@@ -267,6 +269,9 @@ function render() {
   setIcon($('repeat'), player.repeat === 'one' ? 'repeat1' : 'repeat');
   $('repeat').classList.toggle('on', player.repeat !== 'off');
   $('repeat').setAttribute('aria-label', `Repeat: ${player.repeat}`);
+  setIcon($('mini-repeat'), player.repeat === 'one' ? 'repeat1' : 'repeat');
+  $('mini-repeat').classList.toggle('on', player.repeat !== 'off');
+  $('mini-repeat').setAttribute('aria-label', `Repeat: ${player.repeat}`);
   if (t) {
     $('mini-title').textContent = t.title;
     $('mini-sub').textContent = t.sub;
@@ -649,6 +654,9 @@ function init() {
   setIcon($('back'), 'back');
   setIcon($('queue-open'), 'queue');
   setIcon($('mini-play'), 'play');
+  setIcon($('mini-prev'), 'prev');
+  setIcon($('mini-next'), 'next');
+  setIcon($('mini-repeat'), 'repeat');
   setIcon($('player-close'), 'down');
   setIcon($('player-queue'), 'queue');
   setIcon($('queue-close'), 'down');
@@ -672,10 +680,14 @@ function init() {
   $('play').addEventListener('click', toggle);
   $('prev').addEventListener('click', prev);
   $('next').addEventListener('click', () => next(false));
-  $('repeat').addEventListener('click', () => {
+  $('mini-prev').addEventListener('click', prev);
+  $('mini-next').addEventListener('click', () => next(false));
+  const cycleRepeat = () => {
     player.repeat = { off: 'all', all: 'one', one: 'off' }[player.repeat];
     preloadNext(); render(); save();
-  });
+  };
+  $('repeat').addEventListener('click', cycleRepeat);
+  $('mini-repeat').addEventListener('click', cycleRepeat);
   $('seek').addEventListener('input', () => {
     const a = active(), t = current();
     const dur = isFinite(a.duration) && a.duration > 0 ? a.duration : ((t && t.duration) || 0) / 1000;

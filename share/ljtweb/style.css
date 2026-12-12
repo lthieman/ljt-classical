@@ -64,6 +64,10 @@ h3.section { margin: 20px var(--gap) 6px; font-size: .8rem; letter-spacing: .06e
 
 #mini { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; max-width: 900px; margin: 0 auto;
   padding: 8px 8px calc(8px + var(--safe-b)) 8px; background: var(--panel); border-top: 1px solid var(--separator); }
+#mini button.icon { width: 38px; height: 38px; }
+#mini button.icon svg { width: 22px; height: 22px; }
+#mini-play { background: var(--accent); color: #000; margin: 0 2px; }
+@media (max-width: 380px) { #mini button.icon { width: 34px; height: 34px; } #mini-open { gap: 8px; } #mini img { width: 40px; height: 40px; } }
 #mini-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
 #mini img, #player-art { background: #000; object-fit: cover; border-radius: 4px; }
 #mini img { width: 48px; height: 48px; flex: none; }
@@ -77,6 +81,7 @@ h3.section { margin: 20px var(--gap) 6px; font-size: .8rem; letter-spacing: .06e
 .sheet > header { display: flex; align-items: center; gap: 8px; padding: 8px var(--gap); min-height: 56px; border-bottom: 1px solid var(--separator); }
 .sheet > header h2 { flex: 1; margin: 0; font-size: 1.05rem; text-align: center; }
 .sheet .body { flex: 1; overflow-y: auto; }
+body.has-mini #queue { bottom: var(--mini-h, 0px); }
 #player .body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: var(--gap) 24px calc(24px + var(--safe-b)); }
 #player-art { width: min(80vw, 46dvh, 380px); height: min(80vw, 46dvh, 380px); }
 #player .info { text-align: center; width: 100%; }
