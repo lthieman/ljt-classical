@@ -89,7 +89,8 @@ endif
 if BUILD_LUA
 	mkdir -p $(win32_destdir)/lua/
 	cp -r $(pkglibexecdir)/lua/* $(win32_destdir)/lua/
-	cp -r $(pkgdatadir)/lua/* $(win32_destdir)/lua/
+	# nothing is installed under share/lua since the old web remote was retired
+	-if [ -d $(pkgdatadir)/lua ]; then cp -r $(pkgdatadir)/lua/* $(win32_destdir)/lua/; fi
 endif
 	mkdir -p $(win32_destdir)/ljtweb/
 	cp -r $(pkgdatadir)/ljtweb/* $(win32_destdir)/ljtweb/
