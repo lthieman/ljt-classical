@@ -196,3 +196,21 @@ vlm_cmd.xml:
   ?command=<cmd>
 > get the error message from <cmd>
 
+
+
+classical.json
+===========
+
+< Browse the classical library (composers, works, ensembles, conductors).
+  Every answer is {"items": [...]}, or {"error": "..."} if the media library is unavailable.
+
+> List composers / conductors / ensembles:
+  ?q=composers  ?q=conductors  ?q=ensembles
+
+> List a composer's works (with catalogue number and category):
+  ?q=works&id=<composer id>
+
+> List the tracks of a work, or of a composer's tracks that have no work. Each has an "mrl"
+  that can be given to in_play / in_enqueue as "input":
+  ?q=tracks&work=<work id>
+  ?q=tracks&composer=<composer id>

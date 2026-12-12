@@ -1,0 +1,80 @@
+<?vlc --[[
+vim:syntax=lua
+<!--  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - >
+<  classical.json: LJT-Classical web interface, browse the classical library
+<
+<  /requests/classical.json?q=composers
+<  /requests/classical.json?q=conductors
+<  /requests/classical.json?q=ensembles
+<  /requests/classical.json?q=works&id=<composer id>
+<  /requests/classical.json?q=tracks&work=<work id>
+<  /requests/classical.json?q=tracks&composer=<composer id>   (tracks without a work)
+<
+<  Every answer is {"items": [...]}, or {"error": "..."} when the media
+<  library is not available. Tracks carry an "mrl" that in_play / in_enqueue
+<  accept as "input".
+<
+<  This program is free software; you can redistribute it and/or modify
+<  it under the terms of the GNU General Public License as published by
+<  the Free Software Foundation; either version 2 of the License, or
+<  (at your option) any later version.
+< - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -->
+]]?>
+<?vlc
+
+local httprequests = require "httprequests"
+
+local categories = {
+    [0] = "Symphonies", "Concertos", "Chamber music", "Sonatas",
+    "Piano & solo pieces", "Variations", "Orchestral", "Vocal",
+    "Sacred & choral", "Opera & ballet"
+}
+
+local function id_arg(name)
+    local v = tonumber(_GET and _GET[name])
+    if v and v == math.floor(v) and v >= 0 then return v end
+    return nil
+end
+
+local function run()
+    local q = _GET and _GET.q
+    if q == "composers" then
+        return vlc.ml.composers()
+    elseif q == "conductors" then
+        return vlc.ml.conductors()
+    elseif q == "ensembles" then
+        return vlc.ml.ensembles()
+    elseif q == "works" then
+        local id = id_arg("id")
+        if not id then error("missing id") end
+        local works = vlc.ml.composer_works(id)
+        for _, w in ipairs(works) do
+            w.categoryName = categories[w.category] or "Other"
+        end
+        return works
+    elseif q == "tracks" then
+        local work, composer = id_arg("work"), id_arg("composer")
+        local tracks
+        if work then
+            tracks = vlc.ml.work_tracks(work)
+        elseif composer then
+            tracks = vlc.ml.composer_no_work_tracks(composer)
+        else
+            error("missing work or composer")
+        end
+        local out = {}
+        for _, t in ipairs(tracks) do
+            table.insert(out, { id = t.id, title = t.title, duration = t.duration, mrl = t.mrl })
+        end
+        return out
+    end
+    error("unknown query")
+end
+
+local ok, items = pcall(run)
+if ok then
+    httprequests.printTableAsJson({ items = items })
+else
+    httprequests.printTableAsJson({ error = tostring(items) })
+end
+?>

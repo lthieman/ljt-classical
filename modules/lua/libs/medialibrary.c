@@ -399,12 +399,12 @@ static void vlclua_ml_assign_params( lua_State *L, vlc_ml_query_params_t *params
     *params = vlc_ml_query_params_create();
     if (!lua_istable( L, paramIndex ))
         return;
-    lua_getfield( L, 1, "favorite_only" );
-    lua_getfield( L, 1, "limit" );
-    lua_getfield( L, 1, "offset" );
-    lua_getfield( L, 1, "desc" );
-    lua_getfield( L, 1, "sort" );
-    lua_getfield( L, 1, "pattern" );
+    lua_getfield( L, paramIndex, "favorite_only" );
+    lua_getfield( L, paramIndex, "limit" );
+    lua_getfield( L, paramIndex, "offset" );
+    lua_getfield( L, paramIndex, "desc" );
+    lua_getfield( L, paramIndex, "sort" );
+    lua_getfield( L, paramIndex, "pattern" );
 
     //impose public_only to true until something is done about permissions
     params->b_public_only = true;
@@ -828,6 +828,142 @@ static int vlclua_media_bookmarks( lua_State *L )
 
 
 
+
+/* Classical music: composers, works, ensembles and conductors */
+
+static void vlclua_ml_push_named( lua_State *L, int64_t id, const char *name,
+                                  size_t nbTracks, size_t nbPresentTracks )
+{
+    lua_newtable( L );
+    lua_pushinteger( L, id );
+    lua_setfield( L, -2, "id" );
+    lua_pushstring( L, name );
+    lua_setfield( L, -2, "name" );
+    lua_pushinteger( L, nbTracks );
+    lua_setfield( L, -2, "nbTracks" );
+    lua_pushinteger( L, nbPresentTracks );
+    lua_setfield( L, -2, "nbPresentTracks" );
+}
+
+static int vlclua_ml_list_composers( lua_State *L )
+{
+    vlc_object_t *p_this = vlclua_get_this( L );
+    vlc_ml_query_params_t params;
+    vlclua_ml_assign_params( L, &params, 1 );
+    vlc_medialibrary_t *ml = vlc_ml_instance_get( p_this );
+    vlc_ml_composer_list_t *list = vlc_ml_list_composers( ml, &params );
+    if ( list == NULL )
+        return luaL_error( L, "Failed to list composers" );
+    lua_createtable( L, list->i_nb_items, 0 );
+    for ( size_t i = 0; i < list->i_nb_items; ++i )
+    {
+        const vlc_ml_composer_t *c = &list->p_items[i];
+        vlclua_ml_push_named( L, c->i_id, c->psz_name, c->i_nb_tracks, c->i_nb_present_tracks );
+        lua_pushstring( L, c->psz_display_name );
+        lua_setfield( L, -2, "displayName" );
+        lua_rawseti( L, -2, i + 1 );
+    }
+    vlc_ml_composer_list_release( list );
+    return 1;
+}
+
+static int vlclua_ml_list_conductors( lua_State *L )
+{
+    vlc_object_t *p_this = vlclua_get_this( L );
+    vlc_ml_query_params_t params;
+    vlclua_ml_assign_params( L, &params, 1 );
+    vlc_medialibrary_t *ml = vlc_ml_instance_get( p_this );
+    vlc_ml_conductor_list_t *list = vlc_ml_list_conductors( ml, &params );
+    if ( list == NULL )
+        return luaL_error( L, "Failed to list conductors" );
+    lua_createtable( L, list->i_nb_items, 0 );
+    for ( size_t i = 0; i < list->i_nb_items; ++i )
+    {
+        const vlc_ml_conductor_t *c = &list->p_items[i];
+        vlclua_ml_push_named( L, c->i_id, c->psz_name, c->i_nb_tracks, c->i_nb_present_tracks );
+        lua_rawseti( L, -2, i + 1 );
+    }
+    vlc_ml_conductor_list_release( list );
+    return 1;
+}
+
+static int vlclua_ml_list_ensembles( lua_State *L )
+{
+    vlc_object_t *p_this = vlclua_get_this( L );
+    vlc_ml_query_params_t params;
+    vlclua_ml_assign_params( L, &params, 1 );
+    vlc_medialibrary_t *ml = vlc_ml_instance_get( p_this );
+    vlc_ml_ensemble_list_t *list = vlc_ml_list_ensembles( ml, &params );
+    if ( list == NULL )
+        return luaL_error( L, "Failed to list ensembles" );
+    lua_createtable( L, list->i_nb_items, 0 );
+    for ( size_t i = 0; i < list->i_nb_items; ++i )
+    {
+        const vlc_ml_ensemble_t *e = &list->p_items[i];
+        vlclua_ml_push_named( L, e->i_id, e->psz_name, e->i_nb_tracks, e->i_nb_present_tracks );
+        lua_rawseti( L, -2, i + 1 );
+    }
+    vlc_ml_ensemble_list_release( list );
+    return 1;
+}
+
+static int vlclua_ml_list_composer_works( lua_State *L )
+{
+    vlc_object_t *p_this = vlclua_get_this( L );
+    vlc_ml_query_params_t params;
+    vlclua_ml_assign_params( L, &params, 2 );
+    vlc_medialibrary_t *ml = vlc_ml_instance_get( p_this );
+    lua_Integer composerId = luaL_checkinteger( L, 1 );
+    vlc_ml_work_list_t *list = vlc_ml_list_composer_works( ml, &params, composerId );
+    if ( list == NULL )
+        return luaL_error( L, "Failed to list works" );
+    lua_createtable( L, list->i_nb_items, 0 );
+    for ( size_t i = 0; i < list->i_nb_items; ++i )
+    {
+        const vlc_ml_work_t *w = &list->p_items[i];
+        lua_newtable( L );
+        lua_pushinteger( L, w->i_id );
+        lua_setfield( L, -2, "id" );
+        lua_pushinteger( L, w->i_composer_id );
+        lua_setfield( L, -2, "composerId" );
+        lua_pushstring( L, w->psz_title );
+        lua_setfield( L, -2, "title" );
+        lua_pushstring( L, w->psz_catalogue );
+        lua_setfield( L, -2, "catalogue" );
+        lua_pushinteger( L, w->i_category );
+        lua_setfield( L, -2, "category" );
+        lua_pushinteger( L, w->i_nb_tracks );
+        lua_setfield( L, -2, "nbTracks" );
+        lua_pushinteger( L, w->i_nb_present_tracks );
+        lua_setfield( L, -2, "nbPresentTracks" );
+        lua_rawseti( L, -2, i + 1 );
+    }
+    vlc_ml_work_list_release( list );
+    return 1;
+}
+
+static int vlclua_ml_list_work_tracks( lua_State *L )
+{
+    vlc_object_t *p_this = vlclua_get_this( L );
+    vlc_medialibrary_t *ml = vlc_ml_instance_get( p_this );
+    vlc_ml_query_params_t params;
+    vlclua_ml_assign_params( L, &params, 2 );
+    lua_Integer workId = luaL_checkinteger( L, 1 );
+    vlc_ml_media_list_t *list = vlc_ml_list_work_tracks( ml, &params, workId );
+    return vlclua_ml_list_media( L, list );
+}
+
+static int vlclua_ml_list_composer_no_work_tracks( lua_State *L )
+{
+    vlc_object_t *p_this = vlclua_get_this( L );
+    vlc_medialibrary_t *ml = vlc_ml_instance_get( p_this );
+    vlc_ml_query_params_t params;
+    vlclua_ml_assign_params( L, &params, 2 );
+    lua_Integer composerId = luaL_checkinteger( L, 1 );
+    vlc_ml_media_list_t *list = vlc_ml_list_composer_no_work_tracks( ml, &params, composerId );
+    return vlclua_ml_list_media( L, list );
+}
+
 static const luaL_Reg vlclua_ml_reg[] = {
     { "video", vlclua_ml_video },
     { "media", vlclua_ml_get_media },
@@ -856,6 +992,12 @@ static const luaL_Reg vlclua_ml_reg[] = {
     { "artist_thumbnail", vlclua_ml_get_artist_thumbnail },
     { "album_thumbnail", vlclua_ml_get_album_thumbnail },
     { "genre_thumbnail", vlclua_ml_get_genre_thumbnail },
+    { "composers", vlclua_ml_list_composers },
+    { "conductors", vlclua_ml_list_conductors },
+    { "ensembles", vlclua_ml_list_ensembles },
+    { "composer_works", vlclua_ml_list_composer_works },
+    { "work_tracks", vlclua_ml_list_work_tracks },
+    { "composer_no_work_tracks", vlclua_ml_list_composer_no_work_tracks },
     { "reload", vlclua_ml_reload },
     { "history", vlclua_ml_history },
     { "video_history",vlclua_ml_video_history },

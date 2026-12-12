@@ -1,0 +1,138 @@
+<?vlc --[[
+vim:syntax=lua
+<!--  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - >
+<  classical_window.html: LJT-Classical web interface, classical library
+<
+<  This program is free software; you can redistribute it and/or modify
+<  it under the terms of the GNU General Public License as published by
+<  the Free Software Foundation; either version 2 of the License, or
+<  (at your option) any later version.
+< - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -->
+]]?>
+<script type="text/javascript">
+//<![CDATA[
+	var classical_current = null;   // {composer: id} or {work: id}: what the tracks buttons act on
+
+	function classicalQuery(args, done) {
+		$.ajax({
+			url: 'requests/classical.json',
+			data: args,
+			dataType: 'json',
+			success: function (data) {
+				if (data.error) { classicalMessage(data.error); return; }
+				done(data.items || []);
+			},
+			error: function () { classicalMessage("<?vlc gettext("Could not read the classical library.") ?>"); }
+		});
+	}
+
+	function classicalMessage(text) {
+		$('#classical_works').empty().append($('<p/>').text(text));
+	}
+
+	function classicalFormatTime(ms) {
+		var s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+		s = s % 60;
+		return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;
+	}
+
+	// Play (replace the queue) or enqueue every track of a work, or of a composer's tracks without a work.
+	function classicalSend(args, replace) {
+		classicalQuery($.extend({q: 'tracks'}, args), function (tracks) {
+			var chain = $.Deferred().resolve();
+			function cmd(data) {
+				chain = chain.then(function () {
+					return $.ajax({url: 'requests/status.xml', data: data});
+				});
+			}
+			if (replace) { cmd({command: 'pl_empty'}); }
+			$.each(tracks, function (i, t) {
+				cmd({command: (replace && i == 0) ? 'in_play' : 'in_enqueue', input: t.mrl});
+			});
+			chain.always(function () { setTimeout(function () { updatePlayList(true); }, 500); });
+		});
+	}
+
+	function classicalAddWork(list, w) {
+		var li = $('<li/>').addClass('classical_work');
+		var label = w.title + (w.catalogue ? '  (' + w.catalogue + ')' : '');
+		li.append($('<span/>').text(label));
+		li.append($('<a href="#"/>').text(" ▶ <?vlc gettext("Play") ?>").click(function () {
+			classicalSend({work: w.id}, true); return false; }));
+		li.append($('<a href="#"/>').text(" + <?vlc gettext("Enqueue") ?>").click(function () {
+			classicalSend({work: w.id}, false); return false; }));
+		list.append(li);
+	}
+
+	function classicalShowWorks(composer) {
+		var box = $('#classical_works').empty();
+		box.append($('<h3/>').text(composer.displayName || composer.name));
+		classicalQuery({q: 'works', id: composer.id}, function (works) {
+			var lastCategory = null, list = null;
+			$.each(works, function (i, w) {
+				if (w.categoryName != lastCategory) {
+					lastCategory = w.categoryName;
+					box.append($('<h4/>').text(lastCategory));
+					list = $('<ul/>').appendTo(box);
+				}
+				classicalAddWork(list, w);
+			});
+			var other = $('<p/>').appendTo(box);
+			other.append($('<span/>').text("<?vlc gettext("Tracks without a work") ?>"));
+			other.append($('<a href="#"/>').text(" ▶ <?vlc gettext("Play") ?>").click(function () {
+				classicalSend({composer: composer.id}, true); return false; }));
+			other.append($('<a href="#"/>').text(" + <?vlc gettext("Enqueue") ?>").click(function () {
+				classicalSend({composer: composer.id}, false); return false; }));
+		});
+	}
+
+	function classicalLoad() {
+		var box = $('#classical_composers').empty();
+		$('#classical_works').empty();
+		classicalQuery({q: 'composers'}, function (composers) {
+			if (!composers.length) { classicalMessage("<?vlc gettext("No composers found in the library.") ?>"); return; }
+			$.each(composers, function (i, c) {
+				$('<li/>').text((c.displayName || c.name) + ' (' + c.nbPresentTracks + ')')
+					.click(function () {
+						$('li', box).removeClass('ui-selected');
+						$(this).addClass('ui-selected');
+						classicalShowWorks(c);
+					}).appendTo(box);
+			});
+		});
+	}
+
+	$(function () {
+		$('#window_classical').dialog({
+			autoOpen: false,
+			width: 800,
+			height: 650,
+			modal: true,
+			resizable: false,
+			buttons: {
+				"<?vlc gettext("Close") ?>": function () { $(this).dialog("close"); }
+			}
+		});
+		$('#buttonClassical').click(function () {
+			classicalLoad();
+			$('#window_classical').dialog('open');
+			return false;
+		});
+	});
+//]]>
+</script>
+
+<style type="text/css">
+	#classical_composers { list-style: none; padding: 0; }
+	#classical_composers li { cursor: pointer; padding: 3px 6px; }
+	#classical_composers li:hover, #classical_composers li.ui-selected { background: #8883; }
+	#classical_works ul { list-style: none; padding-left: 0.5em; }
+	#classical_works li.classical_work { padding: 2px 0; }
+	#classical_works a { margin-left: 0.6em; text-decoration: none; }
+</style>
+<div id="window_classical" title="<?vlc gettext("Classical Library") ?>">
+	<div style="height:500px;display:flex;gap:1em;">
+		<ol id="classical_composers" selectable="selectable" style="width:35%;overflow:auto;margin:0;"></ol>
+		<div id="classical_works" style="width:65%;overflow:auto;"></div>
+	</div>
+</div>

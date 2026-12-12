@@ -198,19 +198,20 @@ nobase_dist_pkgdata_DATA += \
 	lua/http/dialogs/batch_window.html \
 	lua/http/dialogs/error_window.html \
 	lua/http/dialogs/browse_window.html \
+	lua/http/dialogs/classical_window.html \
 	lua/http/dialogs/stream_window.html \
 	lua/http/dialogs/offset_window.html \
 	lua/http/dialogs/stream_config_window.html \
 	lua/http/vlm.html \
 	lua/http/images/buttons.png \
 	lua/http/images/speaker-32.png \
-	lua/http/images/vlc-48.png \
+	lua/http/images/ljt-48.png \
 	lua/http/images/Audio-48.png \
 	lua/http/images/Folder-48.png \
 	lua/http/images/Other-48.png \
 	lua/http/images/Back-48.png \
 	lua/http/images/Video-48.png \
-	lua/http/images/vlc16x16.png \
+	lua/http/images/ljt16x16.png \
 	lua/http/mobile_equalizer.html \
 	lua/http/vlm_export.html \
 	lua/http/mobile_browse.html \
@@ -222,6 +223,7 @@ nobase_dist_pkgdata_DATA += \
 	lua/http/requests/playlist_jstree.xml \
 	lua/http/requests/browse.xml \
 	lua/http/requests/browse.json \
+	lua/http/requests/classical.json \
 	lua/http/requests/vlm_cmd.xml \
 	lua/http/requests/status.xml \
 	lua/http/requests/status.json \

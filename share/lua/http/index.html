@@ -1,6 +1,6 @@
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
 <!--  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - >
-<  index.html: VLC media player web interface - VLM
+<  index.html: LJT-Classical web interface (based on the VLC web interface) - VLM
 < - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - >
 <  Copyright (C) 2005-2014 VLC authors and VideoLAN
 <
@@ -22,7 +22,7 @@
 < - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -->
 <html>
 	<head>
-		<title><?vlc gettext("VLC media player - Web Interface") ?></title>
+		<title><?vlc gettext("LJT-Classical - Web Interface") ?></title>
 		<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 		<meta name="referrer" content="no-referrer" />
 		<link href="favicon.ico" type="image/x-icon" rel="shortcut icon" />
@@ -235,6 +235,7 @@
 						<li id="buttonStreams" class="button ui-widget ui-state-default ui-corner-all" title="<?vlc gettext("Manage Streams") ?>"><span class="ui-icon ui-icon-script"></span><?vlc gettext("Manage Streams") ?></li>
 						<li id="buttonOffsets" class="button ui-widget ui-state-default ui-corner-all" title="<?vlc gettext("Track Synchronisation") ?>"><span class="ui-icon ui-icon-transfer-e-w"></span><?vlc gettext("Track Synchronisation") ?></li>
 						<li id="buttonEqualizer" class="button ui-widget ui-state-default ui-corner-all" title="<?vlc gettext("Equalizer") ?>"><span class="ui-icon ui-icon-signal"></span><?vlc gettext("Equalizer") ?></li>
+						<li id="buttonClassical" class="button ui-widget ui-state-default ui-corner-all" title="<?vlc gettext("Classical Library") ?>"><span class="ui-icon ui-icon-note"></span><?vlc gettext("Classical Library") ?></li>
 						<li id="buttonBatch" class="button ui-widget ui-state-default ui-corner-all" title="<?vlc gettext("VLM Batch Commands") ?>"><span class="ui-icon ui-icon-suitcase"></span><?vlc gettext("VLM Batch Commands") ?></li>
 					</ul>
 					<div id="volumesliderzone">
@@ -243,7 +244,7 @@
 					</div>
 					<div id="artszone">
 						<img id="albumArt" src="/art" width="141px" height="130px" alt="Album Art"
-     onerror="this.onerror=null; this.src='images/vlc-48.png';"/>
+     onerror="this.onerror=null; this.src='images/ljt-48.png';"/>
 					</div>
 					<div id="mediaTitle" class="dynamic"></div>
 					<div id="seekContainer">
@@ -273,13 +274,13 @@
 				</div>
 			</div>
 			<div class="footer">
-				VLC <?vlc print(vlc.misc.version() .. ' - Lua Web Interface - <a id="mobileintflink" href="mobile.html">Mobile Interface</a> - ' .. vlc.misc.copyright()) ?>
+				<?vlc print(vlc.misc.version() .. ' - Lua Web Interface - <a id="mobileintflink" href="mobile.html">Mobile Interface</a> - ' .. vlc.misc.copyright()) ?>
 			</div>
 		</div>
 		</div>
 		<div id="qrCodeConfirm" title="<?vlc gettext("Generate QR Code") ?>">
 			<p>
-				<?vlc gettext("VLC can display a QR code linking to the mobile version of the web interface; the web address of the web interface of your VLC media player instance will be transmitted over the internet to the Google Image Charts web service to generate this QR code.") ?>
+				<?vlc gettext("LJT-Classical can display a QR code linking to the mobile version of the web interface; the web address of the web interface of your LJT-Classical instance will be transmitted over the internet to the Google Image Charts web service to generate this QR code.") ?>
 			</p>
 			<p>
 				<?vlc gettext("Do you want to go ahead with this?") ?>
@@ -308,7 +309,7 @@
 		<?vlc
 		current_page = "index"
 
-		dialogs("browse_window.html","stream_window.html","create_stream.html","offset_window.html","mosaic_window.html","equalizer_window.html","batch_window.html","error_window.html");
+		dialogs("browse_window.html","classical_window.html","stream_window.html","create_stream.html","offset_window.html","mosaic_window.html","equalizer_window.html","batch_window.html","error_window.html");
 		?>
 	</body>
 </html>
