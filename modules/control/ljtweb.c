@@ -260,8 +260,8 @@ static int SendError(vlc_tls_t *tls, const request_t *rq, int code,
 /* Files                                                               */
 /* ------------------------------------------------------------------ */
 
+/* Parses a single "bytes=a-b" range. Returns 0 (whole file), 1 (partial,
  * first and last are set) or -1 (not satisfiable). */
- * *first/*last set) or -1 (not satisfiable). */
 static int ParseRange(const char *h, int64_t size, int64_t *first, int64_t *last)
 {
     if (h == NULL)
