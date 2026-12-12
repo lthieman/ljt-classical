@@ -108,6 +108,23 @@ async function fetchJson(path) {
 async function api(path) { return (await fetchJson(path)).items; }
 async function apiFull(path) { return fetchJson(path); }   /* the whole answer (items, total) */
 
+const CATEGORIES = ['Symphonies', 'Concertos', 'Chamber music', 'Sonatas', 'Piano & solo pieces',
+                    'Variations', 'Orchestral', 'Vocal', 'Sacred & choral', 'Opera & ballet'];
+/* same tabs and order as the desktop app */
+const KINDS = [['composers', 'Composers'], ['genres', 'Genres'], ['albums', 'Albums'], ['artists', 'Artists'],
+               ['conductors', 'Conductors'], ['ensembles', 'Ensembles'], ['tracks', 'Tracks'], ['playlists', 'Playlists']];
+const keyOf = i => i.displayName || i.name || i.title || '';
+
+const cache = {};
+async function list(kind) {
+  if (!cache[kind]) {
+    const items = await api(`api/${kind}`);
+    items.sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
+    cache[kind] = items;
+  }
+  return cache[kind];
+}
+
 /* ---------------------------------------------------------------- player */
 const player = {
   queue: [],            // {id, title, sub, duration, mime}
