@@ -92,6 +92,7 @@
 # include <shobjidl.h>
 #endif
 #include <vlc_modules.h>
+#include <vlc_interface.h>
 
 static struct {
     const char iso[6];
