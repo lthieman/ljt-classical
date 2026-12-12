@@ -376,8 +376,22 @@ out:
     return ret;
 }
 
+/* Chooses the thumbnail to serve among the sizes a library item has. */
+static const char *ThumbMrl(const vlc_ml_thumbnail_t *t, bool small)
+{
+    const vlc_ml_thumbnail_t *pick = &t[small ? VLC_ML_THUMBNAIL_SMALL : VLC_ML_THUMBNAIL_BANNER];
+    if (pick->i_status != VLC_ML_THUMBNAIL_STATUS_AVAILABLE)
+        pick = &t[small ? VLC_ML_THUMBNAIL_BANNER : VLC_ML_THUMBNAIL_SMALL];
+    return pick->i_status == VLC_ML_THUMBNAIL_STATUS_AVAILABLE ? pick->psz_mrl : NULL;
+}
+
+static bool HasThumb(const vlc_ml_thumbnail_t *t)
+{
+    return ThumbMrl(t, true) != NULL;
+}
+
 /* Maps a media-library track id to the path of its main file. */
-static char *TrackPath(intf_thread_t *intf, int64_t id, bool thumbnail, bool small)
+static char *TrackPath(intf_thread_t *intf, int64_t id)
 {
     vlc_medialibrary_t *ml = vlc_ml_instance_get(intf);
     if (ml == NULL)
@@ -386,37 +400,91 @@ static char *TrackPath(intf_thread_t *intf, int64_t id, bool thumbnail, bool sma
     if (m == NULL)
         return NULL;
 
-    char *path = NULL;
     const char *mrl = NULL;
-    if (thumbnail)
-    {
-        vlc_ml_thumbnail_t *t = &m->thumbnails[small ? VLC_ML_THUMBNAIL_SMALL
-                                                     : VLC_ML_THUMBNAIL_BANNER];
-        if (t->i_status != VLC_ML_THUMBNAIL_STATUS_AVAILABLE)
-            t = &m->thumbnails[small ? VLC_ML_THUMBNAIL_BANNER
-                                     : VLC_ML_THUMBNAIL_SMALL];
-        if (t->i_status == VLC_ML_THUMBNAIL_STATUS_AVAILABLE)
-            mrl = t->psz_mrl;
-    }
-    else if (m->i_type == VLC_ML_MEDIA_TYPE_AUDIO && m->p_files != NULL)
-    {
+    if (m->i_type == VLC_ML_MEDIA_TYPE_AUDIO && m->p_files != NULL)
         for (size_t i = 0; i < m->p_files->i_nb_items; i++)
             if (m->p_files->p_items[i].i_type == VLC_ML_FILE_TYPE_MAIN)
             {
                 mrl = m->p_files->p_items[i].psz_mrl;
                 break;
             }
-    }
+    char *path = NULL;
     if (mrl != NULL && !strncasecmp(mrl, "file://", 7))
         path = vlc_uri2path(mrl);
     vlc_ml_release(m);
     return path;
 }
 
+/* Maps an artwork request ("track", "album", "artist", "genre" or
+ * "playlist" and an id) to the path of the image file. */
+static char *ArtPath(intf_thread_t *intf, const char *kind, int64_t id, bool small)
+{
+    vlc_medialibrary_t *ml = vlc_ml_instance_get(intf);
+    if (ml == NULL)
+        return NULL;
+
+    char *mrl = NULL;
+    if (!strcmp(kind, "track"))
+    {
+        vlc_ml_media_t *m = vlc_ml_get_media(ml, id);
+        if (m != NULL)
+        {
+            const char *t = ThumbMrl(m->thumbnails, small);
+            mrl = t ? strdup(t) : NULL;
+            vlc_ml_release(m);
+        }
+    }
+    else if (!strcmp(kind, "album"))
+    {
+        vlc_ml_album_t *x = vlc_ml_get_album(ml, id);
+        if (x != NULL)
+        {
+            const char *t = ThumbMrl(x->thumbnails, small);
+            mrl = t ? strdup(t) : NULL;
+            vlc_ml_release(x);
+        }
+    }
+    else if (!strcmp(kind, "artist"))
+    {
+        vlc_ml_artist_t *x = vlc_ml_get_artist(ml, id);
+        if (x != NULL)
+        {
+            const char *t = ThumbMrl(x->thumbnails, small);
+            mrl = t ? strdup(t) : NULL;
+            vlc_ml_release(x);
+        }
+    }
+    else if (!strcmp(kind, "genre"))
+    {
+        vlc_ml_genre_t *x = vlc_ml_get_genre(ml, id);
+        if (x != NULL)
+        {
+            const char *t = ThumbMrl(x->thumbnails, small);
+            mrl = t ? strdup(t) : NULL;
+            vlc_ml_release(x);
+        }
+    }
+    else if (!strcmp(kind, "playlist"))
+    {
+        vlc_ml_playlist_t *x = vlc_ml_get_playlist(ml, id);
+        if (x != NULL)
+        {
+            mrl = x->psz_artwork_mrl && x->psz_artwork_mrl[0] ? strdup(x->psz_artwork_mrl) : NULL;
+            vlc_ml_release(x);
+        }
+    }
+
+    char *path = NULL;
+    if (mrl != NULL && !strncasecmp(mrl, "file://", 7))
+        path = vlc_uri2path(mrl);
+    free(mrl);
+    return path;
+}
+
 static int ServeMedia(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
                       int64_t id)
 {
-    char *path = TrackPath(intf, id, false, false);
+    char *path = TrackPath(intf, id);
     if (path == NULL)
         return SendError(tls, rq, 404, "Not Found", NULL);
     const char *mime = MimeOf(path);
@@ -430,9 +498,9 @@ static int ServeMedia(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
 }
 
 static int ServeArt(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
-                    int64_t id, bool small)
+                    const char *kind, int64_t id, bool small)
 {
-    char *path = TrackPath(intf, id, true, small);
+    char *path = ArtPath(intf, kind, id, small);
     if (path == NULL)
         return SendError(tls, rq, 404, "Not Found", NULL);
     const char *mime = MimeOf(path);
@@ -537,7 +605,46 @@ static void JsonNamed(struct vlc_memstream *ms, bool first, int64_t id,
     vlc_memstream_printf(ms, ",\"tracks\":%zu", nb);
 }
 
-static void JsonTrack(struct vlc_memstream *ms, bool first, const vlc_ml_media_t *m)
+/* Artist names of tracks, looked up once per artist for a response. */
+#define NAME_CACHE 64
+typedef struct
+{
+    int64_t id[NAME_CACHE];
+    char *name[NAME_CACHE];
+    unsigned n;
+    vlc_medialibrary_t *ml;
+} namecache_t;
+
+static const char *ArtistName(namecache_t *c, int64_t id)
+{
+    if (id <= 0)
+        return NULL;
+    for (unsigned i = 0; i < c->n; i++)
+        if (c->id[i] == id)
+            return c->name[i];
+    if (c->n == NAME_CACHE)
+        return NULL;
+    vlc_ml_artist_t *a = vlc_ml_get_artist(c->ml, id);
+    char *name = NULL;
+    if (a != NULL)
+    {
+        if (a->psz_name != NULL)
+            name = strdup(a->psz_name);
+        vlc_ml_release(a);
+    }
+    c->id[c->n] = id;
+    c->name[c->n++] = name;     /* NULL is remembered too: no second lookup */
+    return name;
+}
+
+static void NameCacheClear(namecache_t *c)
+{
+    for (unsigned i = 0; i < c->n; i++)
+        free(c->name[i]);
+}
+
+static void JsonTrack(struct vlc_memstream *ms, bool first,
+                      const vlc_ml_media_t *m, namecache_t *names)
 {
     const char *mime = NULL;
     if (m->p_files != NULL)
@@ -548,10 +655,7 @@ static void JsonTrack(struct vlc_memstream *ms, bool first, const vlc_ml_media_t
                 break;
             }
     bool playable = m->i_type == VLC_ML_MEDIA_TYPE_AUDIO && IsAudioMime(mime);
-    bool art = m->thumbnails[VLC_ML_THUMBNAIL_SMALL].i_status
-                    == VLC_ML_THUMBNAIL_STATUS_AVAILABLE
-            || m->thumbnails[VLC_ML_THUMBNAIL_BANNER].i_status
-                    == VLC_ML_THUMBNAIL_STATUS_AVAILABLE;
+    bool is_album_track = m->i_subtype == VLC_ML_MEDIA_SUBTYPE_ALBUMTRACK;
 
     vlc_memstream_printf(ms, "%s{\"id\":%" PRId64 ",\"title\":", first ? "" : ",", m->i_id);
     JsonString(ms, m->psz_title);
@@ -559,15 +663,23 @@ static void JsonTrack(struct vlc_memstream *ms, bool first, const vlc_ml_media_t
                          ",\"movement\":%u,\"movementName\":",
                          m->i_duration, m->i_work_id, (unsigned)m->i_movement_nb);
     JsonString(ms, m->psz_movement_name);
-    vlc_memstream_printf(ms, ",\"track\":%d,\"mime\":",
-                         m->i_subtype == VLC_ML_MEDIA_SUBTYPE_ALBUMTRACK
-                             ? m->album_track.i_track_nb : 0);
+    vlc_memstream_printf(ms, ",\"track\":%d,\"disc\":%d,\"albumId\":%" PRId64 ",\"artist\":",
+                         is_album_track ? m->album_track.i_track_nb : 0,
+                         is_album_track ? m->album_track.i_disc_nb : 0,
+                         is_album_track ? m->album_track.i_album_id : (int64_t)0);
+    const char *artist = is_album_track ? ArtistName(names, m->album_track.i_artist_id) : NULL;
+    if (artist != NULL)
+        JsonString(ms, artist);
+    else
+        vlc_memstream_puts(ms, "null");
+    vlc_memstream_puts(ms, ",\"mime\":");
     if (mime != NULL)
         JsonString(ms, mime);
     else
         vlc_memstream_puts(ms, "null");
     vlc_memstream_printf(ms, ",\"playable\":%s,\"art\":%s}",
-                         playable ? "true" : "false", art ? "true" : "false");
+                         playable ? "true" : "false",
+                         HasThumb(m->thumbnails) ? "true" : "false");
 }
 
 static int SendJson(vlc_tls_t *tls, const request_t *rq, struct vlc_memstream *ms)
@@ -580,19 +692,88 @@ static int SendJson(vlc_tls_t *tls, const request_t *rq, struct vlc_memstream *m
     return ret;
 }
 
+/* Query string: q=<search>, limit=<n>, offset=<n>. */
+static bool QueryValue(const char *query, const char *key, char *out, size_t size)
+{
+    size_t kl = strlen(key);
+    for (const char *p = query; p != NULL && *p; )
+    {
+        const char *amp = strchr(p, '&');
+        size_t len = amp != NULL ? (size_t)(amp - p) : strlen(p);
+        if (len > kl && !strncmp(p, key, kl) && p[kl] == '=')
+        {
+            size_t vl = len - kl - 1;
+            if (vl >= size)
+                vl = size - 1;
+            memcpy(out, p + kl + 1, vl);
+            out[vl] = '\0';
+            for (char *c = out; *c; c++)
+                if (*c == '+')
+                    *c = ' ';
+            if (vlc_uri_decode(out) == NULL)
+                out[0] = '\0';
+            for (unsigned char *c = (unsigned char *)out; *c; c++)
+                if (*c < 0x20)
+                    *c = ' ';
+            return true;
+        }
+        p = amp != NULL ? amp + 1 : NULL;
+    }
+    return false;
+}
+
+static unsigned QueryNumber(const char *query, const char *key, unsigned def, unsigned max)
+{
+    char v[16];
+    if (!QueryValue(query, key, v, sizeof (v)) || v[0] == '\0')
+        return def;
+    char *end;
+    unsigned long n = strtoul(v, &end, 10);
+    if (*end != '\0')
+        return def;
+    return n > max ? max : (unsigned)n;
+}
+
+static void JsonAlbum(struct vlc_memstream *ms, bool first, const vlc_ml_album_t *a)
+{
+    vlc_memstream_printf(ms, "%s{\"id\":%" PRId64 ",\"title\":", first ? "" : ",", a->i_id);
+    JsonString(ms, a->psz_title);
+    vlc_memstream_puts(ms, ",\"artist\":");
+    JsonString(ms, a->psz_artist);
+    vlc_memstream_printf(ms, ",\"artistId\":%" PRId64 ",\"year\":%u,\"tracks\":%u,"
+                         "\"duration\":%" PRId64 ",\"art\":%s}",
+                         a->i_artist_id, a->i_year, (unsigned)a->i_nb_present_tracks,
+                         a->i_duration, HasThumb(a->thumbnails) ? "true" : "false");
+}
+
+static void JsonTracks(struct vlc_memstream *ms, const vlc_ml_media_list_t *l,
+                       namecache_t *names)
+{
+    for (size_t i = 0; i < l->i_nb_items; i++)
+        JsonTrack(ms, i == 0, &l->p_items[i], names);
+}
+
 static int ApiLists(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
-                    const char *kind, const char *sub, int64_t id, bool has_id)
+                    const char *kind, const char *sub, int64_t id, bool has_id,
+                    const char *query)
 {
     vlc_medialibrary_t *ml = vlc_ml_instance_get(intf);
     if (ml == NULL)
         return SendError(tls, rq, 503, "Media library not available", NULL);
 
     vlc_ml_query_params_t params = vlc_ml_query_params_create();
+    char pattern[128] = "";
+    if (query != NULL && QueryValue(query, "q", pattern, sizeof (pattern)) && pattern[0])
+        params.psz_pattern = pattern;
+
+    namecache_t names = { .n = 0, .ml = ml };
     struct vlc_memstream ms;
     if (vlc_memstream_open(&ms))
         return SendError(tls, rq, 500, "Internal Server Error", NULL);
     vlc_memstream_puts(&ms, "{\"items\":[");
     bool first = true;
+    bool paged = false;
+    size_t total = 0;
 
     if (!has_id && !strcmp(kind, "composers"))
     {
@@ -632,6 +813,74 @@ static int ApiLists(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
         }
         vlc_ml_ensemble_list_release(l);
     }
+    else if (!has_id && !strcmp(kind, "albums"))
+    {
+        params.i_sort = VLC_ML_SORTING_ALPHA;
+        vlc_ml_album_list_t *l = vlc_ml_list_albums(ml, &params);
+        if (l == NULL) goto fail;
+        for (size_t i = 0; i < l->i_nb_items; i++, first = false)
+            JsonAlbum(&ms, first, &l->p_items[i]);
+        vlc_ml_album_list_release(l);
+    }
+    else if (!has_id && !strcmp(kind, "artists"))
+    {
+        params.i_sort = VLC_ML_SORTING_ALPHA;
+        vlc_ml_artist_list_t *l = vlc_ml_list_artists(ml, &params, false);
+        if (l == NULL) goto fail;
+        for (size_t i = 0; i < l->i_nb_items; i++, first = false)
+        {
+            const vlc_ml_artist_t *a = &l->p_items[i];
+            JsonNamed(&ms, first, a->i_id, a->psz_name, a->i_nb_present_tracks);
+            vlc_memstream_printf(&ms, ",\"albums\":%u,\"art\":%s}", a->i_nb_album,
+                                 HasThumb(a->thumbnails) ? "true" : "false");
+        }
+        vlc_ml_artist_list_release(l);
+    }
+    else if (!has_id && !strcmp(kind, "genres"))
+    {
+        params.i_sort = VLC_ML_SORTING_ALPHA;
+        vlc_ml_genre_list_t *l = vlc_ml_list_genres(ml, &params);
+        if (l == NULL) goto fail;
+        for (size_t i = 0; i < l->i_nb_items; i++, first = false)
+        {
+            const vlc_ml_genre_t *g = &l->p_items[i];
+            JsonNamed(&ms, first, g->i_id, g->psz_name, g->i_nb_tracks);
+            vlc_memstream_printf(&ms, ",\"art\":%s}", HasThumb(g->thumbnails) ? "true" : "false");
+        }
+        vlc_ml_genre_list_release(l);
+    }
+    else if (!has_id && !strcmp(kind, "playlists"))
+    {
+        params.i_sort = VLC_ML_SORTING_ALPHA;
+        vlc_ml_playlist_list_t *l = vlc_ml_list_playlists(ml, &params, VLC_ML_PLAYLIST_TYPE_AUDIO);
+        if (l == NULL) goto fail;
+        for (size_t i = 0; i < l->i_nb_items; i++, first = false)
+        {
+            const vlc_ml_playlist_t *p = &l->p_items[i];
+            JsonNamed(&ms, first, p->i_id, p->psz_name, p->i_nb_audio);
+            vlc_memstream_printf(&ms, ",\"art\":%s}",
+                                 p->psz_artwork_mrl && p->psz_artwork_mrl[0] ? "true" : "false");
+        }
+        vlc_ml_playlist_list_release(l);
+    }
+    else if (!has_id && !strcmp(kind, "tracks"))
+    {
+        /* Every audio track: paged, and sorted by title. */
+        paged = true;
+        params.i_sort = VLC_ML_SORTING_ALPHA;
+        params.i_nbResults = QueryNumber(query, "limit", 100, 500);
+        if (params.i_nbResults == 0)
+            params.i_nbResults = 100;
+        params.i_offset = QueryNumber(query, "offset", 0, 10000000);
+        vlc_ml_query_params_t all = params;
+        all.i_nbResults = 0;
+        all.i_offset = 0;
+        total = vlc_ml_count_audio_media(ml, &all);
+        vlc_ml_media_list_t *l = vlc_ml_list_audio_media(ml, &params);
+        if (l == NULL) goto fail;
+        JsonTracks(&ms, l, &names);
+        vlc_ml_release(l);
+    }
     else if (has_id && !strcmp(kind, "composers") && sub && !strcmp(sub, "works"))
     {
         vlc_ml_work_list_t *l = vlc_ml_list_composer_works(ml, &params, id);
@@ -649,31 +898,61 @@ static int ApiLists(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
         }
         vlc_ml_work_list_release(l);
     }
-    else if (has_id && sub && !strcmp(sub, "tracks"))
+    else if (has_id && sub && !strcmp(kind, "artists") && !strcmp(sub, "albums"))
     {
-        int parent;
-        if (!strcmp(kind, "works"))           parent = VLC_ML_PARENT_WORK;
-        else if (!strcmp(kind, "conductors")) parent = VLC_ML_PARENT_CONDUCTOR;
-        else if (!strcmp(kind, "ensembles"))  parent = VLC_ML_PARENT_ENSEMBLE;
-        else if (!strcmp(kind, "composers"))  parent = VLC_ML_PARENT_COMPOSER_NO_WORK;
-        else goto notfound;
-        vlc_ml_media_list_t *l = vlc_ml_list_media_of(ml, &params, parent, id);
+        vlc_ml_album_list_t *l = vlc_ml_list_artist_albums(ml, &params, id);
         if (l == NULL) goto fail;
         for (size_t i = 0; i < l->i_nb_items; i++, first = false)
-            JsonTrack(&ms, first, &l->p_items[i]);
+            JsonAlbum(&ms, first, &l->p_items[i]);
+        vlc_ml_album_list_release(l);
+    }
+    else if (has_id && sub && !strcmp(kind, "genres") && !strcmp(sub, "albums"))
+    {
+        vlc_ml_album_list_t *l = vlc_ml_list_genre_albums(ml, &params, id);
+        if (l == NULL) goto fail;
+        for (size_t i = 0; i < l->i_nb_items; i++, first = false)
+            JsonAlbum(&ms, first, &l->p_items[i]);
+        vlc_ml_album_list_release(l);
+    }
+    else if (has_id && sub && !strcmp(sub, "tracks"))
+    {
+        vlc_ml_media_list_t *l;
+        if (!strcmp(kind, "playlists"))
+            l = vlc_ml_list_playlist_media(ml, &params, id);
+        else
+        {
+            int parent;
+            if (!strcmp(kind, "works"))           parent = VLC_ML_PARENT_WORK;
+            else if (!strcmp(kind, "conductors")) parent = VLC_ML_PARENT_CONDUCTOR;
+            else if (!strcmp(kind, "ensembles"))  parent = VLC_ML_PARENT_ENSEMBLE;
+            else if (!strcmp(kind, "composers"))  parent = VLC_ML_PARENT_COMPOSER_NO_WORK;
+            else if (!strcmp(kind, "albums"))     parent = VLC_ML_PARENT_ALBUM;
+            else if (!strcmp(kind, "artists"))    parent = VLC_ML_PARENT_ARTIST;
+            else if (!strcmp(kind, "genres"))     parent = VLC_ML_PARENT_GENRE;
+            else goto notfound;
+            l = vlc_ml_list_media_of(ml, &params, parent, id);
+        }
+        if (l == NULL) goto fail;
+        JsonTracks(&ms, l, &names);
         vlc_ml_release(l);
     }
     else
         goto notfound;
 
-    vlc_memstream_puts(&ms, "]}");
+    vlc_memstream_puts(&ms, "]");
+    if (paged)
+        vlc_memstream_printf(&ms, ",\"total\":%zu,\"offset\":%u", total, params.i_offset);
+    vlc_memstream_puts(&ms, "}");
+    NameCacheClear(&names);
     return SendJson(tls, rq, &ms);
 
 fail:
+    NameCacheClear(&names);
     if (vlc_memstream_close(&ms) == 0)
         free(ms.ptr);
     return SendError(tls, rq, 500, "Internal Server Error", NULL);
 notfound:
+    NameCacheClear(&names);
     if (vlc_memstream_close(&ms) == 0)
         free(ms.ptr);
     return SendError(tls, rq, 404, "Not Found", NULL);
@@ -714,16 +993,31 @@ static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
         return SendBody(tls, rq, 200, "OK", "application/json", body, n, NULL, true);
     }
 
-    if (!strncmp(target, "/media/", 7) || !strncmp(target, "/art/", 5))
+    if (!strncmp(target, "/media/", 7))
     {
-        bool art = target[1] == 'a';
         int64_t id;
-        if (!ParseId(target + (art ? 5 : 7), &id))
+        if (!ParseId(target + 7, &id))
             return SendError(tls, rq, 404, "Not Found", NULL);
-        if (art)
-            return ServeArt(intf, tls, rq, id,
-                            query != NULL && strstr(query, "size=small") != NULL);
         return ServeMedia(intf, tls, rq, id);
+    }
+
+    if (!strncmp(target, "/art/", 5))
+    {
+        /* /art/<track id> or /art/<track|album|artist|genre|playlist>/<id> */
+        const char *kind = "track";
+        char *idstr = target + 5;
+        char *slash = strchr(idstr, '/');
+        if (slash != NULL)
+        {
+            *slash = '\0';
+            kind = idstr;
+            idstr = slash + 1;
+        }
+        int64_t id;
+        if (!ParseId(idstr, &id))
+            return SendError(tls, rq, 404, "Not Found", NULL);
+        return ServeArt(intf, tls, rq, kind, id,
+                        query != NULL && strstr(query, "size=small") != NULL);
     }
 
     if (!strncmp(target, "/api/", 5))
@@ -748,7 +1042,7 @@ static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
         bool has_id = idstr != NULL;
         if (has_id && !ParseId(idstr, &id))
             return SendError(tls, rq, 404, "Not Found", NULL);
-        return ApiLists(intf, tls, rq, kind, sub, id, has_id);
+        return ApiLists(intf, tls, rq, kind, sub, id, has_id, query);
     }
 
     return ServeStatic(intf, tls, rq, target);
