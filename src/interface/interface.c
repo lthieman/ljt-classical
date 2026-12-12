@@ -92,7 +92,7 @@ int intf_Create( libvlc_int_t *libvlc, const char *chain )
     }
     val.psz_string = (char *)"telnet,none";
     var_Change( p_intf, "intf-add", VLC_VAR_ADDCHOICE, val, _("Telnet") );
-    val.psz_string = (char *)"http,none";
+    val.psz_string = (char *)"ljtweb,none";
     var_Change( p_intf, "intf-add", VLC_VAR_ADDCHOICE, val, _("Web") );
 #ifdef ENABLE_UPNP_SERVER
     val.psz_string = (char *)"upnp,none";
