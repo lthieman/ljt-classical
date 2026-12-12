@@ -11,8 +11,6 @@ vim:syntax=lua
 ]]?>
 <script type="text/javascript">
 //<![CDATA[
-	var classical_current = null;   // {composer: id} or {work: id}: what the tracks buttons act on
-
 	function classicalQuery(args, done) {
 		$.ajax({
 			url: 'requests/classical.json',
@@ -30,26 +28,20 @@ vim:syntax=lua
 		$('#classical_works').empty().append($('<p/>').text(text));
 	}
 
-	function classicalFormatTime(ms) {
-		var s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
-		s = s % 60;
-		return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;
-	}
-
 	// Play (replace the queue) or enqueue every track of a work, or of a composer's tracks without a work.
 	function classicalSend(args, replace) {
 		classicalQuery($.extend({q: 'tracks'}, args), function (tracks) {
-			var chain = $.Deferred().resolve();
-			function cmd(data) {
-				chain = chain.then(function () {
-					return $.ajax({url: 'requests/status.xml', data: data});
-				});
-			}
-			if (replace) { cmd({command: 'pl_empty'}); }
+			// jQuery 1.6 can't chain promises: send the commands one after the other by hand
+			var cmds = [];
+			if (replace) { cmds.push({command: 'pl_empty'}); }
 			$.each(tracks, function (i, t) {
-				cmd({command: (replace && i == 0) ? 'in_play' : 'in_enqueue', input: t.mrl});
+				cmds.push({command: (replace && i == 0) ? 'in_play' : 'in_enqueue', input: t.mrl});
 			});
-			chain.always(function () { setTimeout(function () { updatePlayList(true); }, 500); });
+			function next() {
+				if (!cmds.length) { setTimeout(function () { updatePlayList(true); }, 500); return; }
+				$.ajax({url: 'requests/status.xml', data: cmds.shift(), complete: next});
+			}
+			next();
 		});
 	}
 

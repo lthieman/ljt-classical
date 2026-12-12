@@ -46,7 +46,7 @@ local function run()
         return vlc.ml.ensembles()
     elseif q == "works" then
         local id = id_arg("id")
-        if not id then error("missing id") end
+        if not id then error("missing id", 0) end
         local works = vlc.ml.composer_works(id)
         for _, w in ipairs(works) do
             w.categoryName = categories[w.category] or "Other"
@@ -60,7 +60,7 @@ local function run()
         elseif composer then
             tracks = vlc.ml.composer_no_work_tracks(composer)
         else
-            error("missing work or composer")
+            error("missing work or composer", 0)
         end
         local out = {}
         for _, t in ipairs(tracks) do
@@ -68,7 +68,7 @@ local function run()
         end
         return out
     end
-    error("unknown query")
+    error("unknown query", 0)
 end
 
 local ok, items = pcall(run)
