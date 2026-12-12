@@ -190,6 +190,16 @@ nobase_doc_DATA = \
 	$(NULL)
 
 nobase_dist_pkgdata_DATA += \
+	ljtweb/index.html \
+	ljtweb/style.css \
+	ljtweb/app.js \
+	ljtweb/manifest.webmanifest \
+	ljtweb/favicon.png \
+	ljtweb/icon-128.png \
+	ljtweb/icon-256.png \
+	$(NULL)
+
+nobase_dist_pkgdata_DATA += \
 	lua/http/view.html \
 	lua/http/mobile.html \
 	lua/http/dialogs/create_stream.html \

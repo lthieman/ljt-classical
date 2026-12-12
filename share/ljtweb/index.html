@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>LJT-Classical</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icon-128.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <button id="back" class="icon" aria-label="Back" hidden></button>
+    <h1 id="title">LJT-Classical</h1>
+    <button id="queue-open" class="icon" aria-label="Queue"></button>
+  </header>
+  <nav id="tabs" role="tablist"></nav>
+  <main id="view" tabindex="-1"></main>
+</div>
+
+<div id="mini" hidden>
+  <button id="mini-open" aria-label="Open player">
+    <img id="mini-art" alt="">
+    <span class="meta"><span id="mini-title"></span><span id="mini-sub"></span></span>
+  </button>
+  <button id="mini-play" class="icon" aria-label="Play"></button>
+  <div id="mini-progress"><div></div></div>
+</div>
+
+<section id="player" class="sheet" hidden aria-label="Now playing">
+  <header><button id="player-close" class="icon" aria-label="Close"></button><h2>Now playing</h2><button id="player-queue" class="icon" aria-label="Queue"></button></header>
+  <div class="body">
+    <img id="player-art" alt="">
+    <div class="info"><div id="player-title"></div><div id="player-sub"></div></div>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek">
+    <div class="times"><span id="t-cur">0:00</span><span id="t-dur">0:00</span></div>
+    <div class="controls">
+      <button id="repeat" class="icon" aria-label="Repeat"></button>
+      <button id="prev" class="icon big" aria-label="Previous"></button>
+      <button id="play" class="icon huge" aria-label="Play"></button>
+      <button id="next" class="icon big" aria-label="Next"></button>
+      <span class="spacer"></span>
+    </div>
+  </div>
+</section>
+
+<section id="queue" class="sheet" hidden aria-label="Queue">
+  <header><button id="queue-close" class="icon" aria-label="Close"></button><h2>Queue</h2><button id="queue-clear" class="text">Clear</button></header>
+  <div class="body"><ol id="queue-list"></ol><p id="queue-empty">The queue is empty.</p></div>
+</section>
+
+<div id="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
