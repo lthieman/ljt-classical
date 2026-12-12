@@ -48,6 +48,7 @@
 #endif
 
 #include <assert.h>
+#include <stdarg.h>
 #include <errno.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -102,6 +103,8 @@ struct session
 struct intf_sys_t
 {
     vlc_thread_t thread;
+    bool running;               /* listening (thread started) */
+    vlc_mutex_t control;        /* serialises start / stop requests */
     int *fds;
     char *password;
     char *root;                 /* directory of the web app, may not exist */
@@ -1486,40 +1489,111 @@ static int *ListenOnAll(vlc_object_t *obj, const char *list, unsigned port)
     return count > 0 ? all : (free(all), NULL);
 }
 
-static int Open(vlc_object_t *obj)
+/* Status for whoever shows it (the Preferences page): "running|<hosts>|<port>",
+ * "stopped" or "error|<reason>", in the "ljtweb-status" variable of libvlc. */
+static void SetStatus(intf_thread_t *intf, const char *fmt, ...)
 {
-    intf_thread_t *intf = (intf_thread_t *)obj;
+    char text[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(text, sizeof (text), fmt, ap);
+    va_end(ap);
+    var_SetString(vlc_object_instance(intf), "ljtweb-status", text);
+}
+
+/* Reads the settings and starts listening. Needs sys->control (or exclusive
+ * access, as in Open). */
+static int StartListening(intf_thread_t *intf)
+{
+    intf_sys_t *sys = intf->p_sys;
+    if (sys->running)
+        return VLC_SUCCESS;
 
     char *password = var_InheritString(intf, "ljtweb-password");
     if (password == NULL || password[0] == '\0')
     {
         free(password);
         msg_Err(intf, "the web server needs a password (--ljtweb-password)");
+        SetStatus(intf, "error|a password is required");
         return VLC_EGENERIC;
-    }
-
-    intf_sys_t *sys = malloc(sizeof (*sys));
-    if (sys == NULL)
-    {
-        free(password);
-        return VLC_ENOMEM;
     }
 
     char *host = var_InheritString(intf, "ljtweb-host");
     unsigned port = var_InheritInteger(intf, "ljtweb-port");
-    sys->fds = ListenOnAll(obj, host, port);
-    if (sys->fds == NULL)
+    int *fds = ListenOnAll(VLC_OBJECT(intf), host, port);
+    if (fds == NULL)
     {
         msg_Err(intf, "cannot listen on %s port %u",
                 host != NULL ? host : "127.0.0.1", port);
+        SetStatus(intf, "error|cannot listen on %s port %u",
+                  host != NULL ? host : "127.0.0.1", port);
         free(host);
         free(password);
-        free(sys);
         return VLC_EGENERIC;
     }
-    free(host);
 
+    free(sys->password);
     sys->password = password;
+    sys->fds = fds;
+    memset(sys->sessions, 0, sizeof (sys->sessions));   /* new password: sign everybody out */
+    if (vlc_clone(&sys->thread, AcceptThread, intf))
+    {
+        net_ListenClose(sys->fds);
+        sys->fds = NULL;
+        SetStatus(intf, "error|cannot start a thread");
+        free(host);
+        return VLC_EGENERIC;
+    }
+    sys->running = true;
+    SetStatus(intf, "running|%s|%u", host != NULL && host[0] ? host : "127.0.0.1", port);
+    free(host);
+    return VLC_SUCCESS;
+}
+
+static void StopListening(intf_thread_t *intf)
+{
+    intf_sys_t *sys = intf->p_sys;
+    if (!sys->running)
+        return;
+    vlc_cancel(sys->thread);
+    vlc_join(sys->thread, NULL);
+    ReapConns(sys, true);
+    net_ListenClose(sys->fds);
+    sys->fds = NULL;
+    sys->running = false;
+    msg_Info(intf, "LJT-Classical web server stopped");
+    SetStatus(intf, "stopped");
+}
+
+/* "ljtweb-control" on libvlc: "start" (also restarts with the current
+ * settings), or "stop". Set by the Preferences page. */
+static int ControlChanged(vlc_object_t *obj, const char *name, vlc_value_t old,
+                          vlc_value_t cur, void *data)
+{
+    intf_thread_t *intf = data;
+    intf_sys_t *sys = intf->p_sys;
+    (void) obj; (void) name; (void) old;
+
+    vlc_mutex_lock(&sys->control);
+    if (cur.psz_string != NULL && !strcmp(cur.psz_string, "start"))
+    {
+        StopListening(intf);
+        StartListening(intf);
+    }
+    else if (cur.psz_string != NULL && !strcmp(cur.psz_string, "stop"))
+        StopListening(intf);
+    vlc_mutex_unlock(&sys->control);
+    return VLC_SUCCESS;
+}
+
+static int Open(vlc_object_t *obj)
+{
+    intf_thread_t *intf = (intf_thread_t *)obj;
+
+    intf_sys_t *sys = calloc(1, sizeof (*sys));
+    if (sys == NULL)
+        return VLC_ENOMEM;
+
     sys->root = var_InheritString(intf, "ljtweb-root");
     if (sys->root == NULL || sys->root[0] == '\0')
     {
@@ -1527,18 +1601,21 @@ static int Open(vlc_object_t *obj)
         sys->root = config_GetSysPath(VLC_PKG_DATA_DIR, "ljtweb");
     }
     vlc_mutex_init(&sys->lock);
-    sys->conns = NULL;
-    sys->nconns = 0;
+    vlc_mutex_init(&sys->control);
     intf->p_sys = sys;
 
-    if (vlc_clone(&sys->thread, AcceptThread, intf))
+    libvlc_int_t *libvlc = vlc_object_instance(intf);
+    var_Create(libvlc, "ljtweb-status", VLC_VAR_STRING);
+    var_Create(libvlc, "ljtweb-control", VLC_VAR_STRING);
+
+    if (StartListening(intf))
     {
-        net_ListenClose(sys->fds);
         free(sys->root);
         free(sys->password);
         free(sys);
         return VLC_EGENERIC;
     }
+    var_AddCallback(libvlc, "ljtweb-control", ControlChanged, intf);
     return VLC_SUCCESS;
 }
 
@@ -1547,10 +1624,10 @@ static void Close(vlc_object_t *obj)
     intf_thread_t *intf = (intf_thread_t *)obj;
     intf_sys_t *sys = intf->p_sys;
 
-    vlc_cancel(sys->thread);
-    vlc_join(sys->thread, NULL);
-    ReapConns(sys, true);
-    net_ListenClose(sys->fds);
+    var_DelCallback(vlc_object_instance(intf), "ljtweb-control", ControlChanged, intf);
+    vlc_mutex_lock(&sys->control);
+    StopListening(intf);
+    vlc_mutex_unlock(&sys->control);
     free(sys->root);
     free(sys->password);
     free(sys);

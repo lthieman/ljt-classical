@@ -1196,12 +1196,9 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
 
             auto refresh = [&ui, checkedHosts]() {
                 const QStringList hosts = checkedHosts();
-                const bool on = ui.enableCheckBox->isChecked();
-                ui.hostList->setEnabled( on );
-                ui.portSpinBox->setEnabled( on );
-                ui.passwordLineEdit->setEnabled( on );
-                ui.showPasswordButton->setEnabled( on );
-                ui.generatePasswordButton->setEnabled( on );
+                /* the buttons start the server whatever the checkbox says, so the
+                 * settings are always editable and always checked */
+                const bool on = true;
 
                 QStringList urls;
                 for( const QString &h : hosts )
@@ -1231,6 +1228,57 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
             connect( ui.hostList, &QListWidget::itemChanged, this, refresh );
             connect( ui.portSpinBox, QOverload<int>::of( &QSpinBox::valueChanged ), this, refresh );
             connect( ui.passwordLineEdit, &QLineEdit::textChanged, this, refresh );
+
+            /* Start / restart / stop the running app's server without restarting the app. */
+            auto serverStatus = [this, &ui]() {
+                libvlc_int_t *libvlc = vlc_object_instance( p_intf );
+                QString text;
+                bool running = false;
+                if( var_Type( libvlc, "ljtweb-status" ) != 0 )
+                {
+                    char *st = var_GetString( libvlc, "ljtweb-status" );
+                    const QStringList f = QString::fromUtf8( st ? st : "" ).split( '|' );
+                    free( st );
+                    if( f.value( 0 ) == "running" )
+                    {
+                        running = true;
+                        text = qtr("The web server is running on port %1, listening on %2.")
+                                   .arg( f.value( 2 ), f.value( 1 ).replace( ',', ", " ) );
+                    }
+                    else if( f.value( 0 ) == "error" )
+                        text = qtr("The web server could not start: %1.").arg( f.value( 1 ) );
+                    else
+                        text = qtr("The web server is not running.");
+                }
+                else
+                    text = qtr("The web server is not running.");
+                ui.statusLabel->setText( text );
+                ui.startButton->setText( running ? qtr("Restart with these settings") : qtr("Start web server") );
+                ui.stopButton->setEnabled( running );
+            };
+            connect( ui.startButton, &QPushButton::clicked, this,
+                [this, &ui, serverStatus, checkedHosts]() {
+                    if( ui.passwordLineEdit->text().isEmpty() || checkedHosts().isEmpty() )
+                    {
+                        ui.warningLabel->setText( ui.passwordLineEdit->text().isEmpty()
+                            ? qtr("Enter a password: the server will not start without one.")
+                            : qtr("Tick at least one address to listen on.") );
+                        return;
+                    }
+                    apply();    /* the settings, so the server reads them */
+                    libvlc_int_t *libvlc = vlc_object_instance( p_intf );
+                    if( var_Type( libvlc, "ljtweb-control" ) == 0 )
+                        intf_Create( libvlc, "ljtweb" );
+                    else
+                        var_SetString( libvlc, "ljtweb-control", "start" );
+                    serverStatus();
+                } );
+            connect( ui.stopButton, &QPushButton::clicked, this,
+                [this, serverStatus]() {
+                    var_SetString( vlc_object_instance( p_intf ), "ljtweb-control", "stop" );
+                    serverStatus();
+                } );
+            serverStatus();
 
             connect( ui.showPasswordButton, &QPushButton::toggled, this,
                 [&ui]( bool show ) {

@@ -87,13 +87,38 @@
         <property name="wordWrap"><bool>true</bool></property>
        </widget>
       </item>
+      <item row="6" column="0" colspan="3">
+       <widget class="QLabel" name="statusLabel">
+        <property name="wordWrap"><bool>true</bool></property>
+       </widget>
+      </item>
+      <item row="7" column="0" colspan="3">
+       <layout class="QHBoxLayout" name="runButtons">
+        <item>
+         <widget class="QPushButton" name="startButton">
+          <property name="text"><string>Start web server</string></property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="stopButton">
+          <property name="text"><string>Stop</string></property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="runSpacer">
+          <property name="orientation"><enum>Qt::Horizontal</enum></property>
+          <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+         </spacer>
+        </item>
+       </layout>
+      </item>
      </layout>
     </widget>
    </item>
    <item>
     <widget class="QLabel" name="notesLabel">
      <property name="text">
-      <string>Changes take effect the next time LJT-Classical starts. The connection is not encrypted, so for use away from home, connect through a VPN such as NetBird and listen on its address. The password is stored in the settings file as plain text.</string>
+      <string>The checkbox only decides whether the server starts when LJT-Classical starts; use the buttons to start, restart or stop it now. Starting saves these settings. The connection is not encrypted, so for use away from home, connect through a VPN such as NetBird and listen on its address. The password is stored in the settings file as plain text.</string>
      </property>
      <property name="wordWrap"><bool>true</bool></property>
     </widget>
