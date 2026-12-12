@@ -69,7 +69,7 @@ $(function () {
                 break;
             case 'stream':
                 sendVLMCmd('control Current play');
-                flowplayer("player", "https://releases.flowplayer.org/swf/flowplayer-3.2.7.swf");
+                if (typeof flowplayer == "function") { flowplayer("player", "swf/flowplayer.swf"); }
                 break;
             }
         } else {
@@ -93,16 +93,6 @@ $(function () {
         return false;
     });
     $('#stream_host').val(stream_server);
-    $('#mobileintflink').click(function () {
-        if (   ( window.location.hostname == 'localhost' )
-            || ( window.location.hostname == '127.0.0.1' )
-            || ( window.location.hostname == '[::1]' ) )
-        {
-             return true;
-        }
-        $('#qrCodeConfirm').dialog('open');
-        return false;
-    });
 
     $('.buttonszone').each(function(i){
         $(this).mouseover(function(){

@@ -36,8 +36,8 @@
 		</script>
 		<link type="text/css" href="css/ui-lightness/jquery-ui-1.8.13.custom.css" rel="stylesheet" />
 		<link type="text/css" href="css/main.css" rel="stylesheet" />
-		<script type="text/javascript" src="https://ajax.googleapis.com/ajax/libs/jquery/1.6.1/jquery.min.js"></script>
-		<script type="text/javascript" src="https://ajax.googleapis.com/ajax/libs/jqueryui/1.8.13/jquery-ui.min.js"></script>
+		<script type="text/javascript" src="js/jquery-1.6.1.min.js"></script>
+		<script type="text/javascript" src="js/jquery-ui-1.8.13.min.js"></script>
 		<script type="text/javascript" src="js/jquery.jstree.js"></script>
 		<script type="text/javascript" src="js/ui.js"></script>
 		<script type="text/javascript" src="js/controllers.js"></script>
@@ -162,24 +162,6 @@
 					}
 					return false;
 				});
-				$('#qrCodeConfirm').dialog({
-					autoOpen: false,
-					width:600,
-					modal: true,
-					buttons:{
-						"<?vlc gettext("Yes") ?>":function(){
-							$(this).dialog('close');
-							var urlimg = $('#mobileintflink').prop('href');
-							var codeimg = $('<img width="350" height="350" alt="qrcode"/>');
-							codeimg.attr('src', 'https://chart.apis.google.com/chart?cht=qr&chs=350x350&chld=L&choe=UTF-8&chl=' + encodeURIComponent(urlimg));
-							codeimg.dialog({width: 350, height: 350, title: "<?vlc gettext("QR Code") ?>"});
-						},
-						"<?vlc gettext("No") ?>":function(){
-							$(this).dialog('close');
-							window.location = $('#mobileintflink').attr('href');
-						}
-					}
-				});
 				$('#windowStreamConfirm').dialog({
 					autoOpen: false,
 					width:600,
@@ -206,12 +188,6 @@
 				});
 				$('#viewContainer').animate({height: 'toggle'});
 			});
-			/* delay script loading so we won't block if we have no net access */
-			$.getScript('https://releases.flowplayer.org/js/flowplayer-3.2.6.min.js', function(data, textStatus){
-				$('#player').empty();
-				flowplayer("player", "https://releases.flowplayer.org/swf/flowplayer-3.2.7.swf");
-				/* .getScript only handles success() */
-			 });
 		//]]>
 		</script>
 	</head>
@@ -269,7 +245,7 @@
 			<div id="viewContainer" class="ui-widget">
 				<div id="mediaViewer" class="ui-widget-content">
 					<div href="http://localhost:8081/stream.flv" style="display:block; width:100%" id="player">
-						<p><?vlc gettext("Loading flowplayer...") ?><br/><?vlc gettext("If nothing appears, check your internet connection.") ?></p>
+						<p><?vlc gettext("The built-in stream viewer needs Flash, which web browsers no longer support. Open the stream in LJT-Classical or another media player instead.") ?></p>
 					</div>
 				</div>
 			</div>
@@ -277,14 +253,6 @@
 				<?vlc print(vlc.misc.version() .. ' - Lua Web Interface - <a id="mobileintflink" href="mobile.html">Mobile Interface</a> - ' .. vlc.misc.copyright()) ?>
 			</div>
 		</div>
-		</div>
-		<div id="qrCodeConfirm" title="<?vlc gettext("Generate QR Code") ?>">
-			<p>
-				<?vlc gettext("LJT-Classical can display a QR code linking to the mobile version of the web interface; the web address of the web interface of your LJT-Classical instance will be transmitted over the internet to the Google Image Charts web service to generate this QR code.") ?>
-			</p>
-			<p>
-				<?vlc gettext("Do you want to go ahead with this?") ?>
-			</p>
 		</div>
 		<div id="windowStreamConfirm" title="<?vlc gettext("Confirm Stream Settings") ?>">
 			<p>
