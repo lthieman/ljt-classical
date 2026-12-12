@@ -71,16 +71,27 @@ async function api(path) {
 
 const CATEGORIES = ['Symphonies', 'Concertos', 'Chamber music', 'Sonatas', 'Piano & solo pieces',
                     'Variations', 'Orchestral', 'Vocal', 'Sacred & choral', 'Opera & ballet'];
-const KINDS = [['composers', 'Composers'], ['conductors', 'Conductors'], ['ensembles', 'Ensembles']];
+/* same tabs and order as the desktop app */
+const KINDS = [['composers', 'Composers'], ['genres', 'Genres'], ['albums', 'Albums'], ['artists', 'Artists'],
+               ['conductors', 'Conductors'], ['ensembles', 'Ensembles'], ['tracks', 'Tracks'], ['playlists', 'Playlists']];
+const keyOf = i => i.displayName || i.name || i.title || '';
 
 const cache = {};
 async function list(kind) {
   if (!cache[kind]) {
     const items = await api(`api/${kind}`);
-    items.sort((a, b) => (a.displayName || a.name).localeCompare(b.displayName || b.name));
+    items.sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
     cache[kind] = items;
   }
   return cache[kind];
+}
+async function apiFull(path) {          /* like api(), but returns the whole answer (items, total) */
+  const r = await fetch(path, { credentials: 'same-origin' });
+  if (r.status === 401) throw new Error('Not signed in. Reload the page and enter the password.');
+  if (!r.ok) throw new Error(`The server answered ${r.status}.`);
+  const data = await r.json();
+  if (data.error) throw new Error(data.error);
+  return data;
 }
 
 /* ---------------------------------------------------------------- player */
@@ -333,15 +344,15 @@ function playButton(label, fn) {
   return h('button', { class: 'icon', 'aria-label': label, onclick: e => { e.stopPropagation(); fn(); } }, icon('play'));
 }
 
-function tracksList(tracks, sub) {
-  tracks.forEach(t => { t.sub = sub; });
+function tracksList(tracks, sub, opts = {}) {
+  tracks.forEach(t => { t.sub = opts.artist ? (t.artist || '') : sub; });
   const ol = h('ol', {});
   tracks.forEach(t => {
     const ok = t.playable !== false;
     ol.append(row({
-      num: t.movement || t.track || null,
+      num: opts.numbers === false ? null : (t.movement || t.track || null),
       name: t.movementName || t.title,
-      sub: ok ? null : 'This format cannot be played in a browser',
+      sub: ok ? (opts.artist ? t.artist : null) : 'This format cannot be played in a browser',
       count: fmt((t.duration || 0) / 1000), track: t.id, disabled: !ok,
       onclick: () => playTracks(tracks, tracks.filter(x => x.playable !== false).indexOf(t)),
     }));
@@ -354,6 +365,31 @@ function actionsBar(tracks) {
     h('button', { class: 'btn', onclick: () => enqueue(tracks) }, 'Add to queue'));
 }
 
+function hero(art, title, sub, round) {
+  return h('div', { class: 'hero' },
+    art ? h('img', { src: art, alt: '', class: round ? 'round' : '', onerror: e => e.target.remove() }) : null,
+    h('div', {}, h('div', { class: 't' }, title), sub ? h('div', { class: 's' }, sub) : null));
+}
+/* a grid of covers: {href, art, title, sub, round} */
+function grid(items) {
+  if (!items.length) return h('p', { class: 'empty' }, 'Nothing here yet.');
+  return h('div', { class: 'grid' }, items.map(i => h('a', { class: 'card', href: i.href },
+    h('div', { class: 'cover' + (i.round ? ' round' : '') },
+      i.art ? h('img', { src: i.art, alt: '', loading: 'lazy', onerror: e => e.target.remove() }) : null),
+    h('div', { class: 'ct' }, i.title),
+    i.sub ? h('div', { class: 'cs' }, i.sub) : null)));
+}
+/* Play / Add to queue for a list that is fetched when the button is pressed */
+function lazyActions(fetchTracks, sub) {
+  const go = async fn => {
+    try { fn((await fetchTracks()).map(t => ({ ...t, sub: t.artist || sub }))); }
+    catch (e) { toast(e.message); }
+  };
+  return h('div', { class: 'actions' },
+    h('button', { class: 'btn primary', onclick: () => go(playTracks) }, 'Play'),
+    h('button', { class: 'btn', onclick: () => go(enqueue) }, 'Add to queue'));
+}
+
 const view = {
   title(text, back) {
     $('title').textContent = text;
@@ -362,21 +398,141 @@ const view = {
   },
   async listing(kind) {
     this.title('LJT-Classical', false);
+    if (kind === 'tracks') return this.allTracks();
     const items = await list(kind);
     const filter = h('input', { class: 'filter', type: 'search', placeholder: `Filter ${kind}`, 'aria-label': 'Filter' });
-    const ol = h('ol', {});
+    const holder = h('div', {});
     const fill = () => {
       const q = filter.value.trim().toLowerCase();
-      const shown = items.filter(i => !q || (i.displayName || i.name).toLowerCase().includes(q));
-      ol.replaceChildren(...shown.map(i => row({
-        name: i.displayName || i.name, count: plural(i.tracks, 'track', 'tracks'),
-        onclick: () => { location.hash = `#/${kind}/${i.id}`; },
-      })));
-      if (!shown.length) ol.append(h('li', { class: 'empty' }, items.length ? 'No match.' : `No ${kind} in the library yet.`));
+      const shown = items.filter(i => !q || keyOf(i).toLowerCase().includes(q) || (i.artist || '').toLowerCase().includes(q));
+      if (!shown.length) {
+        holder.replaceChildren(h('p', { class: 'empty' }, items.length ? 'No match.' : `Nothing here yet.`));
+      } else if (kind === 'albums') {
+        holder.replaceChildren(grid(shown.map(i => ({
+          href: `#/albums/${i.id}`, art: i.art ? `art/album/${i.id}?size=small` : null, title: i.title,
+          sub: [i.artist, i.year || ''].filter(Boolean).join(' · '),
+        }))));
+      } else if (kind === 'artists') {
+        holder.replaceChildren(grid(shown.map(i => ({
+          href: `#/artists/${i.id}`, art: i.art ? `art/artist/${i.id}?size=small` : null, title: i.name,
+          sub: plural(i.albums, 'album', 'albums'), round: true,
+        }))));
+      } else if (kind === 'genres' && shown.some(i => i.art)) {
+        holder.replaceChildren(grid(shown.map(i => ({
+          href: `#/genres/${i.id}`, art: i.art ? `art/genre/${i.id}?size=small` : null, title: i.name,
+          sub: plural(i.tracks, 'track', 'tracks'),
+        }))));
+      } else {
+        const ol = h('ol', {});
+        shown.forEach(i => ol.append(row({
+          name: keyOf(i), count: plural(i.tracks, 'track', 'tracks'),
+          onclick: () => { location.hash = `#/${kind}/${i.id}`; },
+        })));
+        holder.replaceChildren(ol);
+      }
     };
     filter.addEventListener('input', fill);
     fill();
-    return [filter, ol];
+    return [filter, holder];
+  },
+  /* every track in the library: searched and paged by the server */
+  async allTracks() {
+    const filter = h('input', { class: 'filter', type: 'search', placeholder: 'Search tracks', 'aria-label': 'Search tracks' });
+    const ol = h('ol', {});
+    const status = h('p', { class: 'empty' });
+    const more = h('button', { class: 'btn more', onclick: () => load(false) }, 'Load more');
+    let loaded = [], total = 0, q = '', token = 0, timer;
+    const draw = () => {
+      ol.replaceChildren(...loaded.map(t => { t.sub = t.artist || ''; return row({
+        name: t.title, sub: t.playable === false ? 'This format cannot be played in a browser' : t.artist,
+        count: fmt((t.duration || 0) / 1000), track: t.id, disabled: t.playable === false,
+        onclick: () => {
+          const ok = loaded.filter(x => x.playable !== false);
+          playTracks(ok, ok.indexOf(t));
+        },
+      }); }));
+      status.textContent = total ? `${loaded.length} of ${total} tracks` : (q ? 'No match.' : 'No tracks in the library yet.');
+      more.hidden = loaded.length >= total;
+    };
+    const load = async reset => {
+      const mine = ++token;
+      if (reset) loaded = [];
+      try {
+        const r = await apiFull(`api/tracks?limit=100&offset=${loaded.length}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
+        if (mine !== token) return;
+        loaded.push(...r.items);
+        total = r.total;
+        draw();
+      } catch (e) { if (mine === token) status.textContent = e.message; }
+    };
+    filter.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { q = filter.value.trim(); load(true); }, 300);
+    });
+    await load(true);
+    return [filter, ol, h('div', { class: 'actions center' }, more), status];
+  },
+  async album(id) {
+    const albums = await list('albums');
+    const a = albums.find(x => x.id === id);
+    this.title(a ? a.title : 'Album', true);
+    const tracks = await api(`api/albums/${id}/tracks`);
+    const sub = a ? `${a.artist} – ${a.title}` : '';
+    return [
+      hero(`art/album/${id}`, a ? a.title : '', a ? [a.artist, a.year || ''].filter(Boolean).join(' · ') : ''),
+      actionsBar(tracks.map(t => ({ ...t, sub }))),
+      tracksList(tracks, sub),
+    ];
+  },
+  async artist(id) {
+    const artists = await list('artists');
+    const a = artists.find(x => x.id === id);
+    const name = a ? a.name : 'Artist';
+    this.title(name, true);
+    const albums = await api(`api/artists/${id}/albums`);
+    return [
+      hero(a && a.art ? `art/artist/${id}` : null, name, plural(albums.length, 'album', 'albums'), true),
+      lazyActions(() => api(`api/artists/${id}/tracks`), name),
+      h('h3', { class: 'section' }, 'Albums'),
+      grid(albums.map(x => ({ href: `#/albums/${x.id}`, art: x.art ? `art/album/${x.id}?size=small` : null,
+                              title: x.title, sub: x.year || '' }))),
+      h('ol', {}, row({ name: 'All tracks', onclick: () => { location.hash = `#/artists/${id}/tracks`; } })),
+    ];
+  },
+  async artistTracks(id) {
+    const artists = await list('artists');
+    const a = artists.find(x => x.id === id);
+    this.title(`${a ? a.name : 'Artist'}: tracks`, true);
+    const tracks = await api(`api/artists/${id}/tracks`);
+    return [actionsBar(tracks), tracksList(tracks, '', { artist: true, numbers: false })];
+  },
+  async genre(id) {
+    const genres = await list('genres');
+    const g = genres.find(x => x.id === id);
+    const name = g ? g.name : 'Genre';
+    this.title(name, true);
+    const albums = await api(`api/genres/${id}/albums`);
+    return [
+      lazyActions(() => api(`api/genres/${id}/tracks`), name),
+      h('h3', { class: 'section' }, 'Albums'),
+      grid(albums.map(x => ({ href: `#/albums/${x.id}`, art: x.art ? `art/album/${x.id}?size=small` : null,
+                              title: x.title, sub: x.artist }))),
+      h('ol', {}, row({ name: 'All tracks', onclick: () => { location.hash = `#/genres/${id}/tracks`; } })),
+    ];
+  },
+  async genreTracks(id) {
+    const genres = await list('genres');
+    const g = genres.find(x => x.id === id);
+    this.title(`${g ? g.name : 'Genre'}: tracks`, true);
+    const tracks = await api(`api/genres/${id}/tracks`);
+    return [actionsBar(tracks), tracksList(tracks, '', { artist: true, numbers: false })];
+  },
+  async playlist(id) {
+    const lists = await list('playlists');
+    const p = lists.find(x => x.id === id);
+    this.title(p ? p.name : 'Playlist', true);
+    const tracks = await api(`api/playlists/${id}/tracks`);
+    return [actionsBar(tracks), tracksList(tracks, '', { artist: true, numbers: false })];
   },
   async composer(id) {
     const composers = await list('composers');
@@ -456,7 +612,11 @@ async function route() {
   const id = parts[1] != null ? Number(parts[1]) : null;
   const tabs = $('tabs');
   tabs.hidden = parts.length > 1;
-  [...tabs.children].forEach(b => b.setAttribute('aria-selected', String(b.dataset.kind === kind)));
+  [...tabs.children].forEach(b => {
+    const on = b.dataset.kind === kind;
+    b.setAttribute('aria-selected', String(on));
+    if (on && !tabs.hidden) b.scrollIntoView({ inline: 'center', block: 'nearest' });
+  });
   const v = $('view');
   v.replaceChildren(h('p', { class: 'empty' }, 'Loading…'));
   closeSheets();
@@ -468,6 +628,10 @@ async function route() {
     else if (kind === 'composers' && parts[2] === 'works') nodes = await view.work(id, Number(parts[3]));
     else if (kind === 'composers' && parts[2] === 'other') nodes = await view.other(id);
     else if (kind === 'composers') nodes = await view.composer(id);
+    else if (kind === 'albums') nodes = await view.album(id);
+    else if (kind === 'artists') nodes = parts[2] === 'tracks' ? await view.artistTracks(id) : await view.artist(id);
+    else if (kind === 'genres') nodes = parts[2] === 'tracks' ? await view.genreTracks(id) : await view.genre(id);
+    else if (kind === 'playlists') nodes = await view.playlist(id);
     else nodes = await view.group(kind, id);
     if (token !== navToken) return;
     v.replaceChildren(...nodes);

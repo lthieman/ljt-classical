@@ -25,7 +25,8 @@ ol, ul { list-style: none; margin: 0; padding: 0; }
 #app { display: flex; flex-direction: column; height: 100dvh; max-width: 900px; margin: 0 auto; }
 #topbar { display: flex; align-items: center; gap: 8px; padding: 8px var(--gap); min-height: 56px; border-bottom: 1px solid var(--separator); }
 #topbar h1 { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#tabs { display: flex; gap: 4px; padding: 8px var(--gap) 0; border-bottom: 1px solid var(--separator); overflow-x: auto; }
+#tabs { display: flex; gap: 4px; padding: 8px var(--gap) 0; border-bottom: 1px solid var(--separator); overflow-x: auto; scrollbar-width: none; }
+#tabs::-webkit-scrollbar { display: none; }
 #tabs button { padding: 10px 14px; color: var(--fg2); border-bottom: 3px solid transparent; white-space: nowrap; }
 #tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
 #view { flex: 1; overflow-y: auto; padding-bottom: calc(80px + var(--safe-b)); overscroll-behavior: contain; }
@@ -99,3 +100,14 @@ h3.section { margin: 20px var(--gap) 6px; font-size: .8rem; letter-spacing: .06e
   .sheet:not([hidden]) { animation: up .18s ease-out; }
   @keyframes up { from { transform: translateY(24px); opacity: 0; } }
 }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 20px 14px; padding: var(--gap); }
+.card { display: block; color: inherit; text-decoration: none; min-width: 0; }
+.card .cover { aspect-ratio: 1; background: var(--panel); border-radius: var(--radius); overflow: hidden; display: grid; place-items: center; }
+.card .cover.round { border-radius: 50%; }
+.card .cover img, .hero img.round { width: 100%; height: 100%; object-fit: cover; }
+.hero img.round { border-radius: 50%; }
+.card .ct { margin-top: 8px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.card .cs { color: var(--fg2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card:active .ct { color: var(--accent); }
+.actions.center { justify-content: center; padding-top: var(--gap); }
