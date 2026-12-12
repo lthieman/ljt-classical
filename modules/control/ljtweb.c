@@ -398,8 +398,7 @@ static char *TrackPath(intf_thread_t *intf, int64_t id, bool thumbnail, bool sma
         if (t->i_status == VLC_ML_THUMBNAIL_STATUS_AVAILABLE)
             mrl = t->psz_mrl;
     }
-    else if (m->b_is_public && m->i_type == VLC_ML_MEDIA_TYPE_AUDIO
-          && m->p_files != NULL)
+    else if (m->i_type == VLC_ML_MEDIA_TYPE_AUDIO && m->p_files != NULL)
     {
         for (size_t i = 0; i < m->p_files->i_nb_items; i++)
             if (m->p_files->p_items[i].i_type == VLC_ML_FILE_TYPE_MAIN)
@@ -548,8 +547,7 @@ static void JsonTrack(struct vlc_memstream *ms, bool first, const vlc_ml_media_t
                 mime = MimeOf(m->p_files->p_items[i].psz_mrl);
                 break;
             }
-    bool playable = m->b_is_public && m->i_type == VLC_ML_MEDIA_TYPE_AUDIO
-                 && IsAudioMime(mime);
+    bool playable = m->i_type == VLC_ML_MEDIA_TYPE_AUDIO && IsAudioMime(mime);
     bool art = m->thumbnails[VLC_ML_THUMBNAIL_SMALL].i_status
                     == VLC_ML_THUMBNAIL_STATUS_AVAILABLE
             || m->thumbnails[VLC_ML_THUMBNAIL_BANNER].i_status
@@ -704,7 +702,8 @@ static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
     char *query = strchr(target, '?');
     if (query != NULL)
         *query++ = '\0';
-    if (vlc_uri_decode(target) == NULL || strchr(target, '\\') != NULL)
+    if (strstr(target, "%00") != NULL || vlc_uri_decode(target) == NULL
+     || strchr(target, '\\') != NULL)
         return SendError(tls, rq, 400, "Bad Request", NULL);
 
     if (!strcmp(target, "/api/ping"))
