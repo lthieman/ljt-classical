@@ -23,6 +23,7 @@
  * the classical music library and play the tracks.  VLC's own httpd cannot do
  * this: it has no Range support and builds every response in memory.
  *
+ *   GET /api/login | /api/logout     start / end a session (cookie)
  *   GET /api/ping
  *   GET /api/composers | /api/conductors | /api/ensembles
  *   GET /api/composers/<id>/works
@@ -32,7 +33,10 @@
  *   GET /<anything else>             static files of the web app
  *
  * Security rules:
- *  - everything needs the password (HTTP Basic, the user name is ignored);
+ *  - the library, media and artwork need the password: either HTTP Basic (the
+ *    user name is ignored) or the session cookie that GET /api/login hands out
+ *    in exchange for it. Only the app's own files are public, so that it can
+ *    show a sign-in page;
  *  - media and artwork are only ever looked up by media-library id, never by
  *    a path given by the client; static files are limited to one directory
  *    and to a strict set of characters in their names;
@@ -72,6 +76,7 @@
 #include <vlc_url.h>
 #include <vlc_strings.h>
 #include <vlc_memstream.h>
+#include <vlc_rand.h>
 #include <vlc_configuration.h>
 #include <vlc_media_library.h>
 
@@ -84,6 +89,16 @@
 
 typedef struct conn conn_t;
 
+#define MAX_SESSIONS   32
+#define SESSION_DAYS   30
+#define COOKIE_NAME    "ljtsid"
+
+struct session
+{
+    char token[33];             /* 32 hex digits, empty when unused */
+    vlc_tick_t expires;
+};
+
 struct intf_sys_t
 {
     vlc_thread_t thread;
@@ -93,6 +108,7 @@ struct intf_sys_t
     vlc_mutex_t lock;
     conn_t *conns;
     unsigned nconns;
+    struct session sessions[MAX_SESSIONS];   /* protected by lock */
 };
 
 struct conn
@@ -210,6 +226,8 @@ typedef struct
     bool head;
     bool keepalive;
     const char *range;      /* value of the Range header or NULL */
+    const char *auth;       /* Authorization header or NULL */
+    const char *cookie;     /* Cookie header or NULL */
 } request_t;
 
 static int SendHead(vlc_tls_t *tls, const request_t *rq, int code,
@@ -962,7 +980,98 @@ notfound:
 /* Request handling                                                    */
 /* ------------------------------------------------------------------ */
 
-static bool Authorized(const intf_sys_t *sys, const char *header)
+/* ------------------------------------------------------------------ */
+/* Sessions                                                            */
+/* ------------------------------------------------------------------ */
+
+/* The web app signs in once (GET /api/login with the password in an
+ * Authorization header), gets a random cookie, and the browser then sends it
+ * with every request, <audio> and <img> included. Sessions live in memory:
+ * restarting the server signs everybody out. */
+
+static bool CookieToken(const char *cookie, char token[33])
+{
+    const size_t nlen = strlen(COOKIE_NAME "=");
+    while (cookie != NULL && *cookie != '\0')
+    {
+        while (*cookie == ' ' || *cookie == ';')
+            cookie++;
+        if (!strncmp(cookie, COOKIE_NAME "=", nlen))
+        {
+            cookie += nlen;
+            size_t n = strcspn(cookie, "; ");
+            if (n != 32)
+                return false;
+            memcpy(token, cookie, 32);
+            token[32] = '\0';
+            return true;
+        }
+        cookie += strcspn(cookie, ";");
+    }
+    return false;
+}
+
+static bool SessionValid(intf_sys_t *sys, const char *cookie)
+{
+    char token[33];
+    if (!CookieToken(cookie, token))
+        return false;
+    bool ok = false;
+    vlc_tick_t now = vlc_tick_now();
+    vlc_mutex_lock(&sys->lock);
+    for (int i = 0; i < MAX_SESSIONS; i++)
+    {
+        struct session *se = &sys->sessions[i];
+        if (se->token[0] == '\0')
+            continue;
+        if (se->expires <= now)
+            se->token[0] = '\0';
+        else if (SecretEquals(se->token, token))
+            ok = true;              /* no early exit: constant time */
+    }
+    vlc_mutex_unlock(&sys->lock);
+    return ok;
+}
+
+static void SessionCreate(intf_sys_t *sys, char token[33])
+{
+    uint8_t raw[16];
+    vlc_rand_bytes(raw, sizeof (raw));
+    for (int i = 0; i < 16; i++)
+        sprintf(token + 2 * i, "%02x", raw[i]);
+
+    vlc_tick_t now = vlc_tick_now();
+    vlc_mutex_lock(&sys->lock);
+    struct session *slot = &sys->sessions[0];
+    for (int i = 0; i < MAX_SESSIONS; i++)
+    {
+        struct session *se = &sys->sessions[i];
+        if (se->token[0] == '\0' || se->expires <= now)
+        {
+            slot = se;
+            break;
+        }
+        if (se->expires < slot->expires)
+            slot = se;              /* otherwise drop the oldest */
+    }
+    memcpy(slot->token, token, 33);
+    slot->expires = now + VLC_TICK_FROM_SEC(SESSION_DAYS * 24 * 3600);
+    vlc_mutex_unlock(&sys->lock);
+}
+
+static void SessionDestroy(intf_sys_t *sys, const char *cookie)
+{
+    char token[33];
+    if (!CookieToken(cookie, token))
+        return;
+    vlc_mutex_lock(&sys->lock);
+    for (int i = 0; i < MAX_SESSIONS; i++)
+        if (SecretEquals(sys->sessions[i].token, token))
+            sys->sessions[i].token[0] = '\0';
+    vlc_mutex_unlock(&sys->lock);
+}
+
+static bool BasicAuthorized(const intf_sys_t *sys, const char *header)
 {
     if (header == NULL || strncasecmp(header, "Basic ", 6))
         return false;
@@ -984,6 +1093,54 @@ static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
     if (strstr(target, "%00") != NULL || vlc_uri_decode(target) == NULL
      || strchr(target, '\\') != NULL)
         return SendError(tls, rq, 400, "Bad Request", NULL);
+
+    intf_sys_t *sys = intf->p_sys;
+
+    if (!strcmp(target, "/api/login"))
+    {
+        /* the password comes in an Authorization header (never in the URL) */
+        if (!BasicAuthorized(sys, rq->auth))
+        {
+            if (rq->auth != NULL)
+            {
+                msg_Warn(intf, "rejected a sign-in with a wrong password");
+                vlc_tick_sleep(VLC_TICK_FROM_SEC(1));   /* slow down guessing */
+            }
+            return SendError(tls, rq, 401, "Unauthorized", NULL);
+        }
+        char token[33], extra[160];
+        SessionCreate(sys, token);
+        snprintf(extra, sizeof (extra), "Set-Cookie: " COOKIE_NAME "=%s; Path=/; "
+                 "HttpOnly; SameSite=Strict; Max-Age=%d\r\n",
+                 token, SESSION_DAYS * 24 * 3600);
+        static const char ok[] = "{\"ok\":true}";
+        return SendBody(tls, rq, 200, "OK", "application/json", ok,
+                        sizeof (ok) - 1, extra, true);
+    }
+
+    if (!strcmp(target, "/api/logout"))
+    {
+        SessionDestroy(sys, rq->cookie);
+        static const char ok[] = "{\"ok\":true}";
+        return SendBody(tls, rq, 200, "OK", "application/json", ok, sizeof (ok) - 1,
+                        "Set-Cookie: " COOKIE_NAME "=; Path=/; HttpOnly; "
+                        "SameSite=Strict; Max-Age=0\r\n", true);
+    }
+
+    /* The app itself (HTML, script, icons) is public so it can show the sign-in
+     * page; the library, files and artwork need a session or the password. */
+    const bool is_static = strncmp(target, "/api/", 5) && strncmp(target, "/media/", 7)
+                        && strncmp(target, "/art/", 5);
+    if (!is_static && !BasicAuthorized(sys, rq->auth) && !SessionValid(sys, rq->cookie))
+    {
+        if (rq->auth != NULL)
+        {
+            msg_Warn(intf, "rejected a request with a wrong password");
+            vlc_tick_sleep(VLC_TICK_FROM_SEC(1));
+        }
+        /* no WWW-Authenticate: the browser must not pop up its own dialog */
+        return SendError(tls, rq, 401, "Unauthorized", NULL);
+    }
 
     if (!strcmp(target, "/api/ping"))
     {
@@ -1074,7 +1231,6 @@ static ssize_t ReadHead(vlc_tls_t *tls, char *buf, size_t max, bool idle)
 
 static void Serve(intf_thread_t *intf, vlc_tls_t *tls)
 {
-    intf_sys_t *sys = intf->p_sys;
     char buf[MAX_REQUEST_SIZE];
 
     for (;;)
@@ -1097,7 +1253,6 @@ static void Serve(intf_thread_t *intf, vlc_tls_t *tls)
         *version++ = '\0';
 
         request_t rq = { .method = method, .keepalive = !strcmp(version, "HTTP/1.1") };
-        const char *auth = NULL;
         bool has_body = false;
 
         /* Headers */
@@ -1115,7 +1270,9 @@ static void Serve(intf_thread_t *intf, vlc_tls_t *tls)
                 while (*colon == ' ' || *colon == '\t')
                     colon++;
                 if (!strcasecmp(line, "Authorization"))
-                    auth = colon;
+                    rq.auth = colon;
+                else if (!strcasecmp(line, "Cookie"))
+                    rq.cookie = colon;
                 else if (!strcasecmp(line, "Range"))
                     rq.range = colon;
                 else if (!strcasecmp(line, "Connection"))
@@ -1148,14 +1305,6 @@ static void Serve(intf_thread_t *intf, vlc_tls_t *tls)
         {
             rq.keepalive = false;
             ret = SendError(tls, &rq, 400, "Bad Request", NULL);
-        }
-        else if (!Authorized(sys, auth))
-        {
-            msg_Warn(intf, "rejected a request without a valid password");
-            vlc_tick_sleep(VLC_TICK_FROM_SEC(1));   /* slow down guessing */
-            rq.keepalive = false;
-            ret = SendError(tls, &rq, 401, "Unauthorized",
-                            "WWW-Authenticate: Basic realm=\"LJT-Classical\"\r\n");
         }
         else if (target[0] != '/')
             ret = SendError(tls, &rq, 400, "Bad Request", NULL);

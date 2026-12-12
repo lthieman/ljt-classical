@@ -94,6 +94,15 @@ body.has-mini #queue { bottom: var(--mini-h, 0px); }
 #queue .row .remove { color: var(--fg2); }
 #queue-empty { padding: 32px var(--gap); text-align: center; color: var(--fg2); margin: 0; }
 
+#login { z-index: 30; align-items: center; justify-content: center; }
+#login-form { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(320px, 86vw); }
+#login-form h1 { margin: 0 0 6px; font-size: 1.3rem; }
+#login-form input[type=password] { width: 100%; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--separator);
+  background: var(--panel); color: var(--fg); font-size: 1rem; }
+#login-form .btn { width: 100%; }
+#login-msg { min-height: 1.2em; margin: 0; color: var(--danger); }
+.signout { text-align: center; padding: 24px var(--gap); margin: 0; }
+.signout button { color: var(--fg2); text-decoration: underline; }
 #toast { position: fixed; left: 50%; bottom: calc(96px + var(--safe-b)); transform: translateX(-50%); max-width: 90vw;
   padding: 10px 16px; background: var(--panel); border: 1px solid var(--separator); border-radius: 999px; z-index: 20; }
 

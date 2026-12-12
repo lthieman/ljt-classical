@@ -52,7 +52,18 @@
 
 <section id="queue" class="sheet" hidden aria-label="Queue">
   <header><button id="queue-close" class="icon" aria-label="Close"></button><h2>Queue</h2><button id="queue-clear" class="text">Clear</button></header>
-  <div class="body"><ol id="queue-list"></ol><p id="queue-empty">The queue is empty.</p></div>
+  <div class="body"><ol id="queue-list"></ol><p id="queue-empty">The queue is empty.</p><p class="signout"><button id="signout" class="text">Sign out</button></p></div>
+</section>
+
+<section id="login" class="sheet" hidden aria-label="Sign in">
+  <form id="login-form" autocomplete="on">
+    <img src="icon-128.png" alt="" width="96" height="96">
+    <h1>LJT-Classical</h1>
+    <input type="text" name="username" value="ljt" autocomplete="username" hidden>
+    <input id="login-password" type="password" name="password" placeholder="Password" autocomplete="current-password" required>
+    <button id="login-go" class="btn primary" type="submit">Sign in</button>
+    <p id="login-msg" role="alert"></p>
+  </form>
 </section>
 
 <div id="toast" role="status" hidden></div>

@@ -60,39 +60,53 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
 }
-async function api(path) {
-  const r = await fetch(path, { credentials: 'same-origin' });
-  if (r.status === 401) throw new Error('Not signed in. Reload the page and enter the password.');
-  if (!r.ok) throw new Error(`The server answered ${r.status}.`);
-  const data = await r.json();
-  if (data.error) throw new Error(data.error);
-  return data.items;
+/* ---- sign in: the server answers 401 until the password was given once; it
+ * then sets a cookie that the browser sends with every request (audio too). */
+let loginWait = null;
+function signIn() {
+  if (loginWait) return loginWait;
+  loginWait = new Promise(resolve => {
+    const box = $('login'), form = $('login-form'), pw = $('login-password'), msg = $('login-msg');
+    box.hidden = false;
+    msg.textContent = '';
+    setTimeout(() => pw.focus(), 50);
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const bytes = new TextEncoder().encode('ljt:' + pw.value);   /* user name is ignored; UTF-8 like the server expects */
+      const basic = btoa(Array.from(bytes, c => String.fromCharCode(c)).join(''));
+      $('login-go').disabled = true;
+      try {
+        const r = await fetch('api/login', { credentials: 'same-origin', headers: { Authorization: `Basic ${basic}` } });
+        if (r.ok) { pw.value = ''; box.hidden = true; loginWait = null; onSignedIn(); resolve(); return; }
+        msg.textContent = r.status === 401 ? 'Wrong password.' : `The server answered ${r.status}.`;
+      } catch (err) { msg.textContent = 'Cannot reach the server.'; }
+      $('login-go').disabled = false;
+      pw.select();
+    };
+  });
+  return loginWait;
 }
-
-const CATEGORIES = ['Symphonies', 'Concertos', 'Chamber music', 'Sonatas', 'Piano & solo pieces',
-                    'Variations', 'Orchestral', 'Vocal', 'Sacred & choral', 'Opera & ballet'];
-/* same tabs and order as the desktop app */
-const KINDS = [['composers', 'Composers'], ['genres', 'Genres'], ['albums', 'Albums'], ['artists', 'Artists'],
-               ['conductors', 'Conductors'], ['ensembles', 'Ensembles'], ['tracks', 'Tracks'], ['playlists', 'Playlists']];
-const keyOf = i => i.displayName || i.name || i.title || '';
-
-const cache = {};
-async function list(kind) {
-  if (!cache[kind]) {
-    const items = await api(`api/${kind}`);
-    items.sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
-    cache[kind] = items;
+/* A track restored from the last visit may have failed to load before the
+ * sign-in: load it again, paused, at the saved position. */
+function onSignedIn() {
+  if (!current() || !active().error) return;
+  let t = 0;
+  try { t = Number(JSON.parse(localStorage.getItem('ljt.queue')).t) || 0; } catch (e) { /* none */ }
+  load(player.index, false, t);
+}
+async function fetchJson(path) {
+  let r = await fetch(path, { credentials: 'same-origin' });
+  if (r.status === 401) {
+    await signIn();
+    r = await fetch(path, { credentials: 'same-origin' });
   }
-  return cache[kind];
-}
-async function apiFull(path) {          /* like api(), but returns the whole answer (items, total) */
-  const r = await fetch(path, { credentials: 'same-origin' });
-  if (r.status === 401) throw new Error('Not signed in. Reload the page and enter the password.');
   if (!r.ok) throw new Error(`The server answered ${r.status}.`);
   const data = await r.json();
   if (data.error) throw new Error(data.error);
   return data;
 }
+async function api(path) { return (await fetchJson(path)).items; }
+async function apiFull(path) { return fetchJson(path); }   /* the whole answer (items, total) */
 
 /* ---------------------------------------------------------------- player */
 const player = {
@@ -675,6 +689,10 @@ function init() {
   $('queue-close').addEventListener('click', closeSheets);
   $('queue-clear').addEventListener('click', () => { clearQueue(); closeSheets(); });
   $('mini-open').addEventListener('click', () => openSheet('player'));
+  $('signout').addEventListener('click', async () => {
+    try { await fetch('api/logout', { credentials: 'same-origin' }); } catch (e) { /* offline */ }
+    clearQueue(); closeSheets(); location.reload();
+  });
   $('player-close').addEventListener('click', closeSheets);
   $('mini-play').addEventListener('click', toggle);
   $('play').addEventListener('click', toggle);
