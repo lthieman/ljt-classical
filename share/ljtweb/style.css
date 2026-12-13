@@ -114,9 +114,16 @@ body.has-mini #queue { bottom: var(--mini-h, 0px); }
 .ctx-title::before { content: attr(data-title); }
 body.ctx-open, body.ctx-open * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
 .ctx-title { pointer-events: none; padding: 8px 16px; color: var(--fg2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx.picker { width: min(320px, calc(100vw - 16px)); max-height: min(70vh, 480px); overflow-y: auto; box-sizing: border-box; }
+.ctx-new { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--separator); margin-top: 4px; }
+.ctx .ctx-new input { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; color: var(--fg); background: var(--bg, #000);
+  border: 1px solid var(--separator); border-radius: var(--radius); }
+body.ctx-open .ctx input { -webkit-user-select: text !important; user-select: text !important; }
+.ctx .ctx-new button { width: auto; flex: none; padding: 10px 14px; color: var(--accent); }
 .ctx button { display: block; width: 100%; padding: 12px 16px; text-align: left; font: inherit; color: var(--fg); background: none; border: 0; }
 .ctx button:hover, .ctx button:focus-visible { background: var(--separator); outline: none; }
 @media (pointer: coarse) {
+  .ctx.picker { width: auto; }
   .ctx-backdrop { background: rgba(0, 0, 0, .45); }
   .ctx { left: 0; right: 0; bottom: 0; max-width: none; border-radius: 12px 12px 0 0; border-bottom: 0;
     padding-bottom: calc(8px + var(--safe-b)); }

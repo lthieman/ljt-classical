@@ -28,6 +28,8 @@
  *   GET /api/composers | /api/conductors | /api/ensembles
  *   GET /api/composers/<id>/works
  *   GET /api/{composers,conductors,ensembles,works}/<id>/tracks
+ *   POST /api/playlists/new?name=<name>
+ *   POST /api/playlists/<id>/append?tracks=<id>,<id>,...   (at most 500)
  *   GET /media/<track id>            audio, with Range support
  *   GET /art/<track id>[?size=small] artwork of a track
  *   GET /<anything else>             static files of the web app
@@ -40,6 +42,9 @@
  *  - media and artwork are only ever looked up by media-library id, never by
  *    a path given by the client; static files are limited to one directory
  *    and to a strict set of characters in their names;
+ *  - the only requests that change anything are those two POSTs: they take no
+ *    body, need the password or session like everything else, and a header that
+ *    a page on another site cannot send (cross-site forms and images cannot);
  *  - the server is off unless enabled and refuses to start without a password.
  */
 
@@ -225,8 +230,10 @@ static int SendAll(vlc_tls_t *tls, const void *data, size_t len)
 
 typedef struct
 {
-    const char *method;     /* "GET" or "HEAD" */
+    const char *method;     /* "GET", "HEAD" or "POST" */
     bool head;
+    bool post;
+    bool xhr;               /* has an X-Requested-With header */
     bool keepalive;
     const char *range;      /* value of the Range header or NULL */
     const char *auth;       /* Authorization header or NULL */
@@ -1087,6 +1094,69 @@ static bool BasicAuthorized(const intf_sys_t *sys, const char *header)
     return ok;
 }
 
+#define MAX_APPEND 500
+
+/* POST /api/playlists/new?name=...  and  /api/playlists/<id>/append?tracks=1,2,3 */
+static int ApiPlaylistWrite(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
+                            char *path, const char *query)
+{
+    vlc_medialibrary_t *ml = vlc_ml_instance_get(intf);
+    if (ml == NULL)
+        return SendError(tls, rq, 503, "Media library not available", NULL);
+
+    char body[64];
+    if (!strcmp(path, "new"))
+    {
+        char name[201];
+        if (query == NULL || !QueryValue(query, "name", name, sizeof (name)))
+            return SendError(tls, rq, 400, "Bad Request", NULL);
+        char *n = name;
+        while (*n == ' ')
+            n++;
+        for (size_t l = strlen(n); l > 0 && n[l - 1] == ' '; l--)
+            n[l - 1] = '\0';
+        if (*n == '\0')
+            return SendError(tls, rq, 400, "Bad Request", NULL);
+        vlc_ml_playlist_t *pl = vlc_ml_playlist_create(ml, n);
+        if (pl == NULL)
+            return SendError(tls, rq, 500, "Internal Server Error", NULL);
+        int len = snprintf(body, sizeof (body), "{\"id\":%" PRId64 "}", pl->i_id);
+        vlc_ml_playlist_release(pl);
+        return SendBody(tls, rq, 200, "OK", "application/json", body, len, NULL, true);
+    }
+
+    char *slash = strchr(path, '/');
+    int64_t pid;
+    if (slash == NULL || strcmp(slash + 1, "append"))
+        return SendError(tls, rq, 404, "Not Found", NULL);
+    *slash = '\0';
+    if (!ParseId(path, &pid))
+        return SendError(tls, rq, 404, "Not Found", NULL);
+
+    char list[MAX_REQUEST_SIZE];
+    if (query == NULL || !QueryValue(query, "tracks", list, sizeof (list)))
+        return SendError(tls, rq, 400, "Bad Request", NULL);
+    int64_t ids[MAX_APPEND];
+    size_t count = 0;
+    for (char *p = list; ; )
+    {
+        char *comma = strchr(p, ',');
+        if (comma != NULL)
+            *comma = '\0';
+        int64_t id;
+        if (!ParseId(p, &id) || id <= 0 || count >= MAX_APPEND)
+            return SendError(tls, rq, 400, "Bad Request", NULL);
+        ids[count++] = id;
+        if (comma == NULL)
+            break;
+        p = comma + 1;
+    }
+    if (vlc_ml_playlist_append(ml, pid, ids, count) != VLC_SUCCESS)
+        return SendError(tls, rq, 500, "Internal Server Error", NULL);
+    int len = snprintf(body, sizeof (body), "{\"added\":%zu}", count);
+    return SendBody(tls, rq, 200, "OK", "application/json", body, len, NULL, true);
+}
+
 static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
                  char *target)
 {
@@ -1098,6 +1168,9 @@ static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
         return SendError(tls, rq, 400, "Bad Request", NULL);
 
     intf_sys_t *sys = intf->p_sys;
+
+    if (rq->post && strncmp(target, "/api/playlists/", 15))
+        return SendError(tls, rq, 405, "Method Not Allowed", "Allow: GET, HEAD\r\n");
 
     if (!strcmp(target, "/api/login"))
     {
@@ -1143,6 +1216,13 @@ static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
         }
         /* no WWW-Authenticate: the browser must not pop up its own dialog */
         return SendError(tls, rq, 401, "Unauthorized", NULL);
+    }
+
+    if (rq->post)
+    {
+        if (!rq->xhr)
+            return SendError(tls, rq, 403, "Forbidden", NULL);
+        return ApiPlaylistWrite(intf, tls, rq, target + 15, query);
     }
 
     if (!strcmp(target, "/api/ping"))
@@ -1278,6 +1358,8 @@ static void Serve(intf_thread_t *intf, vlc_tls_t *tls)
                     rq.cookie = colon;
                 else if (!strcasecmp(line, "Range"))
                     rq.range = colon;
+                else if (!strcasecmp(line, "X-Requested-With"))
+                    rq.xhr = true;
                 else if (!strcasecmp(line, "Connection"))
                 {
                     if (!strcasecmp(colon, "close"))
@@ -1294,15 +1376,16 @@ static void Serve(intf_thread_t *intf, vlc_tls_t *tls)
 
         int ret;
         rq.head = !strcmp(method, "HEAD");
+        rq.post = !strcmp(method, "POST");
         if (strncmp(version, "HTTP/1.", 7))
         {
             rq.keepalive = false;
             ret = SendError(tls, &rq, 400, "Bad Request", NULL);
         }
-        else if (strcmp(method, "GET") && !rq.head)
+        else if (strcmp(method, "GET") && !rq.head && !rq.post)
         {
             rq.keepalive = false;
-            ret = SendError(tls, &rq, 405, "Method Not Allowed", "Allow: GET, HEAD\r\n");
+            ret = SendError(tls, &rq, 405, "Method Not Allowed", "Allow: GET, HEAD, POST\r\n");
         }
         else if (has_body)
         {

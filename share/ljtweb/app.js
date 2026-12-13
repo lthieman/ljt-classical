@@ -106,6 +106,25 @@ async function fetchJson(path) {
   return data;
 }
 async function api(path) { return (await fetchJson(path)).items; }
+/* the two requests that change something: playlists. The header keeps other sites from sending them. */
+async function post(path) {
+  const go = () => fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'ljt' } });
+  let r = await go();
+  if (r.status === 401) { await signIn(); r = await go(); }
+  if (!r.ok) throw new Error(`The server answered ${r.status}.`);
+  return r.json();
+}
+async function createPlaylist(name) {
+  const r = await post(`api/playlists/new?name=${encodeURIComponent(name)}`);
+  delete cache.playlists;
+  return r.id;
+}
+async function appendToPlaylist(id, tracks) {
+  const ids = tracks.map(t => t.id);
+  for (let i = 0; i < ids.length; i += 400)          /* in batches: a request is limited to a few KB */
+    await post(`api/playlists/${id}/append?tracks=${ids.slice(i, i + 400).join(',')}`);
+  delete cache.playlists;
+}
 async function apiFull(path) { return fetchJson(path); }   /* the whole answer (items, total) */
 
 const CATEGORIES = ['Symphonies', 'Concertos', 'Chamber music', 'Sonatas', 'Piano & solo pieces',
@@ -368,6 +387,36 @@ function composerTracks(id, name) {
     const el = t.closest('.row, .card, .section');
     return el && el._menu ? el : null;
   };
+  /* the same menu, now listing the playlists (and a field to make a new one) */
+  async function pickPlaylist(menu, get) {
+    let lists;
+    try { delete cache.playlists; lists = await list('playlists'); } catch (err) { close(); toast(err.message); return; }
+    const add = async (id, name) => {
+      close();
+      try {
+        const tracks = await get();
+        if (!tracks.length) { toast('Nothing to add.'); return; }
+        await appendToPlaylist(id, tracks);
+        toast(`Added ${tracks.length} track${tracks.length > 1 ? 's' : ''} to \u201c${name}\u201d`);
+      } catch (err) { toast(err.message); }
+    };
+    const input = h('input', { type: 'text', maxlength: '200', placeholder: 'New playlist', 'aria-label': 'Name of a new playlist' });
+    const form = h('form', { class: 'ctx-new', onsubmit: async e => {
+      e.preventDefault();
+      const name = input.value.trim();
+      if (!name) return;
+      try { const id = await createPlaylist(name); await add(id, name); } catch (err) { close(); toast(err.message); }
+    } }, input, h('button', { type: 'submit' }, 'Create'));
+    menu.replaceChildren(
+      h('div', { class: 'ctx-title', 'data-title': 'Add to playlist' }),
+      ...lists.map(p => h('button', { role: 'menuitem', onclick: () => add(p.id, p.name) }, p.name)),
+      form);
+    menu.classList.add('picker');
+    if (menu.style.left) {                     /* the popup got bigger: keep it on screen */
+      menu.style.left = `${Math.max(8, Math.min(parseFloat(menu.style.left), innerWidth - menu.offsetWidth - 8))}px`;
+      menu.style.top = `${Math.max(8, Math.min(parseFloat(menu.style.top), innerHeight - menu.offsetHeight - 8))}px`;
+    }
+  }
   function open(el, x, y) {
     close();
     const { title, get } = el._menu;
@@ -378,7 +427,8 @@ function composerTracks(id, name) {
     const menu = h('div', { class: 'ctx', role: 'menu', onclick: e => e.stopPropagation() },
       h('div', { class: 'ctx-title', 'data-title': title }),
       h('button', { role: 'menuitem', onclick: run(playTracks) }, 'Play'),
-      h('button', { role: 'menuitem', onclick: run(enqueue) }, 'Add to queue'));
+      h('button', { role: 'menuitem', onclick: run(enqueue) }, 'Add to queue'),
+      h('button', { role: 'menuitem', onclick: () => pickPlaylist(menu, get) }, 'Add to playlist\u2026'));
     /* A phone sends its own "contextmenu" at about the time our hold timer fires, and by then
      * this backdrop is under the finger: only a right-click made well after opening closes it. */
     box = h('div', { class: 'ctx-backdrop', onclick: close, oncontextmenu: e => {
@@ -430,9 +480,11 @@ function composerTracks(id, name) {
   /* the long press would also select the word under the finger */
   document.addEventListener('selectstart', e => {
     const t = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+    if (t && t.closest && t.closest('input')) return;
     if (box || (touching && t && t.closest && t.closest('.row, .card, .section, .ctx-backdrop'))) e.preventDefault();
   });
   document.addEventListener('selectionchange', () => {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
     if (box || body.classList.contains('ctx-open')) { const sel = getSelection(); if (sel && !sel.isCollapsed) sel.removeAllRanges(); }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
