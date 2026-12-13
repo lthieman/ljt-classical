@@ -1,0 +1,47 @@
+# Runs the checks that catch regressions before a release:
+# - quick: checks that need no build (translation file list, packaging script syntax)
+# - suites: the medialibrary and VLC test suites, built in the packaging container
+#   (extras/package/appimage/run-tests.sh)
+name: Tests
+
+on:
+  push:
+    branches: [classical/main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quick:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Translation file list (po/POTFILES.in) matches the tree
+        run: sh test/check_POTFILES.sh >/dev/null
+      - name: Packaging scripts parse
+        run: |
+          for f in extras/package/appimage/*.sh extras/package/win32/ljt/*.sh; do
+            sh -n "$f" || exit 1
+          done
+
+  suites:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vlc
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/medialibrary
+          ref: classical/main
+          path: medialibrary
+      - name: Medialibrary and VLC test suites (Ubuntu 22.04 container, Qt 6.8)
+        env:
+          WORK: ${{ github.workspace }}/work
+          MEDIALIBRARY_DIR: ${{ github.workspace }}/medialibrary
+          CONTAINER_ENGINE: podman
+        run: vlc/extras/package/appimage/run-tests.sh

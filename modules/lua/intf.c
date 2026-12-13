@@ -59,28 +59,7 @@ static char *MakeConfig( intf_thread_t *p_intf, const char *name )
 {
     char *psz_config = NULL;
 
-    if( !strcmp( name, "http" ) )
-    {
-        char *psz_http_src = var_InheritString( p_intf, "http-src" );
-        bool b_http_index = var_InheritBool( p_intf, "http-index" );
-        if( psz_http_src )
-        {
-            char *psz_esc = config_StringEscape( psz_http_src );
-
-            if( asprintf( &psz_config, "http={dir='%s',no_index=%s}", psz_esc,
-                          b_http_index ? "true" : "false" ) == -1 )
-                psz_config = NULL;
-            free( psz_esc );
-            free( psz_http_src );
-        }
-        else
-        {
-            if( asprintf( &psz_config, "http={no_index=%s}",
-                          b_http_index ? "true" : "false" ) == -1 )
-                psz_config = NULL;
-        }
-    }
-    else if( !strcmp( name, "telnet" ) )
+    if( !strcmp( name, "telnet" ) )
     {
         char *psz_host = var_InheritString( p_intf, "telnet-host" );
         if( !strcmp( psz_host, "*console" ) )
@@ -304,7 +283,7 @@ static int Start_LuaIntf( vlc_object_t *p_this, const char *name )
 
     /*
      * Get the lua-config string.
-     * If the string is empty, try with the old http-* or telnet-* options
+     * If the string is empty, try with the telnet-* options
      * and build the right configuration line
      */
     bool b_config_set = false;
@@ -414,11 +393,6 @@ void Close_LuaIntf( vlc_object_t *p_this )
 int Open_LuaIntf( vlc_object_t *p_this )
 {
     return Start_LuaIntf( p_this, NULL );
-}
-
-int Open_LuaHTTP( vlc_object_t *p_this )
-{
-    return Start_LuaIntf( p_this, "http" );
 }
 
 int Open_LuaTelnet( vlc_object_t *p_this )

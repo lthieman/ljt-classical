@@ -357,6 +357,7 @@ modules/control/globalhotkeys/xcb.c
 modules/control/hotkeys.c
 modules/control/intromsg.h
 modules/control/lirc.c
+modules/control/ljtweb.c
 modules/control/ntservice.c
 modules/control/win_msg.c
 modules/demux/adaptive/adaptive.cpp
@@ -1408,21 +1409,7 @@ modules/visualization/projectm.cpp
 modules/visualization/visual/visual.c
 modules/visualization/visual/window_presets.h
 modules/visualization/vsxu.cpp
-share/lua/http/dialogs/batch_window.html
-share/lua/http/dialogs/browse_window.html
-share/lua/http/dialogs/create_stream.html
-share/lua/http/dialogs/equalizer_window.html
-share/lua/http/dialogs/error_window.html
-share/lua/http/dialogs/mosaic_window.html
-share/lua/http/dialogs/offset_window.html
-share/lua/http/dialogs/stream_config_window.html
-share/lua/http/dialogs/stream_window.html
-share/lua/http/index.html
-share/lua/http/mobile.html
-share/lua/http/mobile_browse.html
-share/lua/http/mobile_equalizer.html
-share/lua/http/mobile_view.html
-share/org.videolan.vlc.appdata.xml.in.in
+share/io.github.lthieman.LJTClassical.metainfo.xml.in.in
 
 
 # qt .ui files
@@ -1444,6 +1431,7 @@ share/org.videolan.vlc.appdata.xml.in.in
 #modules/gui/qt/dialogs/preferences/ui_sprefs_interface.h
 #modules/gui/qt/dialogs/preferences/ui_sprefs_subtitles.h
 #modules/gui/qt/dialogs/preferences/ui_sprefs_video.h
+#modules/gui/qt/dialogs/preferences/ui_sprefs_web.h
 #modules/gui/qt/dialogs/help/ui_update.h
 #modules/gui/qt/dialogs/extended/ui_video_effects.h
 #modules/gui/qt/dialogs/vlm/ui_vlm.h

@@ -53,13 +53,6 @@
 
 #define CONFIG_TEXT N_("Lua interface configuration")
 #define CONFIG_LONGTEXT N_("Lua interface configuration string. Format is: '[\"<interface module name>\"] = { <option> = <value>, ...}, ...'.")
-#define PASS_TEXT N_( "Password" )
-#define PASS_LONGTEXT N_( "A single password restricts access " \
-    "to this interface." )
-#define SRC_TEXT N_( "Source directory" )
-#define SRC_LONGTEXT NULL
-#define INDEX_TEXT N_( "Directory index" )
-#define INDEX_LONGTEXT N_( "Allow to build directory index" )
 
 #define SOCKS_SERVER_TEXT N_("SOCKS server")
 #define SOCKS_SERVER_LONGTEXT N_( \
@@ -669,16 +662,6 @@ vlc_module_begin ()
                     SOCKS_USER_TEXT, SOCKS_USER_LONGTEXT )
         add_password( "socks-pwd", NULL,
                       SOCKS_PASS_TEXT, SOCKS_PASS_LONGTEXT )
-
-    add_submodule ()
-        set_section( N_("Lua HTTP"), 0 )
-            add_password("http-password", NULL, PASS_TEXT, PASS_LONGTEXT)
-            add_string ( "http-src",  NULL, SRC_TEXT,  SRC_LONGTEXT )
-            add_bool   ( "http-index", false, INDEX_TEXT, INDEX_LONGTEXT )
-        set_capability( "interface", 0 )
-        set_callbacks( Open_LuaHTTP, Close_LuaIntf )
-        add_shortcut( "luahttp", "http" )
-        set_description( N_("Lua HTTP") )
 
     add_submodule ()
         set_section( N_("Lua Telnet"), 0 )
