@@ -390,6 +390,7 @@ function composerTracks(id, name) {
       menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
       menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8))}px`;
     }
+    const sel = getSelection(); if (sel) sel.removeAllRanges();
     const first = menu.querySelector('button');
     if (first) first.focus({ preventScroll: true });
   }
@@ -422,6 +423,11 @@ function composerTracks(id, name) {
   document.addEventListener('click', e => {
     if (swallow) { e.preventDefault(); e.stopPropagation(); }
   }, true);
+  /* the long press would also select the word under the finger */
+  document.addEventListener('selectstart', e => {
+    const t = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+    if (box || (touching && t && t.closest && t.closest('.row, .card, .section, .ctx-backdrop'))) e.preventDefault();
+  });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   addEventListener('hashchange', close);
 })();
