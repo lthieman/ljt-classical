@@ -359,12 +359,12 @@ function composerTracks(id, name) {
   };
 }
 (() => {
-  let box = null, timer = null, touching = false, swallow = false, sx = 0, sy = 0, touchEnd = null;
+  let box = null, timer = null, touching = false, swallow = false, sx = 0, sy = 0, touchEnd = null, openedAt = 0;
   const close = () => { if (box) { box.remove(); box = null; } };
   const owner = e => {
     const t = e.target;
     if (!t.closest || t.closest('button.icon')) return null;
-    const el = t.closest('.row, .card');
+    const el = t.closest('.row, .card, .section');
     return el && el._menu ? el : null;
   };
   function open(el, x, y) {
@@ -378,7 +378,13 @@ function composerTracks(id, name) {
       h('div', { class: 'ctx-title' }, title),
       h('button', { role: 'menuitem', onclick: run(playTracks) }, 'Play'),
       h('button', { role: 'menuitem', onclick: run(enqueue) }, 'Add to queue'));
-    box = h('div', { class: 'ctx-backdrop', onclick: close, oncontextmenu: e => { e.preventDefault(); close(); } }, menu);
+    /* A phone sends its own "contextmenu" at about the time our hold timer fires, and by then
+     * this backdrop is under the finger: only a right-click made well after opening closes it. */
+    box = h('div', { class: 'ctx-backdrop', onclick: close, oncontextmenu: e => {
+      e.preventDefault();
+      if (!touching && Date.now() - openedAt > 600) close();
+    } }, menu);
+    openedAt = Date.now();
     document.body.append(box);
     if (!matchMedia('(pointer: coarse)').matches) {          /* a popup at the pointer; touch gets a sheet */
       menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
@@ -697,7 +703,12 @@ const view = {
       byCat.get(k).push(w);
     });
     for (const k of [...byCat.keys()].sort((a, b) => a - b)) {
-      out.push(h('h3', { class: 'section' }, CATEGORIES[k] || 'Other'));
+      const heading = h('h3', { class: 'section' }, CATEGORIES[k] || 'Other');
+      const inCat = byCat.get(k);
+      heading._menu = { title: `${CATEGORIES[k] || 'Other'} – ${name}`, get: async () =>
+        (await Promise.all(inCat.map(async w => (await api(`api/works/${w.id}/tracks`))
+          .map(t => ({ ...t, sub: `${full} – ${w.title}` }))))).flat() };
+      out.push(heading);
       const ol = h('ol', {});
       byCat.get(k).forEach(w => ol.append(row({
         name: w.title, sub: w.catalogue || null, count: plural(w.tracks, 'track', 'tracks'),
@@ -713,7 +724,9 @@ const view = {
     const ol = h('ol', {});
     ol.append(row({ name: 'Tracks without a work', onclick: () => { location.hash = `#/composers/${id}/other`; },
                    menu: tracksFrom(`api/composers/${id}/tracks`, full, true) }));
-    out.push(h('h3', { class: 'section' }, 'Individual tracks'), ol);
+    const loose = h('h3', { class: 'section' }, 'Individual tracks');
+    loose._menu = { title: `Tracks without a work – ${name}`, get: tracksFrom(`api/composers/${id}/tracks`, full, true) };
+    out.push(loose, ol);
     if (!works.length) out.unshift(h('p', { class: 'empty' }, 'No works recorded for this composer.'));
     return out;
   },

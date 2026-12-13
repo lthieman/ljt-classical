@@ -106,7 +106,7 @@ body.has-mini #queue { bottom: var(--mini-h, 0px); }
 #toast { position: fixed; left: 50%; bottom: calc(96px + var(--safe-b)); transform: translateX(-50%); max-width: 90vw;
   padding: 10px 16px; background: var(--panel); border: 1px solid var(--separator); border-radius: 999px; z-index: 20; }
 
-.row, .card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.row, .card, .section { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .ctx-backdrop { position: fixed; inset: 0; z-index: 30; }
 .ctx { position: fixed; min-width: 200px; max-width: min(320px, 90vw); padding: 4px 0; background: var(--panel);
   border: 1px solid var(--separator); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
