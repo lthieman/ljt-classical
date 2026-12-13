@@ -1116,6 +1116,7 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
             panel_label->setText( qtr("Web Server Settings") );
 
             configBool( "ljtweb-enable", ui.enableCheckBox );
+            configBool( "ljtweb-playlists", ui.playlistsCheckBox );
             configGeneric<IntegerConfigControl>( "ljtweb-port", ui.portLabel, ui.portSpinBox );
             ui.portSpinBox->setRange( 1, 65535 );
             configGeneric<StringConfigControl>( "ljtweb-password", ui.passwordLabel, ui.passwordLineEdit );

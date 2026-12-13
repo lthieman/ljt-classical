@@ -111,8 +111,17 @@ async function post(path) {
   const go = () => fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'ljt' } });
   let r = await go();
   if (r.status === 401) { await signIn(); r = await go(); }
+  if (r.status === 403) {
+    caps.playlists = false;
+    throw new Error('Changing playlists is switched off in the LJT-Classical preferences.');
+  }
   if (!r.ok) throw new Error(`The server answered ${r.status}.`);
   return r.json();
+}
+/* what the server allows (the owner can switch playlist changes off in Preferences) */
+const caps = { playlists: false };
+async function refreshCaps() {
+  try { caps.playlists = !!(await fetchJson('api/ping')).playlists; } catch (e) { /* keep what we knew */ }
 }
 async function createPlaylist(name) {
   const r = await post(`api/playlists/new?name=${encodeURIComponent(name)}`);
@@ -428,7 +437,8 @@ function composerTracks(id, name) {
       h('div', { class: 'ctx-title', 'data-title': title }),
       h('button', { role: 'menuitem', onclick: run(playTracks) }, 'Play'),
       h('button', { role: 'menuitem', onclick: run(enqueue) }, 'Add to queue'),
-      h('button', { role: 'menuitem', onclick: () => pickPlaylist(menu, get) }, 'Add to playlist\u2026'));
+      caps.playlists ? h('button', { role: 'menuitem', onclick: () => pickPlaylist(menu, get) }, 'Add to playlist\u2026') : null);
+    refreshCaps();                              /* the owner may change the setting: know it for the next time */
     /* A phone sends its own "contextmenu" at about the time our hold timer fires, and by then
      * this backdrop is under the finger: only a right-click made well after opening closes it. */
     box = h('div', { class: 'ctx-backdrop', onclick: close, oncontextmenu: e => {
@@ -835,6 +845,7 @@ const view = {
 let navToken = 0;
 async function route() {
   const token = ++navToken;
+  refreshCaps();
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   const kind = parts[0] || 'composers';
   const id = parts[1] != null ? Number(parts[1]) : null;

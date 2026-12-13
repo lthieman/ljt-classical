@@ -42,9 +42,10 @@
  *  - media and artwork are only ever looked up by media-library id, never by
  *    a path given by the client; static files are limited to one directory
  *    and to a strict set of characters in their names;
- *  - the only requests that change anything are those two POSTs: they take no
- *    body, need the password or session like everything else, and a header that
- *    a page on another site cannot send (cross-site forms and images cannot);
+ *  - the only requests that change anything are those two POSTs: they are off
+ *    unless "Let the web app change playlists" is ticked, take no body, need the
+ *    password or session like everything else, and a header that a page on
+ *    another site cannot send (cross-site forms and images cannot);
  *  - the server is off unless enabled and refuses to start without a password.
  */
 
@@ -1220,16 +1221,17 @@ static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
 
     if (rq->post)
     {
-        if (!rq->xhr)
+        if (!rq->xhr || !var_InheritBool(intf, "ljtweb-playlists"))
             return SendError(tls, rq, 403, "Forbidden", NULL);
         return ApiPlaylistWrite(intf, tls, rq, target + 15, query);
     }
 
     if (!strcmp(target, "/api/ping"))
     {
-        char body[96];
+        char body[128];
         int n = snprintf(body, sizeof (body),
-                         "{\"name\":\"LJT-Classical\",\"version\":\"%s\"}", LJT_VERSION);
+                         "{\"name\":\"LJT-Classical\",\"version\":\"%s\",\"playlists\":%s}",
+                         LJT_VERSION, var_InheritBool(intf, "ljtweb-playlists") ? "true" : "false");
         return SendBody(tls, rq, 200, "OK", "application/json", body, n, NULL, true);
     }
 
@@ -1728,6 +1730,10 @@ static void Close(vlc_object_t *obj)
 #define ROOT_LONGTEXT N_("Folder holding the web app (index.html and so on). " \
     "Leave empty to use the one installed with LJT-Classical.")
 
+#define PLAYLISTS_TEXT N_("Let the web app change playlists")
+#define PLAYLISTS_LONGTEXT N_("Allow whoever has the password to create playlists and add tracks to " \
+    "them from the web app. Off by default: the web app can then only browse and play.")
+
 #define ENABLE_TEXT N_("Start the web server automatically")
 #define ENABLE_LONGTEXT N_("Start the web server whenever LJT-Classical starts. " \
     "A password is required.")
@@ -1751,6 +1757,7 @@ vlc_module_begin()
     add_directory("ljtweb-root", NULL, ROOT_TEXT, ROOT_LONGTEXT)
     add_shortcut("ljtweb")
     add_bool("ljtweb-enable", false, ENABLE_TEXT, ENABLE_LONGTEXT)
+    add_bool("ljtweb-playlists", false, PLAYLISTS_TEXT, PLAYLISTS_LONGTEXT)
     add_submodule()
         set_capability("autorun", 30)
         set_callback(AutoRun)
