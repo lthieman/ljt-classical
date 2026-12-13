@@ -360,7 +360,8 @@ function composerTracks(id, name) {
 }
 (() => {
   let box = null, timer = null, touching = false, swallow = false, sx = 0, sy = 0, touchEnd = null, openedAt = 0;
-  const close = () => { if (box) { box.remove(); box = null; } };
+  const body = document.body;
+  const close = () => { if (box) { box.remove(); box = null; } body.classList.remove('ctx-open'); };
   const owner = e => {
     const t = e.target;
     if (!t.closest || t.closest('button.icon')) return null;
@@ -375,7 +376,7 @@ function composerTracks(id, name) {
       try { fn(await get()); } catch (err) { toast(err.message); }
     };
     const menu = h('div', { class: 'ctx', role: 'menu', onclick: e => e.stopPropagation() },
-      h('div', { class: 'ctx-title' }, title),
+      h('div', { class: 'ctx-title', 'data-title': title }),
       h('button', { role: 'menuitem', onclick: run(playTracks) }, 'Play'),
       h('button', { role: 'menuitem', onclick: run(enqueue) }, 'Add to queue'));
     /* A phone sends its own "contextmenu" at about the time our hold timer fires, and by then
@@ -385,6 +386,7 @@ function composerTracks(id, name) {
       if (!touching && Date.now() - openedAt > 600) close();
     } }, menu);
     openedAt = Date.now();
+    body.classList.add('ctx-open');
     document.body.append(box);
     if (!matchMedia('(pointer: coarse)').matches) {          /* a popup at the pointer; touch gets a sheet */
       menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
@@ -410,14 +412,16 @@ function composerTracks(id, name) {
     const el = e.touches.length === 1 ? owner(e) : null;
     if (!el) return;
     sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    body.classList.add('ctx-open');            /* no text selection while the finger is held down */
     timer = setTimeout(() => { timer = null; swallow = true; open(el, sx, sy); }, 500);
   }, { passive: true });
   document.addEventListener('touchmove', e => {
     const t = e.touches[0];
-    if (timer && Math.hypot(t.clientX - sx, t.clientY - sy) > 10) { clearTimeout(timer); timer = null; }
+    if (timer && Math.hypot(t.clientX - sx, t.clientY - sy) > 10) { clearTimeout(timer); timer = null; body.classList.remove('ctx-open'); }
   }, { passive: true });
   for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, () => {
     clearTimeout(timer); timer = null;
+    if (!box) body.classList.remove('ctx-open');
     touchEnd = setTimeout(() => { touching = false; swallow = false; }, 400);
   }, { passive: true });
   document.addEventListener('click', e => {
@@ -427,6 +431,9 @@ function composerTracks(id, name) {
   document.addEventListener('selectstart', e => {
     const t = e.target.nodeType === 1 ? e.target : e.target.parentElement;
     if (box || (touching && t && t.closest && t.closest('.row, .card, .section, .ctx-backdrop'))) e.preventDefault();
+  });
+  document.addEventListener('selectionchange', () => {
+    if (box || body.classList.contains('ctx-open')) { const sel = getSelection(); if (sel && !sel.isCollapsed) sel.removeAllRanges(); }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   addEventListener('hashchange', close);

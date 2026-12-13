@@ -111,7 +111,9 @@ body.has-mini #queue { bottom: var(--mini-h, 0px); }
 .ctx-backdrop { position: fixed; inset: 0; z-index: 30; }
 .ctx { position: fixed; min-width: 200px; max-width: min(320px, 90vw); padding: 4px 0; background: var(--panel);
   border: 1px solid var(--separator); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
-.ctx-title { padding: 8px 16px; color: var(--fg2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx-title::before { content: attr(data-title); }
+body.ctx-open, body.ctx-open * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
+.ctx-title { pointer-events: none; padding: 8px 16px; color: var(--fg2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctx button { display: block; width: 100%; padding: 12px 16px; text-align: left; font: inherit; color: var(--fg); background: none; border: 0; }
 .ctx button:hover, .ctx button:focus-visible { background: var(--separator); outline: none; }
 @media (pointer: coarse) {
