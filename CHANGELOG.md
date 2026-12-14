@@ -4,7 +4,7 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 <https://github.com/lthieman/ljt-classical/releases>. (The changelog of upstream VLC is in
 [NEWS](NEWS).)
 
-## Unreleased
+## 0.1.15 - 2026-12-13
 
 Security
 - The web server stores its password only as a salted PBKDF2 hash. A password typed in
