@@ -543,6 +543,8 @@
 
 /* Simple version string */
 #mesondefine VERSION_MESSAGE
+#mesondefine LJT_VERSION
+#mesondefine LJT_VERSION_MESSAGE
 
 /* compiler */
 #mesondefine VLC_COMPILER

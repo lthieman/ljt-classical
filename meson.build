@@ -1013,6 +1013,20 @@ cdata.set_quoted('VERSION',         vlc_version)
 cdata.set_quoted('PACKAGE_VERSION', vlc_version)
 cdata.set_quoted('VERSION_MESSAGE', f'@vlc_version@ @vlc_version_codename@')
 
+# LJT-Classical release number: one place only, the LJT_VERSION line of configure.ac
+ljt_version = ''
+foreach line : import('fs').read('configure.ac').split('\n')
+    if line.startswith('LJT_VERSION="')
+        ljt_version = line.split('"')[1]
+    endif
+endforeach
+if ljt_version == ''
+    error('LJT_VERSION not found in configure.ac')
+endif
+cdata.set_quoted('LJT_VERSION', ljt_version)
+cdata.set_quoted('LJT_VERSION_MESSAGE',
+    f'LJT-Classical @ljt_version@ (based on VLC @vlc_version@ @vlc_version_codename@)')
+
 cdata.set('VERSION_MAJOR',      vlc_version_major)
 cdata.set('VERSION_MINOR',      vlc_version_minor)
 cdata.set('VERSION_REVISION',   vlc_version_revision)

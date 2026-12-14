@@ -27,6 +27,19 @@ jobs:
             sh -n "$f" || exit 1
           done
 
+  # The packages are built with autotools; this keeps the meson build (which VLC
+  # still calls experimental) from drifting, so the web server must still build.
+  meson:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends meson ninja-build flex bison gettext pkg-config libgcrypt20-dev
+      - name: Configure and build the core and the web server
+        run: |
+          meson setup "$RUNNER_TEMP/mesonb" . -Dqt=disabled -Dmedialibrary=disabled
+          ninja -C "$RUNNER_TEMP/mesonb" modules/libljtweb_plugin.so
+
   suites:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
