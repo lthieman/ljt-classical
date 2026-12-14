@@ -34,6 +34,11 @@ jobs:
           MEDIALIBRARY_DIR: ${{ github.workspace }}/medialibrary
           CONTAINER_ENGINE: podman
         run: vlc/extras/package/appimage/build.sh
+      - name: Web server password, lockout and header tests (on the packaged AppImage)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ai" && cd "$RUNNER_TEMP/ai"
+          "$GITHUB_WORKSPACE"/work/out/*.AppImage --appimage-extract >/dev/null
+          python3 -I "$GITHUB_WORKSPACE/vlc/extras/package/appimage/test-ljtweb.py" "$RUNNER_TEMP/ai/squashfs-root"
       - uses: actions/upload-artifact@v4
         with:
           name: LJT-Classical-x86_64.AppImage

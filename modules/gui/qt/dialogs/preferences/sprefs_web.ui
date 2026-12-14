@@ -128,7 +128,7 @@
    <item>
     <widget class="QLabel" name="notesLabel">
      <property name="text">
-      <string>The checkbox only decides whether the server starts when LJT-Classical starts; use the buttons to start, restart or stop it now. Starting saves these settings. The connection is not encrypted, so for use away from home, connect through a VPN such as NetBird and listen on its address. The password is stored in the settings file as plain text.</string>
+      <string>The checkbox only decides whether the server starts when LJT-Classical starts; use the buttons to start, restart or stop it now. Starting saves these settings. The connection is not encrypted, so for use away from home, connect through a VPN such as NetBird and listen on its address. The password is stored only as a salted hash, so it cannot be shown again: note down a generated one before you start the server.</string>
      </property>
      <property name="wordWrap"><bool>true</bool></property>
     </widget>

@@ -13,7 +13,8 @@ libhotkeys_plugin_la_SOURCES = control/hotkeys.c
 libhotkeys_plugin_la_LIBADD = $(LIBM)
 
 libljtweb_plugin_la_SOURCES = control/ljtweb.c
-libljtweb_plugin_la_LIBADD = $(SOCKET_LIBS)
+libljtweb_plugin_la_CFLAGS = $(AM_CFLAGS) $(GCRYPT_CFLAGS)
+libljtweb_plugin_la_LIBADD = $(SOCKET_LIBS) $(GCRYPT_LIBS)
 # XXX: netsync disabled, move current code to new playlist/player and add a
 # way to control the output clock from the player
 #libnetsync_plugin_la_SOURCES = control/netsync.c
@@ -28,8 +29,12 @@ control_PLUGINS += \
 	libdummy_plugin.la \
 	libgestures_plugin.la \
 	libhotkeys_plugin.la \
-	libljtweb_plugin.la \
 	librc_plugin.la
+
+# the web server stores its password as a PBKDF2 hash (libgcrypt)
+if HAVE_GCRYPT
+control_PLUGINS += libljtweb_plugin.la
+endif
 
 liblirc_plugin_la_SOURCES = control/lirc.c
 liblirc_plugin_la_LIBADD = -llirc_client

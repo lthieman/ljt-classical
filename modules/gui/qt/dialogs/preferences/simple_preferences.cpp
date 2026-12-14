@@ -1196,7 +1196,21 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                     }
                 } );
 
-            auto refresh = [&ui, checkedHosts]() {
+            /* The server keeps only a hash of the password (it converts a typed one and
+             * removes it from the settings), so the field is empty once one is set. */
+            auto passwordIsSet = []() {
+                char *h = config_GetPsz( "ljtweb-password-hash" );
+                const bool set = h != nullptr && h[0] != '\0';
+                free( h );
+                return set;
+            };
+            auto showPasswordState = [&ui, passwordIsSet]() {
+                ui.passwordLineEdit->setPlaceholderText( passwordIsSet()
+                    ? qtr("A password is set. Type a new one to change it.") : QString() );
+            };
+            showPasswordState();
+
+            auto refresh = [&ui, checkedHosts, passwordIsSet]() {
                 const QStringList hosts = checkedHosts();
                 /* the buttons start the server whatever the checkbox says, so the
                  * settings are always editable and always checked */
@@ -1215,7 +1229,7 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                     : QString() );
 
                 QString warn;
-                if( on && ui.passwordLineEdit->text().isEmpty() )
+                if( on && ui.passwordLineEdit->text().isEmpty() && !passwordIsSet() )
                     warn = qtr("Enter a password: the server will not start without one.");
                 else if( on && hosts.isEmpty() )
                     warn = qtr("Tick at least one address to listen on.");
@@ -1259,10 +1273,11 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                 ui.stopButton->setEnabled( running );
             };
             connect( ui.startButton, &QPushButton::clicked, this,
-                [this, &ui, serverStatus, checkedHosts]() {
-                    if( ui.passwordLineEdit->text().isEmpty() || checkedHosts().isEmpty() )
+                [this, &ui, serverStatus, checkedHosts, passwordIsSet, showPasswordState]() {
+                    const bool noPassword = ui.passwordLineEdit->text().isEmpty() && !passwordIsSet();
+                    if( noPassword || checkedHosts().isEmpty() )
                     {
-                        ui.warningLabel->setText( ui.passwordLineEdit->text().isEmpty()
+                        ui.warningLabel->setText( noPassword
                             ? qtr("Enter a password: the server will not start without one.")
                             : qtr("Tick at least one address to listen on.") );
                         return;
@@ -1273,6 +1288,11 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                         intf_Create( libvlc, "ljtweb" );
                     else
                         var_SetString( libvlc, "ljtweb-control", "start" );
+                    /* the server has now stored the password as a hash and removed
+                     * the typed one: do not write it back when the dialog is saved */
+                    if( passwordIsSet() )
+                        ui.passwordLineEdit->clear();
+                    showPasswordState();
                     serverStatus();
                 } );
             connect( ui.stopButton, &QPushButton::clicked, this,

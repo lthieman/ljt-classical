@@ -24,7 +24,8 @@ vlc_modules += {
 vlc_modules += {
     'name' : 'ljtweb',
     'sources' : files('ljtweb.c'),
-    'dependencies' : [socket_libs],
+    'dependencies' : [socket_libs, gcrypt_dep],
+    'enabled' : gcrypt_dep.found(),
     'plugin_dir' : 'control',
 }
 

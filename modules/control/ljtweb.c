@@ -46,7 +46,14 @@
  *    unless "Let the web app change playlists" is ticked, take no body, need the
  *    password or session like everything else, and a header that a page on
  *    another site cannot send (cross-site forms and images cannot);
- *  - the server is off unless enabled and refuses to start without a password.
+ *  - the server is off unless enabled and refuses to start without a password;
+ *  - the password is kept only as a salted PBKDF2 hash ("ljtweb-password-hash"):
+ *    a password typed in Preferences (or given on the command line) is converted
+ *    the next time the server starts or LJT-Classical launches, and removed;
+ *  - a client address that fails to sign in several times is refused for a while,
+ *    and only one password check runs at a time;
+ *  - every response carries headers that keep other sites from framing the app,
+ *    leaking its address, or running scripts the app did not ship.
  */
 
 #ifdef HAVE_CONFIG_H
@@ -86,6 +93,8 @@
 #include <vlc_rand.h>
 #include <vlc_configuration.h>
 #include <vlc_media_library.h>
+#include <gcrypt.h>
+#include <vlc_gcrypt.h>
 
 #define MAX_CONNECTIONS   32
 #define MAX_REQUEST_SIZE  8192
@@ -106,18 +115,33 @@ struct session
     vlc_tick_t expires;
 };
 
+#define MAX_TRACKED      64     /* client addresses remembered for throttling */
+#define MAX_FAILS         8     /* wrong passwords tolerated ... */
+#define FAIL_WINDOW_S   600     /* ... within this many seconds ... */
+#define LOCKOUT_S       300     /* ... before the address is refused this long */
+
+struct attempt
+{
+    char addr[64];              /* numeric peer address, empty when unused */
+    unsigned fails;
+    vlc_tick_t first;           /* time of the first failure counted */
+    vlc_tick_t blocked_until;
+};
+
 struct intf_sys_t
 {
     vlc_thread_t thread;
     bool running;               /* listening (thread started) */
     vlc_mutex_t control;        /* serialises start / stop requests */
     int *fds;
-    char *password;
+    char *hash;                 /* "pbkdf2-sha512$iterations$salt$hash" */
     char *root;                 /* directory of the web app, may not exist */
     vlc_mutex_t lock;
     conn_t *conns;
     unsigned nconns;
     struct session sessions[MAX_SESSIONS];   /* protected by lock */
+    vlc_mutex_t kdf;            /* one password check at a time */
+    struct attempt attempts[MAX_TRACKED];    /* protected by lock */
 };
 
 struct conn
@@ -126,6 +150,7 @@ struct conn
     vlc_thread_t thread;
     intf_thread_t *intf;
     vlc_tls_t *tls;
+    char peer[64];              /* numeric address of the client */
     atomic_bool done;
 };
 
@@ -175,6 +200,146 @@ static bool SecretEquals(const char *a, const char *b)
     for (size_t i = 0; i < la; i++)
         diff |= (unsigned char)a[i] ^ (unsigned char)b[i % (lb ? lb : 1)];
     return diff == 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Password storage: a salted PBKDF2 hash, never the password itself    */
+/* ------------------------------------------------------------------ */
+
+#define HASH_PREFIX     "pbkdf2-sha512$"
+#define HASH_ITER       210000      /* OWASP's figure for PBKDF2-HMAC-SHA512 */
+#define HASH_SALT       16
+#define HASH_LEN        64
+#define HASH_TEXT_MAX   (sizeof (HASH_PREFIX) + 16 + 2 * HASH_SALT + 2 * HASH_LEN)
+
+static void Wipe(void *p, size_t n)
+{
+    volatile unsigned char *v = p;
+    while (n--)
+        *v++ = 0;
+}
+
+static void ToHex(const unsigned char *in, size_t n, char *out)
+{
+    static const char digits[] = "0123456789abcdef";
+    for (size_t i = 0; i < n; i++)
+    {
+        out[2 * i] = digits[in[i] >> 4];
+        out[2 * i + 1] = digits[in[i] & 15];
+    }
+    out[2 * n] = '\0';
+}
+
+static int HexDigit(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+
+/* Exactly 2 * n lower-case hex digits, then the end of the string. */
+static int FromHex(const char *in, size_t n, unsigned char *out)
+{
+    if (strlen(in) != 2 * n)
+        return -1;
+    for (size_t i = 0; i < n; i++)
+    {
+        int hi = HexDigit(in[2 * i]), lo = HexDigit(in[2 * i + 1]);
+        if (hi < 0 || lo < 0)
+            return -1;
+        out[i] = (unsigned char)(hi << 4 | lo);
+    }
+    return 0;
+}
+
+static bool Derive(const char *password, const unsigned char *salt,
+                   unsigned long iterations, unsigned char *key)
+{
+    vlc_gcrypt_init();
+    return gcry_kdf_derive(password, strlen(password), GCRY_KDF_PBKDF2,
+                           GCRY_MD_SHA512, salt, HASH_SALT, iterations,
+                           HASH_LEN, key) == 0;
+}
+
+/* Writes "pbkdf2-sha512$<iterations>$<salt hex>$<hash hex>" to out. */
+static int HashPassword(const char *password, char *out, size_t size)
+{
+    unsigned char salt[HASH_SALT], key[HASH_LEN];
+    char salt_hex[2 * HASH_SALT + 1], key_hex[2 * HASH_LEN + 1];
+
+    vlc_rand_bytes(salt, sizeof (salt));
+    if (!Derive(password, salt, HASH_ITER, key))
+        return -1;
+    ToHex(salt, sizeof (salt), salt_hex);
+    ToHex(key, sizeof (key), key_hex);
+    Wipe(key, sizeof (key));
+    int n = snprintf(out, size, HASH_PREFIX "%u$%s$%s", (unsigned)HASH_ITER,
+                     salt_hex, key_hex);
+    return n < 0 || (size_t)n >= size ? -1 : 0;
+}
+
+static bool VerifyPassword(const char *password, const char *stored)
+{
+    if (strncmp(stored, HASH_PREFIX, strlen(HASH_PREFIX)))
+        return false;
+    const char *p = stored + strlen(HASH_PREFIX);
+    char *end;
+    unsigned long iterations = strtoul(p, &end, 10);
+    /* a damaged or tampered setting must not make every check take forever */
+    if (end == p || *end != '$' || iterations < 1000 || iterations > 5000000)
+        return false;
+    p = end + 1;
+    const char *dollar = strchr(p, '$');
+    if (dollar == NULL || (size_t)(dollar - p) != 2 * HASH_SALT)
+        return false;
+
+    char salt_hex[2 * HASH_SALT + 1];
+    memcpy(salt_hex, p, 2 * HASH_SALT);
+    salt_hex[2 * HASH_SALT] = '\0';
+    unsigned char salt[HASH_SALT], want[HASH_LEN], got[HASH_LEN];
+    if (FromHex(salt_hex, HASH_SALT, salt) || FromHex(dollar + 1, HASH_LEN, want))
+        return false;
+    if (!Derive(password, salt, iterations, got))
+        return false;
+
+    unsigned char diff = 0;
+    for (size_t i = 0; i < HASH_LEN; i++)
+        diff |= got[i] ^ want[i];
+    Wipe(got, sizeof (got));
+    return diff == 0;
+}
+
+/* The stored hash of the password. A plain password typed in Preferences (or
+ * given with --ljtweb-password) is first turned into a hash and removed from
+ * the settings. Returns a new string, or NULL when no password is set. */
+static char *StoredHash(vlc_object_t *obj)
+{
+    char *plain = var_InheritString(obj, "ljtweb-password");
+    if (plain != NULL && plain[0] != '\0')
+    {
+        char hash[HASH_TEXT_MAX];
+        if (HashPassword(plain, hash, sizeof (hash)) == 0)
+        {
+            config_PutPsz("ljtweb-password-hash", hash);
+            config_PutPsz("ljtweb-password", "");
+            config_SaveConfigFile(obj);
+        }
+        else
+            msg_Err(obj, "cannot hash the web server password");
+    }
+    if (plain != NULL)
+    {
+        Wipe(plain, strlen(plain));
+        free(plain);
+    }
+
+    char *hash = var_InheritString(obj, "ljtweb-password-hash");
+    if (hash != NULL && hash[0] == '\0')
+    {
+        free(hash);
+        hash = NULL;
+    }
+    return hash;
 }
 
 static bool ParseId(const char *s, int64_t *id)
@@ -235,23 +400,38 @@ typedef struct
     bool head;
     bool post;
     bool xhr;               /* has an X-Requested-With header */
+    bool https;             /* a TLS-terminating proxy said so (X-Forwarded-Proto) */
+    const char *peer;       /* numeric address of the client */
     bool keepalive;
     const char *range;      /* value of the Range header or NULL */
     const char *auth;       /* Authorization header or NULL */
     const char *cookie;     /* Cookie header or NULL */
 } request_t;
 
+/* Sent with every response. The app is one origin: its own script and styles,
+ * images and audio from itself (or blob:/data: for artwork), no frames, no
+ * plug-ins, no other site's content, and no referrer when following a link. */
+#define SECURITY_HEADERS \
+    "Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; " \
+        "media-src 'self' blob:; object-src 'none'; base-uri 'none'; " \
+        "form-action 'self'; frame-ancestors 'none'\r\n" \
+    "X-Frame-Options: DENY\r\n" \
+    "Referrer-Policy: no-referrer\r\n" \
+    "Cross-Origin-Resource-Policy: same-origin\r\n" \
+    "Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n"
+
 static int SendHead(vlc_tls_t *tls, const request_t *rq, int code,
                     const char *reason, const char *ctype, int64_t length,
                     const char *extra, bool nostore)
 {
-    char head[1024];
+    char head[2048];
     int n = snprintf(head, sizeof (head),
         "HTTP/1.1 %d %s\r\n"
         "Server: LJT-Classical\r\n"
         "Content-Type: %s\r\n"
         "Content-Length: %" PRId64 "\r\n"
         "X-Content-Type-Options: nosniff\r\n"
+        SECURITY_HEADERS
         "%s"
         "%s"
         "Connection: %s\r\n"
@@ -1082,17 +1262,113 @@ static void SessionDestroy(intf_sys_t *sys, const char *cookie)
     vlc_mutex_unlock(&sys->lock);
 }
 
-static bool BasicAuthorized(const intf_sys_t *sys, const char *header)
+/* ------------------------------------------------------------------ */
+/* Sign-in attempts                                                     */
+/* ------------------------------------------------------------------ */
+
+/* The entry for a client address (the caller holds sys->lock). With create,
+ * a new one is made, dropping the oldest entry when the table is full. */
+static struct attempt *AttemptFor(intf_sys_t *sys, const char *addr,
+                                  vlc_tick_t now, bool create)
 {
-    if (header == NULL || strncasecmp(header, "Basic ", 6))
-        return false;
-    char *decoded = vlc_b64_decode(header + 6);
-    if (decoded == NULL)
-        return false;
-    const char *colon = strchr(decoded, ':');
-    bool ok = colon != NULL && SecretEquals(colon + 1, sys->password);
-    free(decoded);
-    return ok;
+    struct attempt *spare = NULL, *oldest = &sys->attempts[0];
+    for (int i = 0; i < MAX_TRACKED; i++)
+    {
+        struct attempt *a = &sys->attempts[i];
+        if (!strcmp(a->addr, addr))
+            return a;
+        if (a->addr[0] == '\0')
+        {
+            if (spare == NULL)
+                spare = a;
+        }
+        else if (a->first < oldest->first)
+            oldest = a;
+    }
+    if (!create)
+        return NULL;
+    struct attempt *a = spare != NULL ? spare : oldest;
+    memset(a, 0, sizeof (*a));
+    snprintf(a->addr, sizeof (a->addr), "%s", addr);
+    a->first = now;
+    return a;
+}
+
+static bool Throttled(intf_sys_t *sys, const char *addr)
+{
+    vlc_tick_t now = vlc_tick_now();
+    vlc_mutex_lock(&sys->lock);
+    struct attempt *a = AttemptFor(sys, addr, now, false);
+    bool blocked = a != NULL && a->blocked_until > now;
+    vlc_mutex_unlock(&sys->lock);
+    return blocked;
+}
+
+static void NoteAttempt(intf_thread_t *intf, const char *addr, bool ok)
+{
+    intf_sys_t *sys = intf->p_sys;
+    vlc_tick_t now = vlc_tick_now();
+    bool locked = false;
+
+    vlc_mutex_lock(&sys->lock);
+    struct attempt *a = AttemptFor(sys, addr, now, !ok);
+    if (a != NULL)
+    {
+        if (ok)
+            memset(a, 0, sizeof (*a));          /* signed in: forget the failures */
+        else
+        {
+            if (a->first + VLC_TICK_FROM_SEC(FAIL_WINDOW_S) <= now)
+            {
+                a->fails = 0;
+                a->first = now;
+            }
+            if (++a->fails >= MAX_FAILS)
+            {
+                a->blocked_until = now + VLC_TICK_FROM_SEC(LOCKOUT_S);
+                a->fails = 0;
+                a->first = now;
+                locked = true;
+            }
+        }
+    }
+    vlc_mutex_unlock(&sys->lock);
+
+    if (locked)
+        msg_Warn(intf, "too many wrong passwords from %s: refusing it for %d minutes",
+                 addr, LOCKOUT_S / 60);
+}
+
+enum { AUTH_NO = 0, AUTH_YES = 1, AUTH_LOCKED = -1 };
+
+/* Checks the password in an Authorization: Basic header (the user name is
+ * ignored). Addresses that keep getting it wrong are refused without any
+ * checking, and only one check runs at a time, so guessing cannot be used to
+ * keep the computer busy. */
+static int BasicCheck(intf_thread_t *intf, const request_t *rq)
+{
+    intf_sys_t *sys = intf->p_sys;
+    if (rq->auth == NULL || strncasecmp(rq->auth, "Basic ", 6))
+        return AUTH_NO;
+    if (Throttled(sys, rq->peer))
+        return AUTH_LOCKED;
+
+    bool ok = false;
+    char *decoded = vlc_b64_decode(rq->auth + 6);
+    if (decoded != NULL)
+    {
+        const char *colon = strchr(decoded, ':');
+        if (colon != NULL)
+        {
+            vlc_mutex_lock(&sys->kdf);
+            ok = VerifyPassword(colon + 1, sys->hash);
+            vlc_mutex_unlock(&sys->kdf);
+        }
+        Wipe(decoded, strlen(decoded));
+        free(decoded);
+    }
+    NoteAttempt(intf, rq->peer, ok);
+    return ok ? AUTH_YES : AUTH_NO;
 }
 
 #define MAX_APPEND 500
@@ -1176,20 +1452,20 @@ static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
     if (!strcmp(target, "/api/login"))
     {
         /* the password comes in an Authorization header (never in the URL) */
-        if (!BasicAuthorized(sys, rq->auth))
+        int auth = BasicCheck(intf, rq);
+        if (auth == AUTH_LOCKED)
+            return SendError(tls, rq, 429, "Too Many Requests", "Retry-After: 300\r\n");
+        if (auth != AUTH_YES)
         {
             if (rq->auth != NULL)
-            {
                 msg_Warn(intf, "rejected a sign-in with a wrong password");
-                vlc_tick_sleep(VLC_TICK_FROM_SEC(1));   /* slow down guessing */
-            }
             return SendError(tls, rq, 401, "Unauthorized", NULL);
         }
-        char token[33], extra[160];
+        char token[33], extra[192];
         SessionCreate(sys, token);
         snprintf(extra, sizeof (extra), "Set-Cookie: " COOKIE_NAME "=%s; Path=/; "
-                 "HttpOnly; SameSite=Strict; Max-Age=%d\r\n",
-                 token, SESSION_DAYS * 24 * 3600);
+                 "HttpOnly; SameSite=Strict%s; Max-Age=%d\r\n",
+                 token, rq->https ? "; Secure" : "", SESSION_DAYS * 24 * 3600);
         static const char ok[] = "{\"ok\":true}";
         return SendBody(tls, rq, 200, "OK", "application/json", ok,
                         sizeof (ok) - 1, extra, true);
@@ -1200,23 +1476,28 @@ static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
         SessionDestroy(sys, rq->cookie);
         static const char ok[] = "{\"ok\":true}";
         return SendBody(tls, rq, 200, "OK", "application/json", ok, sizeof (ok) - 1,
-                        "Set-Cookie: " COOKIE_NAME "=; Path=/; HttpOnly; "
-                        "SameSite=Strict; Max-Age=0\r\n", true);
+                        rq->https ? "Set-Cookie: " COOKIE_NAME "=; Path=/; HttpOnly; "
+                                    "SameSite=Strict; Secure; Max-Age=0\r\n"
+                                  : "Set-Cookie: " COOKIE_NAME "=; Path=/; HttpOnly; "
+                                    "SameSite=Strict; Max-Age=0\r\n", true);
     }
 
     /* The app itself (HTML, script, icons) is public so it can show the sign-in
      * page; the library, files and artwork need a session or the password. */
     const bool is_static = strncmp(target, "/api/", 5) && strncmp(target, "/media/", 7)
                         && strncmp(target, "/art/", 5);
-    if (!is_static && !BasicAuthorized(sys, rq->auth) && !SessionValid(sys, rq->cookie))
+    if (!is_static && !SessionValid(sys, rq->cookie))
     {
-        if (rq->auth != NULL)
+        int auth = BasicCheck(intf, rq);
+        if (auth == AUTH_LOCKED)
+            return SendError(tls, rq, 429, "Too Many Requests", "Retry-After: 300\r\n");
+        if (auth != AUTH_YES)
         {
-            msg_Warn(intf, "rejected a request with a wrong password");
-            vlc_tick_sleep(VLC_TICK_FROM_SEC(1));
+            if (rq->auth != NULL)
+                msg_Warn(intf, "rejected a request with a wrong password");
+            /* no WWW-Authenticate: the browser must not pop up its own dialog */
+            return SendError(tls, rq, 401, "Unauthorized", NULL);
         }
-        /* no WWW-Authenticate: the browser must not pop up its own dialog */
-        return SendError(tls, rq, 401, "Unauthorized", NULL);
     }
 
     if (rq->post)
@@ -1314,7 +1595,7 @@ static ssize_t ReadHead(vlc_tls_t *tls, char *buf, size_t max, bool idle)
     return -1;                  /* head too large */
 }
 
-static void Serve(intf_thread_t *intf, vlc_tls_t *tls)
+static void Serve(intf_thread_t *intf, vlc_tls_t *tls, const char *peer)
 {
     char buf[MAX_REQUEST_SIZE];
 
@@ -1337,7 +1618,8 @@ static void Serve(intf_thread_t *intf, vlc_tls_t *tls)
             return;
         *version++ = '\0';
 
-        request_t rq = { .method = method, .keepalive = !strcmp(version, "HTTP/1.1") };
+        request_t rq = { .method = method, .keepalive = !strcmp(version, "HTTP/1.1"),
+                         .peer = peer };
         bool has_body = false;
 
         /* Headers */
@@ -1362,6 +1644,8 @@ static void Serve(intf_thread_t *intf, vlc_tls_t *tls)
                     rq.range = colon;
                 else if (!strcasecmp(line, "X-Requested-With"))
                     rq.xhr = true;
+                else if (!strcasecmp(line, "X-Forwarded-Proto"))
+                    rq.https = !strcasecmp(colon, "https");
                 else if (!strcasecmp(line, "Connection"))
                 {
                     if (!strcasecmp(colon, "close"))
@@ -1418,7 +1702,7 @@ static void *ConnThread(void *data)
     conn_t *c = data;
 
     vlc_cleanup_push(TlsCleanup, c->tls);
-    Serve(c->intf, c->tls);
+    Serve(c->intf, c->tls, c->peer);
     vlc_cleanup_pop();
     TlsCleanup(c->tls);
     atomic_store(&c->done, true);
@@ -1509,6 +1793,8 @@ static void *AcceptThread(void *data)
             }
             c->intf = intf;
             c->tls = tls;
+            if (net_GetPeerAddress(fd, c->peer, NULL))
+                snprintf(c->peer, sizeof (c->peer), "?");
             atomic_init(&c->done, false);
 
             vlc_mutex_lock(&sys->lock);
@@ -1594,10 +1880,9 @@ static int StartListening(intf_thread_t *intf)
     if (sys->running)
         return VLC_SUCCESS;
 
-    char *password = var_InheritString(intf, "ljtweb-password");
-    if (password == NULL || password[0] == '\0')
+    char *hash = StoredHash(VLC_OBJECT(intf));
+    if (hash == NULL)
     {
-        free(password);
         msg_Err(intf, "the web server needs a password (--ljtweb-password)");
         SetStatus(intf, "error|a password is required");
         return VLC_EGENERIC;
@@ -1613,12 +1898,12 @@ static int StartListening(intf_thread_t *intf)
         SetStatus(intf, "error|cannot listen on %s port %u",
                   host != NULL ? host : "127.0.0.1", port);
         free(host);
-        free(password);
+        free(hash);
         return VLC_EGENERIC;
     }
 
-    free(sys->password);
-    sys->password = password;
+    free(sys->hash);
+    sys->hash = hash;
     sys->fds = fds;
     memset(sys->sessions, 0, sizeof (sys->sessions));   /* new password: sign everybody out */
     if (vlc_clone(&sys->thread, AcceptThread, intf))
@@ -1687,6 +1972,7 @@ static int Open(vlc_object_t *obj)
     }
     vlc_mutex_init(&sys->lock);
     vlc_mutex_init(&sys->control);
+    vlc_mutex_init(&sys->kdf);
     intf->p_sys = sys;
 
     libvlc_int_t *libvlc = vlc_object_instance(intf);
@@ -1696,7 +1982,7 @@ static int Open(vlc_object_t *obj)
     if (StartListening(intf))
     {
         free(sys->root);
-        free(sys->password);
+        free(sys->hash);
         free(sys);
         return VLC_EGENERIC;
     }
@@ -1714,7 +2000,7 @@ static void Close(vlc_object_t *obj)
     StopListening(intf);
     vlc_mutex_unlock(&sys->control);
     free(sys->root);
-    free(sys->password);
+    free(sys->hash);
     free(sys);
 }
 
@@ -1725,7 +2011,12 @@ static void Close(vlc_object_t *obj)
 #define PORT_TEXT N_("Port")
 #define PASS_TEXT N_("Password")
 #define PASS_LONGTEXT N_("Password to open the web app. The web server does " \
-    "not start without one.")
+    "not start without one. It is kept only as a salted hash: a password " \
+    "typed here is converted, and removed from the settings, the next time " \
+    "the server starts or LJT-Classical launches.")
+#define HASH_TEXT N_("Password hash")
+#define HASH_LONGTEXT N_("The stored form of the web server password. Set it " \
+    "with the password option, not by hand.")
 #define ROOT_TEXT N_("Web app folder")
 #define ROOT_LONGTEXT N_("Folder holding the web app (index.html and so on). " \
     "Leave empty to use the one installed with LJT-Classical.")
@@ -1741,6 +2032,9 @@ static void Close(vlc_object_t *obj)
 /* Starts the interface at launch when the user turned it on in Preferences. */
 static void AutoRun(libvlc_int_t *libvlc)
 {
+    /* A password saved by Preferences while the server was off: hash it now */
+    free(StoredHash(VLC_OBJECT(libvlc)));
+
     if (var_InheritBool(libvlc, "ljtweb-enable"))
         intf_Create(libvlc, MODULE_STRING);
 }
@@ -1754,6 +2048,8 @@ vlc_module_begin()
     add_string("ljtweb-host", "127.0.0.1", HOST_TEXT, HOST_LONGTEXT)
     add_integer_with_range("ljtweb-port", 8090, 1, 65535, PORT_TEXT, PORT_TEXT)
     add_password("ljtweb-password", "", PASS_TEXT, PASS_LONGTEXT)
+    add_string("ljtweb-password-hash", "", HASH_TEXT, HASH_LONGTEXT)
+        change_private()
     add_directory("ljtweb-root", NULL, ROOT_TEXT, ROOT_LONGTEXT)
     add_shortcut("ljtweb")
     add_bool("ljtweb-enable", false, ENABLE_TEXT, ENABLE_LONGTEXT)
