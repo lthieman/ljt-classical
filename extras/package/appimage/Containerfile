@@ -3,7 +3,9 @@
 # download.qt.io because Ubuntu 22.04 only ships Qt 6.2 (VLC needs >= 6.8).
 #
 #   podman build -t ljt-classical-build -f Containerfile .
-FROM docker.io/library/ubuntu:22.04
+# pinned by digest: bump deliberately (podman pull docker.io/library/ubuntu:22.04, then
+# podman images --digests) to pick up the distribution's security updates
+FROM docker.io/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential g++ git ca-certificates curl xz-utils file patchelf \

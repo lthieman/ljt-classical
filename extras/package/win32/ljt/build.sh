@@ -13,7 +13,8 @@ VLC_DIR=$(cd "$HERE/../../../.." && pwd)
 WORK=${WORK:-$VLC_DIR/../ljt-classical-win-build}
 CE=${CONTAINER_ENGINE:-$(command -v podman || command -v docker || { echo "need podman or docker" >&2; exit 1; })}
 # Pinned: bump on purpose (VideoLAN publishes a new tag with every toolchain update)
-IMG=registry.videolan.org/vlc-debian-win64-posix:20261109074440
+# the tag names the build, the digest makes it exact
+IMG=registry.videolan.org/vlc-debian-win64-posix:20261109074440@sha256:a6c816c7caa8b6120f4161d519ff52678a1adcb42d18a5293106f5805c2f5b7f
 mkdir -p "$WORK/out" "$WORK/vlc-src" "$WORK/build"
 WORK=$(cd "$WORK" && pwd)
 
