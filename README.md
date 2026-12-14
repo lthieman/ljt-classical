@@ -9,7 +9,7 @@ It is **not stock VLC**. It is an independent, unofficial fork and is **not affi
 or endorsed by VideoLAN**. It keeps VLC's playback engine, so it still plays practically any
 audio or video file, but the library and interface are reorganised around classical music.
 
-> Status: early and under active development, tested on Linux only. Expect rough edges.
+> Status: early and under active development. Mostly tested on Linux; the Windows build is newer and less tested. Expect rough edges.
 
 ## What is different from VLC
 
@@ -28,6 +28,9 @@ audio or video file, but the library and interface are reorganised around classi
 - **Play queue and playlist tools:** *Add to a playlist* and *Play / Enqueue* on works,
   categories, composers, conductors and ensembles; a *Clear queue* button; working play
   buttons on playlist thumbnails.
+- **A web app for your phone.** The player can serve your library to a browser, so you can browse
+  by composer, work, album, artist or genre and play it from your phone, with the same play, queue
+  and add-to-playlist menu (see [Web app](#web-app-listen-from-your-phone)).
 - **Its own identity:** name, icons and artwork are LJT-Classical's, and it uses its own
   settings, library and cache folders (`~/.config/ljt-classical`,
   `~/.local/share/ljt-classical`, `~/.cache/ljt-classical`) and its own program and desktop
@@ -110,6 +113,33 @@ make -j"$(nproc)" && make install      # then run $P/bin/ljt-classical
 
 Qt 6.8 or newer and the usual VLC build dependencies are required; see
 [README.VLC.md](README.VLC.md) and the upstream documentation for the full list.
+
+## Web app (listen from your phone)
+
+LJT-Classical can serve your library to a browser on your phone or another computer. It is off
+until you turn it on:
+
+1. Open **Preferences, Web**. Press **Generate** for a password and note it down: it is stored only
+   as a salted hash, so it cannot be shown again.
+2. Tick the address to listen on. The default, this computer only, is not reachable from a phone;
+   tick your **VPN** address (for example NetBird) or your local network address.
+3. Press **Start web server**. The page shows the address to open on the phone, such as
+   `http://100.64.1.2:8090/`. Sign in with the password.
+
+You can browse by composer, work, album, artist and genre, filter the lists, search tracks, play them, and press and
+hold (or right-click) for *Play*, *Add to queue* and *Add to playlist*. Creating and filling
+playlists from the web app is a separate, off-by-default switch in the same Preferences page.
+
+The connection is **plain HTTP**: use it only on this computer, on a VPN or on a network you trust,
+or behind a reverse proxy that adds HTTPS. Do not forward the port to the Internet. More in
+[SECURITY.md](SECURITY.md).
+
+## Reporting problems and contributing
+
+Bugs and ideas: [open an issue](https://github.com/lthieman/ljt-classical/issues). Security
+problems: please report them privately, as described in [SECURITY.md](SECURITY.md). How to build,
+test and send a change: [CONTRIBUTING.md](CONTRIBUTING.md). What changed in each release:
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Relationship to VLC, license and trademarks
 

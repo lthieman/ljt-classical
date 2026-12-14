@@ -1,3 +1,8 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later
+ * Copyright (C) 2026 the LJT-Classical project
+ * This file is part of LJT-Classical and is released under the same terms as
+ * the web server that serves it (modules/control/ljtweb.c): the GNU Lesser
+ * General Public License, version 2.1 or (at your option) any later version. */
 /* LJT-Classical web app: browse the classical library and play it in the
  * browser. Talks to the ljtweb server (see modules/control/ljtweb.c).
  * Everything the server sends is put on the page with textContent, never as

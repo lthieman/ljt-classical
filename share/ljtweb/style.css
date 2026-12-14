@@ -1,3 +1,8 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later
+ * Copyright (C) 2026 the LJT-Classical project
+ * This file is part of LJT-Classical and is released under the same terms as
+ * the web server that serves it (modules/control/ljtweb.c): the GNU Lesser
+ * General Public License, version 2.1 or (at your option) any later version. */
 /* Colours follow the desktop app (dark palette): panels #212121 on black,
    separators #303030, accent orange, white text with 60% white for secondary. */
 :root {
