@@ -21,8 +21,16 @@ Security
   telnet and cli interfaces, `ytdl`, MMS, gopher and other legacy inputs, and Lua scripts for sites
   that no longer work. The Last.fm option in Preferences and the Add-ons Manager tab are no longer
   shown. The full list is `extras/package/ljt-excluded.txt`.
+- Linux builds are linked with full RELRO (`-z relro -z now`).
+- Cover-art lookups (MusicBrainz, Cover Art Archive, Amazon) use HTTPS instead of plain HTTP.
+- CI actions are pinned to commit SHAs and the build container images to digests.
 
 Fixes and housekeeping
+- VLC now writes its plugin cache (`plugins.dat`) after a start that had to load plugins the cache
+  did not cover. The Windows zip ships no cache, so every launch used to load all ~380 plugin
+  DLLs and Windows Defender's cloud scan could stall later launches. The first launch after
+  unzipping still loads everything; later ones should be fast if the folder is writable.
+- The meson build works again (it lacked the LJT version macros) and is built in CI.
 - Finished retiring the old Lua web remote: its leftover module and options are gone, and the
   translation file list matches the tree again.
 - The web server and the Preferences page are now listed for translation.
