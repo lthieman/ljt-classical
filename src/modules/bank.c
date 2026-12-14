@@ -305,6 +305,7 @@ typedef struct module_bank
     size_t        size;
     vlc_plugin_t **plugins;
     vlc_plugin_t *cache;
+    bool          dirty; /* a plugin was loaded that the cache lacked */
 } module_bank_t;
 
 /**
@@ -333,6 +334,7 @@ static int AllocatePluginFile (module_bank_t *bank, const char *abspath,
 
     if (plugin == NULL)
     {
+        bank->dirty = true;
         char *path = strdup(relpath);
         if (path == NULL)
             return -1;
@@ -353,7 +355,11 @@ static int AllocatePluginFile (module_bank_t *bank, const char *abspath,
 
     vlc_plugin_store(plugin);
 
-    if (bank->mode & CACHE_WRITE_FILE) /* Add entry to to-be-saved cache */
+    /* Add entry to to-be-saved cache. Also keep the list when reading the
+     * cache and scanning, so a cache that is missing or out of date can be
+     * written back (see AllocatePluginPath). */
+    if ((bank->mode & CACHE_WRITE_FILE)
+     || ((bank->mode & CACHE_READ_FILE) && (bank->mode & CACHE_SCAN_DIR)))
     {
         bank->plugins = xrealloc(bank->plugins,
                                  (bank->size + 1) * sizeof (vlc_plugin_t *));
@@ -547,7 +553,12 @@ static void AllocatePluginPath(libvlc_int_t *obj, const char *path,
             vlc_plugin_store(plugin);
     }
 
-    if (mode & CACHE_WRITE_FILE)
+    /* Write the cache when asked to, and also after an ordinary scan that had
+     * to load plugins the cache did not cover. Without this a package that
+     * ships no plugins.dat (e.g. the Windows zip, which cannot run
+     * vlc-cache-gen when cross-built) re-loads every plugin on every start.
+     * CacheSave ignores a read-only or missing directory. */
+    if ((mode & CACHE_WRITE_FILE) || bank.dirty)
         CacheSave(obj, path, bank.plugins, bank.size);
 
     free(bank.plugins);
