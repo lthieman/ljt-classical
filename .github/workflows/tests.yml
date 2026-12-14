@@ -38,7 +38,7 @@ jobs:
       - name: Configure and build the core and the web server
         run: |
           export PATH="$HOME/.local/bin:$PATH"
-          meson setup "$RUNNER_TEMP/mesonb" . -Dqt=disabled -Dmedialibrary=disabled
+          meson setup "$RUNNER_TEMP/mesonb" . -Dqt=disabled -Dmedialibrary=disabled -Davcodec=disabled -Davformat=disabled -Dswscale=disabled -Dpng=disabled -Dzvbi=disabled -Dlua=disabled -Dscreen=disabled
           ninja -C "$RUNNER_TEMP/mesonb" modules/libljtweb_plugin.so
 
   suites:
