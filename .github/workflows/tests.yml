@@ -34,9 +34,10 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - name: Install build tools
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends meson ninja-build flex bison gettext pkg-config libgcrypt20-dev
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build python3-pip flex bison gettext pkg-config libgcrypt20-dev && pip install --user "meson>=1.10"
       - name: Configure and build the core and the web server
         run: |
+          export PATH="$HOME/.local/bin:$PATH"
           meson setup "$RUNNER_TEMP/mesonb" . -Dqt=disabled -Dmedialibrary=disabled
           ninja -C "$RUNNER_TEMP/mesonb" modules/libljtweb_plugin.so
 
