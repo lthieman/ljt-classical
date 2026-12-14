@@ -21,6 +21,10 @@ cp -a "$PREFIX/bin" "$PREFIX/lib" "$PREFIX/libexec" "$PREFIX/share" "$APPDIR/usr
 rm -rf "$APPDIR/usr/include" "$APPDIR/usr/lib/pkgconfig" "$APPDIR/usr/share/man"
 find "$APPDIR/usr/lib" -name '*.la' -delete
 
+# Leave out the plugins and Lua scripts listed in ljt-excluded.txt (before linuxdeploy,
+# so their libraries are not bundled either)
+sh "$HERE/../prune-excluded.sh" "$APPDIR/usr/lib/vlc/plugins" "$APPDIR/usr/libexec/vlc/lua"
+
 install -m755 "$HERE/AppRun" "$APPDIR/AppRun"
 cp "$PREFIX/share/applications/ljt-classical.desktop" "$APPDIR/"
 cp "$PREFIX/share/icons/hicolor/256x256/apps/ljt-classical.png" "$APPDIR/"

@@ -83,8 +83,12 @@ PluginDialog::PluginDialog( qt_intf_t *_p_intf ) : QVLCFrame( _p_intf )
 
     QVBoxLayout *layout = new QVBoxLayout( this );
     tabs = new QTabWidget( this );
-    tabs->addTab( addonsTab = new AddonsTab( p_intf ),
-                  qtr( "Addons Manager" ) );
+    /* LJT-Classical does not ship the add-ons modules (they install third-party
+     * Lua code from VideoLAN's store), so the tab only exists where they do. */
+    addonsTab = nullptr;
+    if( module_exists( "addons.store.install" ) )
+        tabs->addTab( addonsTab = new AddonsTab( p_intf ),
+                      qtr( "Addons Manager" ) );
     tabs->addTab( extensionTab = new ExtensionTab( p_intf ),
                   qtr( "Active Extensions" ) );
     tabs->addTab( pluginTab = new PluginTab( p_intf ),

@@ -26,6 +26,8 @@ rm -rf "/build/stage/$NAME" "/out/$NAME.zip"
 mkdir -p "/build/stage/$NAME"
 cp -r vlc-*-dev/. "/build/stage/$NAME/"
 rm -rf "/build/stage/$NAME/sdk"
+# Leave out the plugins and Lua scripts listed in ljt-excluded.txt
+sh /vlc-src/extras/package/prune-excluded.sh "/build/stage/$NAME/plugins" "/build/stage/$NAME/lua"
 sed "s/@VERSION@/$VER/" /ljt/README-WINDOWS.txt | unix2dos > "/build/stage/$NAME/README-WINDOWS.txt"
 (cd /build/stage && zip -qr "/out/$NAME.zip" "$NAME")
 [ -z "${HOST_UID:-}" ] || chown -R "$HOST_UID:$HOST_GID" /out /build/stage /build /vlc-src /build/bootstrap.log 2>/dev/null || true
