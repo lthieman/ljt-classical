@@ -23,7 +23,10 @@ ninja -C ml-build install
 if [ ! -f vlc-build/Makefile ]; then
     (cd vlc-src && ./bootstrap)
     mkdir -p vlc-build && cd vlc-build
+    # -z now: resolve every symbol when a library loads and make the relocation tables
+    # read-only (full RELRO), so they cannot be overwritten to redirect calls
     ../vlc-src/configure --prefix=$P --enable-medialibrary --enable-update-check \
+        LDFLAGS="${LDFLAGS:-} -Wl,-z,relro -Wl,-z,now" \
         PKG_CONFIG_PATH=$P/lib/pkgconfig:$PKG_CONFIG_PATH
     cd ..
 fi
