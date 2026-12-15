@@ -11,6 +11,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 #include <QVector>
 #include <QtQml/qqmlregistration.h>
@@ -63,6 +64,9 @@ class RadioSession : public QObject
 
     Q_PROPERTY(bool active READ active NOTIFY activeChanged FINAL)
     Q_PROPERTY(QVariantList stations READ stations NOTIFY stationsChanged FINAL)
+    /* what a station can be limited to (names), for the station editor */
+    Q_PROPERTY(QStringList genres READ genres NOTIFY choicesChanged FINAL)
+    Q_PROPERTY(QStringList composers READ composers NOTIFY choicesChanged FINAL)
     Q_PROPERTY(QString stationName READ stationName NOTIFY activeChanged FINAL)
     Q_PROPERTY(bool liked READ liked NOTIFY likedChanged FINAL)
     Q_PROPERTY(bool canChangeVersion READ canChangeVersion NOTIFY pieceChanged FINAL)
@@ -75,6 +79,11 @@ public:
                  PlayerController* player, QObject* parent = nullptr);
 
     Q_INVOKABLE void refreshStations();
+    Q_INVOKABLE void refreshChoices();
+    /* An empty genre / composer, or a negative category, means "any" */
+    Q_INVOKABLE void createStation(const QString& name, const QString& genre,
+                                   const QString& composer, int category);
+    Q_INVOKABLE void deleteStation(qint64 stationId);
     Q_INVOKABLE void start(qint64 stationId);
     Q_INVOKABLE void stop();
     Q_INVOKABLE void thumbUp();
@@ -83,6 +92,8 @@ public:
 
     bool active() const { return m_active; }
     QVariantList stations() const { return m_stations; }
+    QStringList genres() const { return m_genres; }
+    QStringList composers() const { return m_composers; }
     QString stationName() const { return m_stationName; }
     bool liked() const { return m_liked; }
     bool canChangeVersion() const;
@@ -92,6 +103,7 @@ public:
 signals:
     void activeChanged();
     void stationsChanged();
+    void choicesChanged();
     void likedChanged();
     void pieceChanged();
     void messageChanged();
@@ -120,6 +132,8 @@ private:
     bool m_starting = false;
     bool m_fetching = false;
     QVariantList m_stations;
+    QStringList m_genres;
+    QStringList m_composers;
     qint64 m_station = 0;
     QString m_stationName;
     QString m_message;

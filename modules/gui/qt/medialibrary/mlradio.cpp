@@ -14,6 +14,8 @@
 
 #include <algorithm>
 
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QVariantMap>
 
 #include <vlc_media_library.h>
@@ -180,6 +182,7 @@ void RadioSession::refreshStations()
                 m["id"] = qint64(l->p_items[i].i_id);
                 m["name"] = QString::fromUtf8(l->p_items[i].psz_name);
                 m["builtin"] = bool(l->p_items[i].b_builtin);
+                m["filter"] = QString::fromUtf8(l->p_items[i].psz_filter ? l->p_items[i].psz_filter : "");
                 ctx.list.push_back(m);
             }
             vlc_ml_station_list_release(l);
@@ -188,6 +191,73 @@ void RadioSession::refreshStations()
             m_stations = ctx.list;
             emit stationsChanged();
         });
+}
+
+void RadioSession::refreshChoices()
+{
+    struct Ctx { QStringList genres, composers; };
+    m_mediaLib->runOnMLThread<Ctx>(this,
+        [](vlc_medialibrary_t* ml, Ctx& ctx) {
+            vlc_ml_query_params_t params = vlc_ml_query_params_create();
+            if (vlc_ml_genre_list_t* g = vlc_ml_list_genres(ml, &params))
+            {
+                for (size_t i = 0; i < g->i_nb_items; ++i)
+                    ctx.genres << QString::fromUtf8(g->p_items[i].psz_name);
+                vlc_ml_release(g);
+            }
+            if (vlc_ml_composer_list_t* c = vlc_ml_list_composers(ml, &params))
+            {
+                for (size_t i = 0; i < c->i_nb_items; ++i)
+                    ctx.composers << QString::fromUtf8(c->p_items[i].psz_name);
+                vlc_ml_release(c);
+            }
+            ctx.genres.sort(Qt::CaseInsensitive);
+            ctx.composers.sort(Qt::CaseInsensitive);
+        },
+        [this](quint64, Ctx& ctx) {
+            m_genres = ctx.genres;
+            m_composers = ctx.composers;
+            emit choicesChanged();
+        });
+}
+
+void RadioSession::createStation(const QString& name, const QString& genre,
+                                 const QString& composer, int category)
+{
+    QJsonObject filter;
+    if (!genre.isEmpty())
+        filter["genre"] = genre;
+    if (!composer.isEmpty())
+        filter["composer"] = composer;
+    if (category >= 0)
+        filter["category"] = category;
+    const QByteArray json = QJsonDocument(filter).toJson(QJsonDocument::Compact);
+    const QByteArray n = name.trimmed().toUtf8();
+    struct Ctx { int64_t id = 0; };
+    m_mediaLib->runOnMLThread<Ctx>(this,
+        [n, json](vlc_medialibrary_t* ml, Ctx& ctx) {
+            ctx.id = vlc_ml_station_create(ml, n.constData(), json.constData());
+        },
+        [this](quint64, Ctx& ctx) {
+            showMessage(ctx.id != 0 ? tr("Station added.")
+                                    : tr("The station needs a name that isn't used yet."));
+            refreshStations();
+        }, RadioQueue);
+}
+
+void RadioSession::deleteStation(qint64 stationId)
+{
+    struct Ctx { bool ok = false; };
+    m_mediaLib->runOnMLThread<Ctx>(this,
+        [stationId](vlc_medialibrary_t* ml, Ctx& ctx) {
+            ctx.ok = vlc_ml_station_delete(ml, stationId) == VLC_SUCCESS;
+        },
+        [this, stationId](quint64, Ctx& ctx) {
+            if (ctx.ok && m_active && m_station == stationId)
+                stop();
+            showMessage(ctx.ok ? tr("Station removed.") : tr("This station can't be removed."));
+            refreshStations();
+        }, RadioQueue);
 }
 
 void RadioSession::start(qint64 stationId)

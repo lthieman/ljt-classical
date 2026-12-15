@@ -25,7 +25,27 @@ Widgets.PageExt {
 
     readonly property var radio: MainCtx.mediaLibrary.radio
 
-    Component.onCompleted: radio.refreshStations()
+    Component.onCompleted: {
+        radio.refreshStations()
+        radio.refreshChoices()
+    }
+
+    readonly property var categoryNames: [qsTr("Symphonies"), qsTr("Concertos"), qsTr("Chamber music"),
+        qsTr("Sonatas"), qsTr("Piano and solo pieces"), qsTr("Variations"), qsTr("Orchestral"),
+        qsTr("Vocal"), qsTr("Sacred and choral"), qsTr("Opera and ballet"), qsTr("Other")]
+
+    // What a station plays, in words
+    function describe(filterJson) {
+        if (!filterJson)
+            return qsTr("The whole library")
+        let f = {}
+        try { f = JSON.parse(filterJson) } catch (e) { return "" }
+        const parts = []
+        if (f.genre) parts.push(f.genre)
+        if (f.composer) parts.push(f.composer)
+        if (f.category !== undefined) parts.push(categoryNames[f.category] ?? "")
+        return parts.length ? parts.join(" · ") : qsTr("The whole library")
+    }
 
     function setCurrentItemFocus(reason) {
         stationRepeater.itemAt(0)?.forceActiveFocus(reason)
@@ -73,6 +93,79 @@ Widgets.PageExt {
                             text: modelData.name
                             checked: root.radio.active && root.radio.stationName === modelData.name
                             onClicked: root.radio.start(modelData.id)
+                        }
+                    }
+                }
+
+                Widgets.LabelExt {
+                    Layout.fillWidth: true
+                    Layout.topMargin: VLCStyle.margin_normal
+                    font.pixelSize: VLCStyle.fontSize_large
+                    text: qsTr("Your stations")
+                }
+
+                Repeater {
+                    model: root.radio.stations
+
+                    RowLayout {
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: VLCStyle.margin_small
+
+                        Widgets.LabelExt {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: modelData.name + "  —  " + root.describe(modelData.filter)
+                        }
+                        Widgets.ButtonExt {
+                            visible: !modelData.builtin
+                            text: qsTr("Remove")
+                            onClicked: root.radio.deleteStation(modelData.id)
+                        }
+                    }
+                }
+
+                Widgets.LabelExt {
+                    Layout.fillWidth: true
+                    Layout.topMargin: VLCStyle.margin_normal
+                    font.pixelSize: VLCStyle.fontSize_large
+                    text: qsTr("Add a station")
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: VLCStyle.margin_small
+
+                    Widgets.TextFieldExt {
+                        id: newName
+                        Layout.preferredWidth: VLCStyle.dp(220, VLCStyle.scale)
+                        placeholderText: qsTr("Name")
+                    }
+                    Widgets.ComboBoxExt {
+                        id: newGenre
+                        implicitWidth: VLCStyle.dp(160, VLCStyle.scale)
+                        model: [qsTr("Any genre")].concat(root.radio.genres)
+                    }
+                    Widgets.ComboBoxExt {
+                        id: newComposer
+                        implicitWidth: VLCStyle.dp(200, VLCStyle.scale)
+                        model: [qsTr("Any composer")].concat(root.radio.composers)
+                    }
+                    Widgets.ComboBoxExt {
+                        id: newCategory
+                        implicitWidth: VLCStyle.dp(180, VLCStyle.scale)
+                        model: [qsTr("Any kind of work")].concat(root.categoryNames)
+                    }
+                    Widgets.ButtonExt {
+                        text: qsTr("Add")
+                        enabled: newName.text.trim().length > 0
+                        onClicked: {
+                            root.radio.createStation(newName.text,
+                                                     newGenre.currentIndex > 0 ? newGenre.currentText : "",
+                                                     newComposer.currentIndex > 0 ? newComposer.currentText : "",
+                                                     newCategory.currentIndex - 1)
+                            newName.text = ""
                         }
                     }
                 }

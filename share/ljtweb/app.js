@@ -306,7 +306,10 @@ player.els.forEach(a => { a.preload = 'auto'; });
 const active = () => player.els[player.cur];
 const spare = () => player.els[1 - player.cur];
 const trackUrl = t => `media/${t.id}`;
-const artUrl = (t, small) => `art/${t.id}${small ? '?size=small' : ''}`;
+/* tracks without a cover show the application icon instead of a broken image */
+const noArt = new Set();
+const artUrl = (t, small) => noArt.has(t.id) ? (small ? 'icon-128.png' : 'icon-256.png')
+                                             : `art/${t.id}${small ? '?size=small' : ''}`;
 const current = () => player.queue[player.index];
 
 function save() {
@@ -1089,6 +1092,8 @@ function init() {
     role: 'tab', 'data-kind': k, onclick: () => { location.hash = `#/${k}`; },
   }, label)));
 
+  for (const id of ['mini-art', 'player-art'])
+    $(id).addEventListener('error', () => { const t = current(); if (t && !noArt.has(t.id)) { noArt.add(t.id); render(); } });
   $('back').addEventListener('click', () => history.back());
   $('queue-open').addEventListener('click', () => openSheet('queue'));
   $('player-queue').addEventListener('click', () => openSheet('queue'));
