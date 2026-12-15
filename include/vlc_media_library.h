@@ -523,6 +523,8 @@ typedef struct vlc_ml_station_t
     char* psz_name;
     char* psz_filter; /**< Filter definition (JSON); empty is the whole library */
     bool b_builtin; /**< The "Surprise me" station can't be edited or removed */
+    int64_t i_nb_pieces; /**< Pieces the station can play now */
+    int64_t i_nb_played; /**< Pieces it has played (finished or skipped) */
 } vlc_ml_station_t;
 
 typedef struct vlc_ml_station_list_t

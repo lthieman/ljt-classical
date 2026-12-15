@@ -881,6 +881,8 @@ int MediaLibrary::Control( int query, va_list args )
                 auto& o = list->p_items[i];
                 o.i_id = stations[i].id;
                 o.b_builtin = stations[i].builtin;
+                o.i_nb_pieces = stations[i].nbPieces;
+                o.i_nb_played = stations[i].nbPlayed;
                 o.psz_name = strdup( stations[i].name.c_str() );
                 o.psz_filter = strdup( stations[i].filter.c_str() );
                 if ( o.psz_name == nullptr || o.psz_filter == nullptr )

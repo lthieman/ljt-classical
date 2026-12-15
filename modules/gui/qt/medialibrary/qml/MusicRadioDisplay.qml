@@ -47,10 +47,6 @@ Widgets.PageExt {
         return parts.length ? parts.join(" · ") : qsTr("The whole library")
     }
 
-    function setCurrentItemFocus(reason) {
-        stationRepeater.itemAt(0)?.forceActiveFocus(reason)
-    }
-
     contentItem: FocusScope {
         id: content
 
@@ -84,28 +80,9 @@ Widgets.PageExt {
                     color: theme.fg.primary
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: qsTr("Pick a station and the music starts, one work after another. " +
+                    text: qsTr("Click a station and the music starts, one work after another. " +
                                "Give a piece a thumbs up or down, or skip it with Next, and the radio " +
                                "learns what you like. The buttons are in the player controls.")
-                }
-
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: VLCStyle.margin_small
-
-                    Repeater {
-                        id: stationRepeater
-
-                        model: root.radio.stations
-
-                        Widgets.ButtonExt {
-                            required property var modelData
-
-                            text: modelData.name
-                            checked: root.radio.active && root.radio.stationName === modelData.name
-                            onClicked: root.radio.start(modelData.id)
-                        }
-                    }
                 }
 
                 Widgets.LabelExt {
@@ -116,25 +93,113 @@ Widgets.PageExt {
                     text: qsTr("Your stations")
                 }
 
+                // Column titles
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: VLCStyle.margin_small
+
+                    Widgets.LabelExt {
+                        color: theme.fg.secondary
+                        Layout.preferredWidth: column.width * 0.28
+                        text: qsTr("Station")
+                    }
+                    Widgets.LabelExt {
+                        color: theme.fg.secondary
+                        Layout.fillWidth: true
+                        text: qsTr("Description")
+                    }
+                    Widgets.LabelExt {
+                        color: theme.fg.secondary
+                        Layout.preferredWidth: column.width * 0.12
+                        horizontalAlignment: Text.AlignRight
+                        text: qsTr("Pieces")
+                    }
+                    Widgets.LabelExt {
+                        color: theme.fg.secondary
+                        Layout.preferredWidth: column.width * 0.12
+                        horizontalAlignment: Text.AlignRight
+                        text: qsTr("Played")
+                    }
+                    Item {
+                        Layout.preferredWidth: removeMetrics.width
+                    }
+                }
+
+                // Measures the Remove button so the columns line up
+                Widgets.ButtonExt {
+                    id: removeMetrics
+                    visible: false
+                    text: qsTr("Remove")
+                }
+
                 Repeater {
                     model: root.radio.stations
 
-                    RowLayout {
+                    Rectangle {
+                        id: row
+
                         required property var modelData
+                        readonly property bool playing: root.radio.active && root.radio.stationName === modelData.name
 
                         Layout.fillWidth: true
-                        spacing: VLCStyle.margin_small
+                        implicitHeight: rowContent.implicitHeight + VLCStyle.margin_xsmall * 2
+                        radius: VLCStyle.button_radius
+                        color: row.playing || rowMouse.containsMouse
+                               ? Qt.alpha(theme.fg.primary, row.playing ? 0.18 : 0.10)
+                               : "transparent"
 
-                        Widgets.LabelExt {
-                            color: theme.fg.primary
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            text: modelData.name + "  —  " + root.describe(modelData.filter)
+                        MouseArea {
+                            id: rowMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.radio.start(row.modelData.id)
                         }
-                        Widgets.ButtonExt {
-                            visible: !modelData.builtin
-                            text: qsTr("Remove")
-                            onClicked: root.radio.deleteStation(modelData.id)
+
+                        RowLayout {
+                            id: rowContent
+
+                            anchors.fill: parent
+                            anchors.leftMargin: VLCStyle.margin_xsmall
+                            anchors.rightMargin: VLCStyle.margin_xsmall
+                            spacing: VLCStyle.margin_small
+
+                            Widgets.LabelExt {
+                                color: theme.fg.primary
+                                Layout.preferredWidth: column.width * 0.28
+                                elide: Text.ElideRight
+                                font.bold: row.playing
+                                text: row.modelData.name
+                            }
+                            Widgets.LabelExt {
+                                color: theme.fg.secondary
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: root.describe(row.modelData.filter)
+                            }
+                            Widgets.LabelExt {
+                                color: theme.fg.secondary
+                                Layout.preferredWidth: column.width * 0.12
+                                horizontalAlignment: Text.AlignRight
+                                text: row.modelData.pieces
+                            }
+                            Widgets.LabelExt {
+                                color: theme.fg.secondary
+                                Layout.preferredWidth: column.width * 0.12
+                                horizontalAlignment: Text.AlignRight
+                                text: row.modelData.played
+                            }
+                            Item {
+                                implicitWidth: removeMetrics.width
+                                implicitHeight: removeButton.implicitHeight
+
+                                Widgets.ButtonExt {
+                                    id: removeButton
+                                    visible: !row.modelData.builtin
+                                    text: qsTr("Remove")
+                                    onClicked: root.radio.deleteStation(row.modelData.id)
+                                }
+                            }
                         }
                     }
                 }

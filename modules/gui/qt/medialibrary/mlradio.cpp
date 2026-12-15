@@ -182,6 +182,8 @@ void RadioSession::refreshStations()
                 m["id"] = qint64(l->p_items[i].i_id);
                 m["name"] = QString::fromUtf8(l->p_items[i].psz_name);
                 m["builtin"] = bool(l->p_items[i].b_builtin);
+                m["pieces"] = qint64(l->p_items[i].i_nb_pieces);
+                m["played"] = qint64(l->p_items[i].i_nb_played);
                 m["filter"] = QString::fromUtf8(l->p_items[i].psz_filter ? l->p_items[i].psz_filter : "");
                 ctx.list.push_back(m);
             }
