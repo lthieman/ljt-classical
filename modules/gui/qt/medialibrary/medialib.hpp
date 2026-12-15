@@ -48,6 +48,9 @@ public:
     Q_PROPERTY(QString discoveryEntryPoint READ discoveryEntryPoint NOTIFY discoveryEntryPointChanged FINAL)
     Q_PROPERTY(bool idle READ idle NOTIFY idleChanged FINAL)
     Q_PROPERTY(bool queueShuffled READ queueShuffled NOTIFY queueShuffledChanged FINAL)
+    /* the radio mode: stations, and the session that plays them */
+    /* a RadioSession (kept as a QObject: the tests build this class alone) */
+    Q_PROPERTY(QObject* radio READ radio CONSTANT FINAL)
 
 private:
     MediaLib(qt_intf_t* _intf, vlc::playlist::PlaylistController* playlistController, QObject* _parent = nullptr );
@@ -77,6 +80,8 @@ public:
      * replaces the random playback order, which knows nothing about works. */
     Q_INVOKABLE void toggleQueueShuffle();
     bool queueShuffled() const { return m_queueShuffled; }
+    QObject* radio() const { return m_radio; }
+    void setRadio(QObject* radio) { m_radio = radio; }
     Q_INVOKABLE void insertIntoPlaylist(size_t index, const QVariantList &itemIds /*QList<MLParentId>*/, const QStringList &options = {});
 
     Q_INVOKABLE void reload();
@@ -201,6 +206,7 @@ private:
     qt_intf_t* m_intf;
     vlc::playlist::PlaylistController* m_playlistController = nullptr;
     bool m_queueShuffled = false;
+    QObject* m_radio = nullptr;
     QVector<PlaylistItem> m_orderBeforeShuffle;
 
     // Shuffle by work: what the library knows about a queue item

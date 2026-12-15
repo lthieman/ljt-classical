@@ -1,0 +1,477 @@
+/*****************************************************************************
+ * mlradio.cpp: LJT-Classical radio mode (desktop side)
+ *****************************************************************************
+ * This program is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * ( at your option ) any later version.
+ *****************************************************************************/
+#ifdef HAVE_CONFIG_H
+# include "config.h"
+#endif
+
+#include "mlradio.hpp"
+
+#include <algorithm>
+
+#include <QVariantMap>
+
+#include <vlc_media_library.h>
+#include <vlc_input_item.h>
+
+#include "medialib.hpp"
+#include "mlhelper.hpp"
+#include "player/player_controller.hpp"
+#include "playlist/playlist_controller.hpp"
+#include "util/shared_input_item.hpp"
+
+using vlc::playlist::PlaylistController;
+
+namespace
+{
+/* Events are sent in the order they happen */
+constexpr const char* RadioQueue = "radio";
+/* A piece counts as finished when its last track was heard to this point */
+constexpr double FinishedFraction = 0.97;
+constexpr int KeptPieces = 8;
+}
+
+/* Runs on the library thread. kind 0: next piece of a station (a: station,
+ * b: previous work, c: previous track); 1: another recording of a work
+ * (a: work, b: a track of the recording to move away from). */
+static void loadPick(vlc_medialibrary_t* ml, int kind, int64_t a, int64_t b,
+                     int64_t c, RadioPick& out)
+{
+    vlc_ml_radio_pick_t* pick = kind == 0 ? vlc_ml_radio_next(ml, a, b, c)
+                                          : vlc_ml_radio_another_version(ml, a, b);
+    if (pick == nullptr)
+        return;
+    out.piece.work = pick->i_work_id;
+    out.piece.station = pick->i_station_id;
+    out.piece.title = QString::fromUtf8(pick->psz_work_title);
+    for (size_t i = 0; i < pick->i_nb_media; ++i)
+    {
+        const int64_t id = pick->p_media_ids[i];
+        SharedInputItem item(vlc_ml_get_input_item(ml, id), false);
+        if (!item)
+            continue;
+        char* uri = input_item_GetURI(item.get());
+        RadioTrack t;
+        t.mrl = QString::fromUtf8(uri ? uri : "");
+        free(uri);
+        t.id = id;
+        ml_unique_ptr<vlc_ml_media_t> media(vlc_ml_get_media(ml, id));
+        t.durationMs = media ? media->i_duration : 0;
+        out.piece.tracks.push_back(t);
+        out.medias.push_back(vlc::playlist::Media(item.get(), {}));
+    }
+    out.ok = !out.medias.isEmpty();
+    vlc_ml_radio_pick_release(pick);
+}
+
+RadioSession::RadioSession(MediaLib* mediaLib, PlaylistController* playlist,
+                           PlayerController* player, QObject* parent)
+    : QObject(parent)
+    , m_mediaLib(mediaLib)
+    , m_playlist(playlist)
+    , m_player(player)
+{
+    connect(m_playlist, &PlaylistController::currentItemChanged,
+            this, &RadioSession::onCurrentItemChanged);
+    connect(m_player, &PlayerController::positionUpdated, this,
+            [this](double, VLCTime time, VLCDuration) { onPosition(time); });
+}
+
+bool RadioSession::canChangeVersion() const
+{
+    const int p = pieceBySeq(m_curSeq);
+    return m_active && p >= 0 && m_pieces[p].work != 0;
+}
+
+QString RadioSession::pieceTitle() const
+{
+    const int p = pieceBySeq(m_curSeq);
+    return p >= 0 ? m_pieces[p].title : QString();
+}
+
+void RadioSession::showMessage(const QString& text)
+{
+    m_message = text;
+    emit messageChanged();
+}
+
+void RadioSession::setLiked(bool v)
+{
+    if (m_liked == v)
+        return;
+    m_liked = v;
+    emit likedChanged();
+}
+
+int RadioSession::pieceBySeq(int seq) const
+{
+    for (int i = 0; i < m_pieces.size(); ++i)
+        if (m_pieces[i].seq == seq)
+            return i;
+    return -1;
+}
+
+/* Which piece and track of the session a queue entry is. When the same
+ * recording is queued twice, the one being played, then the next, wins. */
+RadioSession::Where RadioSession::locate(const QString& mrl) const
+{
+    Where best;
+    int bestRank = 1 << 30;
+    for (int p = 0; p < m_pieces.size(); ++p)
+    {
+        const RadioPiece& piece = m_pieces[p];
+        for (int t = 0; t < piece.tracks.size(); ++t)
+        {
+            if (piece.tracks[t].mrl != mrl)
+                continue;
+            int rank = piece.seq >= m_curSeq ? piece.seq - m_curSeq : (1 << 20) + (m_curSeq - piece.seq);
+            if (rank < bestRank)
+            {
+                bestRank = rank;
+                best = { p, t };
+            }
+        }
+    }
+    return best;
+}
+
+double RadioSession::fraction(const RadioPiece& piece, int track, qint64 trackMs) const
+{
+    qint64 done = trackMs;
+    for (int i = 0; i < track && i < piece.tracks.size(); ++i)
+        done += piece.tracks[i].durationMs;
+    if (piece.totalMs <= 0)
+        return piece.tracks.isEmpty() ? 0.0 : double(track) / piece.tracks.size();
+    return std::clamp(double(done) / double(piece.totalMs), 0.0, 1.0);
+}
+
+void RadioSession::record(const RadioPiece& piece, int action, double frac)
+{
+    if (piece.tracks.isEmpty())
+        return;
+    struct Ctx {};
+    const int64_t media = piece.tracks[0].id;
+    const int64_t work = piece.work;
+    const int64_t station = piece.station;
+    m_mediaLib->runOnMLThread<Ctx>(this,
+        [=](vlc_medialibrary_t* ml, Ctx&) {
+            vlc_ml_record_play_event(ml, media, work, station,
+                                     static_cast<vlc_ml_play_event_action_t>(action), frac);
+        },
+        [](quint64, Ctx&) {}, RadioQueue);
+}
+
+void RadioSession::refreshStations()
+{
+    struct Ctx { QVariantList list; };
+    m_mediaLib->runOnMLThread<Ctx>(this,
+        [](vlc_medialibrary_t* ml, Ctx& ctx) {
+            vlc_ml_station_list_t* l = vlc_ml_list_stations(ml);
+            if (l == nullptr)
+                return;
+            for (size_t i = 0; i < l->i_nb_items; ++i)
+            {
+                QVariantMap m;
+                m["id"] = qint64(l->p_items[i].i_id);
+                m["name"] = QString::fromUtf8(l->p_items[i].psz_name);
+                m["builtin"] = bool(l->p_items[i].b_builtin);
+                ctx.list.push_back(m);
+            }
+            vlc_ml_station_list_release(l);
+        },
+        [this](quint64, Ctx& ctx) {
+            m_stations = ctx.list;
+            emit stationsChanged();
+        });
+}
+
+void RadioSession::start(qint64 stationId)
+{
+    if (m_starting)
+        return;
+    m_starting = true;
+    QString name;
+    for (const QVariant& v : std::as_const(m_stations))
+        if (v.toMap().value("id").toLongLong() == stationId)
+            name = v.toMap().value("name").toString();
+
+    struct Ctx { RadioPick* pick = nullptr; ~Ctx() { delete pick; } };
+    m_mediaLib->runOnMLThread<Ctx>(this,
+        [stationId](vlc_medialibrary_t* ml, Ctx& ctx) {
+            ctx.pick = new RadioPick;
+            loadPick(ml, 0, stationId, 0, 0, *ctx.pick);
+        },
+        [this, stationId, name](quint64, Ctx& ctx) {
+            m_starting = false;
+            if (!ctx.pick || !ctx.pick->ok)
+            {
+                showMessage(tr("Nothing in this station can be played."));
+                return;
+            }
+            /* the radio takes over the queue */
+            m_playlist->clear();
+            m_pieces.clear();
+            m_curSeq = 0;
+            m_station = stationId;
+            m_stationName = name;
+            m_active = true;
+            m_leaveHandled = false;
+            setLiked(false);
+            showMessage(QString());
+            emit activeChanged();
+            takePick(*ctx.pick, true);
+        });
+}
+
+void RadioSession::stop()
+{
+    if (!m_active)
+        return;
+    m_active = false;
+    m_pieces.clear();
+    m_curSeq = 0;
+    showMessage(QString());
+    emit activeChanged();
+    emit pieceChanged();
+}
+
+/* Adds a piece to the end of the queue */
+void RadioSession::takePick(RadioPick& pick, bool play)
+{
+    pick.piece.seq = ++m_seq;
+    qint64 total = 0;
+    for (const RadioTrack& t : std::as_const(pick.piece.tracks))
+        total += t.durationMs;
+    pick.piece.totalMs = total;
+    m_pieces.push_back(pick.piece);
+    while (m_pieces.size() > KeptPieces)
+        m_pieces.removeFirst();
+    m_playlist->append(pick.medias, play);
+}
+
+/* Fetches the piece that follows the playing one and queues it */
+void RadioSession::queueNext(bool play)
+{
+    if (m_fetching || !m_active)
+        return;
+    const int p = pieceBySeq(m_curSeq);
+    int64_t work = 0, media = 0;
+    if (p >= 0)
+    {
+        work = m_pieces[p].work;
+        media = m_pieces[p].tracks.isEmpty() ? 0 : m_pieces[p].tracks[0].id;
+    }
+    const int64_t station = m_station;
+    m_fetching = true;
+    struct Ctx { RadioPick* pick = nullptr; ~Ctx() { delete pick; } };
+    m_mediaLib->runOnMLThread<Ctx>(this,
+        [=](vlc_medialibrary_t* ml, Ctx& ctx) {
+            ctx.pick = new RadioPick;
+            loadPick(ml, 0, station, work, media, *ctx.pick);
+        },
+        [this, play](quint64, Ctx& ctx) {
+            m_fetching = false;
+            if (!m_active)
+                return;
+            if (!ctx.pick || !ctx.pick->ok)
+            {
+                showMessage(tr("Nothing more to play in this station."));
+                return;
+            }
+            takePick(*ctx.pick, play);
+        }, RadioQueue);
+}
+
+int RadioSession::playlistIndexOf(const QString& mrl) const
+{
+    const auto items = m_playlist->items();
+    for (int i = 0; i < items.size(); ++i)
+    {
+        input_item_t* in = items[i].inputItem();
+        char* uri = in ? input_item_GetURI(in) : nullptr;
+        const bool same = uri && QString::fromUtf8(uri) == mrl;
+        free(uri);
+        if (same)
+            return i;
+    }
+    return -1;
+}
+
+void RadioSession::onPosition(const VLCTime& time)
+{
+    if (!m_active)
+        return;
+    const qint64 ms = MS_FROM_VLC_TICK(time.toVLCTick());
+    if (ms > m_trackMaxMs)
+        m_trackMaxMs = ms;
+}
+
+/* The listener left the piece being played (or it ended) */
+void RadioSession::leavePiece(bool handled)
+{
+    const int p = pieceBySeq(m_curSeq);
+    if (p < 0 || handled)
+        return;
+    const RadioPiece& piece = m_pieces[p];
+    const double f = fraction(piece, m_curTrack, m_trackMaxMs);
+    const bool atEnd = m_curTrack == piece.tracks.size() - 1 && f >= FinishedFraction;
+    record(piece, atEnd ? VLC_ML_PLAY_EVENT_FINISHED : VLC_ML_PLAY_EVENT_SKIPPED, atEnd ? 1.0 : f);
+}
+
+void RadioSession::onCurrentItemChanged()
+{
+    if (!m_active || m_starting)
+        return;
+    const PlaylistItem item = m_playlist->getCurrentItem();
+    input_item_t* in = item ? item.inputItem() : nullptr;
+    char* uri = in ? input_item_GetURI(in) : nullptr;
+    const QString mrl = uri ? QString::fromUtf8(uri) : QString();
+    free(uri);
+
+    const Where w = mrl.isEmpty() ? Where{} : locate(mrl);
+    if (w.piece < 0)
+    {
+        /* Nothing is playing any more: the last piece ended with nothing queued after it */
+        if (mrl.isEmpty() && m_curSeq != 0)
+        {
+            leavePiece(m_leaveHandled);
+            m_leaveHandled = true;
+            queueNext(true);
+            return;
+        }
+        /* The listener started something else: the radio is over */
+        if (!mrl.isEmpty())
+            stop();
+        return;
+    }
+
+    const RadioPiece& piece = m_pieces[w.piece];
+    if (piece.seq != m_curSeq)
+    {
+        if (m_curSeq != 0)
+            leavePiece(m_leaveHandled);
+        m_leaveHandled = false;
+        m_curSeq = piece.seq;
+        setLiked(false);
+        emit pieceChanged();
+    }
+    m_curTrack = w.track;
+    m_trackMaxMs = 0;
+
+    /* the last movement is the time to get what follows ready */
+    bool hasNext = false;
+    for (const RadioPiece& other : std::as_const(m_pieces))
+        hasNext = hasNext || other.seq > piece.seq;
+    if (w.track == piece.tracks.size() - 1 && !hasNext)
+        queueNext(false);
+}
+
+void RadioSession::thumbUp()
+{
+    const int p = pieceBySeq(m_curSeq);
+    if (!m_active || p < 0 || m_liked)
+        return;
+    const RadioPiece& piece = m_pieces[p];
+    record(piece, VLC_ML_PLAY_EVENT_THUMB_UP, fraction(piece, m_curTrack, m_trackMaxMs));
+    setLiked(true);
+    showMessage(tr("Liked. You will hear more like this."));
+}
+
+void RadioSession::thumbDown()
+{
+    const int p = pieceBySeq(m_curSeq);
+    if (!m_active || p < 0)
+        return;
+    const RadioPiece piece = m_pieces[p];
+    record(piece, VLC_ML_PLAY_EVENT_THUMB_DOWN, fraction(piece, m_curTrack, m_trackMaxMs));
+    m_leaveHandled = true;
+    showMessage(tr("Noted. Moving on."));
+
+    /* go to the first track of the next piece (fetching it if it isn't there yet) */
+    for (const RadioPiece& other : std::as_const(m_pieces))
+    {
+        if (other.seq > piece.seq && !other.tracks.isEmpty())
+        {
+            const int index = playlistIndexOf(other.tracks[0].mrl);
+            if (index >= 0)
+            {
+                m_playlist->goTo(index, true);
+                return;
+            }
+        }
+    }
+    m_playlist->stop();
+    queueNext(true);
+}
+
+void RadioSession::anotherVersion()
+{
+    const int p = pieceBySeq(m_curSeq);
+    if (!m_active || p < 0 || m_fetching)
+        return;
+    const RadioPiece old = m_pieces[p];
+    if (old.work == 0 || old.tracks.isEmpty())
+    {
+        showMessage(tr("This one has no other recording."));
+        return;
+    }
+    const int64_t work = old.work;
+    const int64_t media = old.tracks[std::min(m_curTrack, int(old.tracks.size()) - 1)].id;
+    const double heard = fraction(old, m_curTrack, m_trackMaxMs);
+    m_fetching = true;
+    struct Ctx { RadioPick* pick = nullptr; ~Ctx() { delete pick; } };
+    m_mediaLib->runOnMLThread<Ctx>(this,
+        [=](vlc_medialibrary_t* ml, Ctx& ctx) {
+            ctx.pick = new RadioPick;
+            loadPick(ml, 1, work, media, 0, *ctx.pick);
+        },
+        [this, old, heard](quint64, Ctx& ctx) {
+            m_fetching = false;
+            if (!m_active)
+                return;
+            if (!ctx.pick || !ctx.pick->ok)
+            {
+                showMessage(tr("No other recording of this one."));
+                return;
+            }
+            record(old, VLC_ML_PLAY_EVENT_ANOTHER_VERSION, heard);
+            m_leaveHandled = true;
+
+            /* the new recording goes right after the old one, which is removed once it is playing */
+            const int oldLast = playlistIndexOf(old.tracks.last().mrl);
+            ctx.pick->piece.station = old.station;
+            ctx.pick->piece.seq = ++m_seq;
+            qint64 total = 0;
+            for (const RadioTrack& t : std::as_const(ctx.pick->piece.tracks))
+                total += t.durationMs;
+            ctx.pick->piece.totalMs = total;
+            m_pieces.push_back(ctx.pick->piece);
+            const RadioPiece fresh = ctx.pick->piece;
+
+            const auto items = m_playlist->items();
+            QVector<PlaylistItem> doomed;
+            for (int i = 0; i < items.size(); ++i)
+            {
+                input_item_t* in = items[i].inputItem();
+                char* uri = in ? input_item_GetURI(in) : nullptr;
+                const QString mrl = uri ? QString::fromUtf8(uri) : QString();
+                free(uri);
+                for (const RadioTrack& t : old.tracks)
+                    if (t.mrl == mrl)
+                        doomed.push_back(items[i]);
+            }
+            const size_t at = oldLast >= 0 ? size_t(oldLast) + 1 : size_t(items.size());
+            m_playlist->insert(at, ctx.pick->medias, false);
+            const int index = playlistIndexOf(fresh.tracks[0].mrl);
+            if (index >= 0)
+                m_playlist->goTo(index, true);
+            if (!doomed.isEmpty())
+                m_playlist->remove(doomed, -1);
+            showMessage(tr("Another recording"));
+        }, RadioQueue);
+}

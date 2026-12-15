@@ -86,9 +86,9 @@ public:
         PROGRAM_BUTTON,
         NAVIGATION_BOX,
         VOLUME_LEGACY,
-        RESERVED_0X2C,
-        RESERVED_0X2D,
-        RESERVED_0X2E,
+        RADIO_THUMB_UP,
+        RADIO_THUMB_DOWN,
+        RADIO_ANOTHER,
         RESERVED_0X2F,
         RESERVED_0X30,
         RESERVED_0X31,
@@ -114,7 +114,7 @@ public:
     Q_ENUM(ControlType)
 
     static_assert(RESERVED_0X1F == 0x1F, "missaligned");
-    static_assert(RESERVED_0X2C == 0x2C, "missaligned");
+    static_assert(RADIO_THUMB_UP == 0x2C, "missaligned");
     static_assert(RESERVED_0X3F == 0x3F, "missaligned");
 
     // Basic functionality:

@@ -63,6 +63,10 @@ Widgets.PageLoader {
             name: "tracks",
             url: "qrc:///qt/qml/VLC/MediaLibrary/MusicTracksDisplay.qml"
         }, {
+            displayText: qsTr("Radio"),
+            name: "radio",
+            url: "qrc:///qt/qml/VLC/MediaLibrary/MusicRadioDisplay.qml"
+        }, {
             displayText: qsTr("Playlists"),
             name: "playlists",
             url: "qrc:///qt/qml/VLC/MediaLibrary/MusicPlaylistsDisplay.qml"

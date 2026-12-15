@@ -191,6 +191,8 @@ libqt_plugin_la_SOURCES = \
 	maininterface/windoweffects_module.hpp \
 	medialibrary/medialib.cpp \
 	medialibrary/medialib.hpp \
+	medialibrary/mlradio.cpp \
+	medialibrary/mlradio.hpp \
 	medialibrary/mlmediastore.cpp \
 	medialibrary/mlmediastore.hpp \
 	medialibrary/mlalbum.cpp \
@@ -480,6 +482,7 @@ nodist_libqt_plugin_la_SOURCES = \
 	maininterface/videosurface.moc.cpp \
 	maininterface/video_window_handler.moc.cpp \
 	medialibrary/medialib.moc.cpp \
+	medialibrary/mlradio.moc.cpp \
 	medialibrary/mlmediastore.moc.cpp \
 	medialibrary/mlalbummodel.moc.cpp \
 	medialibrary/mlaudiomodel.moc.cpp \
@@ -1149,6 +1152,7 @@ libqml_module_medialibrary_a_QML = \
 	medialibrary/qml/MusicEnsembles.qml \
 	medialibrary/qml/MusicEnsemblesDisplay.qml \
 	medialibrary/qml/MusicPlaylistsDisplay.qml \
+	medialibrary/qml/MusicRadioDisplay.qml \
 	medialibrary/qml/MusicTrackListDisplay.qml \
 	medialibrary/qml/MusicTracksDisplay.qml \
 	medialibrary/qml/UrlListDisplay.qml \
@@ -1283,6 +1287,9 @@ libqml_module_playercontrols_a_QML = \
 	player/qml/controlbarcontrols/ProgramButton.qml \
 	player/qml/controlbarcontrols/QuitButton.qml \
 	player/qml/controlbarcontrols/RandomButton.qml \
+	player/qml/controlbarcontrols/RadioThumbUpButton.qml \
+	player/qml/controlbarcontrols/RadioThumbDownButton.qml \
+	player/qml/controlbarcontrols/RadioAnotherButton.qml \
 	player/qml/controlbarcontrols/RendererButton.qml \
 	player/qml/controlbarcontrols/RecordButton.qml \
 	player/qml/controlbarcontrols/ReverseButton.qml \

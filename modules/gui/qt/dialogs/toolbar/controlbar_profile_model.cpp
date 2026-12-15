@@ -136,7 +136,10 @@ decltype (ControlbarProfileModel::m_defaults)
                                     ControlListModel::PREVIOUS_BUTTON,
                                     ControlListModel::PLAY_BUTTON,
                                     ControlListModel::NEXT_BUTTON,
-                                    ControlListModel::LOOP_BUTTON
+                                    ControlListModel::LOOP_BUTTON,
+                                    ControlListModel::RADIO_THUMB_DOWN,
+                                    ControlListModel::RADIO_ANOTHER,
+                                    ControlListModel::RADIO_THUMB_UP
                                 },
                                 {
                                     ControlListModel::VOLUME,
@@ -158,7 +161,10 @@ decltype (ControlbarProfileModel::m_defaults)
                                     ControlListModel::PREVIOUS_BUTTON,
                                     ControlListModel::PLAY_BUTTON,
                                     ControlListModel::NEXT_BUTTON,
-                                    ControlListModel::LOOP_BUTTON
+                                    ControlListModel::LOOP_BUTTON,
+                                    ControlListModel::RADIO_THUMB_DOWN,
+                                    ControlListModel::RADIO_ANOTHER,
+                                    ControlListModel::RADIO_THUMB_UP
                                 },
                                 {
                                     ControlListModel::VOLUME,

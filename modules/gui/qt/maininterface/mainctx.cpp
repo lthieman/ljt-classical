@@ -34,6 +34,7 @@
 #include "mainctx.hpp"
 #include "mainctx_submodels.hpp"
 #include "medialibrary/mlhelper.hpp"
+#include "medialibrary/mlradio.hpp"
 
 #include "compositor.hpp"
 #include "util/renderer_manager.hpp"
@@ -211,6 +212,8 @@ MainCtx::MainCtx(qt_intf_t *_p_intf)
     b_hasMedialibrary = (ml != NULL);
     if (b_hasMedialibrary) {
         m_medialib = MediaLib::createInstance(p_intf, p_intf->p_mainPlaylistController);
+        m_medialib->setRadio(new RadioSession(m_medialib, p_intf->p_mainPlaylistController,
+                                              p_intf->p_mainPlayerController, m_medialib));
     }
 
     /* Controlbar Profile Model Creation */
