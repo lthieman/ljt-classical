@@ -90,8 +90,8 @@ check("built-in can't be deleted", ctl("VLC_ML_STATION_DELETE", ctypes.c_int64(s
 
 # --- the radio on a library without any work: it says so instead of failing
 pick = ctypes.c_void_p()
-check("empty library: nothing to pick", ctl("VLC_ML_RADIO_NEXT", ctypes.c_int64(0), ctypes.c_int64(0), ctypes.byref(pick)) != 0 and not pick.value)
-check("unknown station: nothing to pick", ctl("VLC_ML_RADIO_NEXT", ctypes.c_int64(9999), ctypes.c_int64(0), ctypes.byref(pick)) != 0)
+check("empty library: nothing to pick", ctl("VLC_ML_RADIO_NEXT", ctypes.c_int64(0), ctypes.c_int64(0), ctypes.c_int64(0), ctypes.byref(pick)) != 0 and not pick.value)
+check("unknown station: nothing to pick", ctl("VLC_ML_RADIO_NEXT", ctypes.c_int64(9999), ctypes.c_int64(0), ctypes.c_int64(0), ctypes.byref(pick)) != 0)
 check("no other recording of an unknown work", ctl("VLC_ML_RADIO_ANOTHER_VERSION", ctypes.c_int64(9999), ctypes.c_int64(1), ctypes.byref(pick)) != 0)
 
 # --- a recording to rate (an external media is enough)

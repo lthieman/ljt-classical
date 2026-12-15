@@ -838,11 +838,14 @@ int MediaLibrary::Control( int query, va_list args )
 
             auto first = va_arg( args, int64_t );
             auto second = va_arg( args, int64_t );
+            /* radioNext also takes the track that just played, which stands
+             * in for the work when the track has none */
+            auto third = query == VLC_ML_RADIO_NEXT ? va_arg( args, int64_t ) : 0;
             auto out = va_arg( args, vlc_ml_radio_pick_t** );
             auto pick = query == VLC_ML_RADIO_NEXT ?
-                        m_ml->radioNext( first, second ) :
+                        m_ml->radioNext( first, second, third ) :
                         m_ml->radioAnotherVersion( first, second );
-            if ( pick.workId == 0 || pick.mediaIds.empty() )
+            if ( pick.empty() )
                 return VLC_EGENERIC;
             auto* res = static_cast<vlc_ml_radio_pick_t*>( calloc( 1, sizeof( vlc_ml_radio_pick_t ) ) );
             if ( res == nullptr )
