@@ -462,6 +462,30 @@ void vlc_ml_bookmark_list_release( vlc_ml_bookmark_list_t* list )
     free( list );
 }
 
+void vlc_ml_play_event_list_release( vlc_ml_play_event_list_t* list )
+{
+    if ( list == NULL )
+        return;
+    for ( size_t i = 0; i < list->i_nb_items; ++i )
+    {
+        free( list->p_items[i].psz_media_title );
+        free( list->p_items[i].psz_work_title );
+    }
+    free( list );
+}
+
+void vlc_ml_station_list_release( vlc_ml_station_list_t* list )
+{
+    if ( list == NULL )
+        return;
+    for ( size_t i = 0; i < list->i_nb_items; ++i )
+    {
+        free( list->p_items[i].psz_name );
+        free( list->p_items[i].psz_filter );
+    }
+    free( list );
+}
+
 void* vlc_ml_get( vlc_medialibrary_t* p_ml, int i_query, ... )
 {
     assert( p_ml != NULL );

@@ -484,6 +484,53 @@ typedef struct vlc_ml_boomkmark_list_t
     vlc_ml_bookmark_t p_items[];
 } vlc_ml_bookmark_list_t;
 
+/** What happened to a piece (radio mode). Mirrors medialibrary::PlayEventAction */
+typedef enum vlc_ml_play_event_action_t
+{
+    VLC_ML_PLAY_EVENT_FINISHED = 1,
+    VLC_ML_PLAY_EVENT_SKIPPED,
+    VLC_ML_PLAY_EVENT_THUMB_UP,
+    VLC_ML_PLAY_EVENT_THUMB_DOWN,
+    VLC_ML_PLAY_EVENT_ANOTHER_VERSION,
+    VLC_ML_PLAY_EVENT_RATED,
+} vlc_ml_play_event_action_t;
+
+typedef struct vlc_ml_play_event_t
+{
+    int64_t i_id;
+    int64_t i_media_id; /**< 0 when the recording was removed */
+    int64_t i_work_id; /**< 0 when the work was removed or is unknown */
+    int64_t i_station_id; /**< 0 for a manual play */
+    int64_t i_timestamp; /**< Seconds since the epoch */
+    uint8_t i_local_hour; /**< 0-23, local time of the event */
+    uint8_t i_weekday; /**< 0-6, Sunday is 0 */
+    uint8_t i_month; /**< 1-12 */
+    int i_action; /**< A vlc_ml_play_event_action_t */
+    float f_fraction; /**< Share of the piece heard, 0 to 1 */
+    char* psz_media_title; /**< Titles at the time of the event */
+    char* psz_work_title;
+} vlc_ml_play_event_t;
+
+typedef struct vlc_ml_play_event_list_t
+{
+    size_t i_nb_items;
+    vlc_ml_play_event_t p_items[];
+} vlc_ml_play_event_list_t;
+
+typedef struct vlc_ml_station_t
+{
+    int64_t i_id;
+    char* psz_name;
+    char* psz_filter; /**< Filter definition (JSON); empty is the whole library */
+    bool b_builtin; /**< The "Surprise me" station can't be edited or removed */
+} vlc_ml_station_t;
+
+typedef struct vlc_ml_station_list_t
+{
+    size_t i_nb_items;
+    vlc_ml_station_t p_items[];
+} vlc_ml_station_list_t;
+
 /* Opaque medialibrary pointer, to be used by any non-medialibrary module */
 typedef struct vlc_medialibrary_t vlc_medialibrary_t;
 /* "Private" medialibrary pointer, to be used by the core & medialibrary modules */
@@ -765,6 +812,17 @@ enum vlc_ml_control
     VLC_ML_PLAYLIST_SET_FAVORITE, /**< arg1: playlist id; arg2: bool; can fail */
 
     VLC_ML_CLEAR_HISTORY_BY_MEDIA_TYPE, /**< arg1: vlc_ml_media_type_t (audio or video); can fail */
+
+    /* Radio mode */
+    VLC_ML_MEDIA_SET_RATING,   /**< arg1: media id; arg2: int, 1 to 5 stars, 0 clears; can fail */
+    VLC_ML_MEDIA_GET_RATING,   /**< arg1: media id; arg2(out): int*, 0 when not rated; can fail */
+    VLC_ML_RECORD_PLAY_EVENT,  /**< arg1: media id (or 0); arg2: work id (or 0); arg3: station id (or 0); arg4: vlc_ml_play_event_action_t; arg5: double, share heard (0 to 1); can fail */
+    VLC_ML_PLAY_EVENTS_OF_WORK,  /**< arg1: work id; arg2: unsigned limit; arg3(out): vlc_ml_play_event_list_t**; most recent first */
+    VLC_ML_PLAY_EVENTS_OF_MEDIA, /**< arg1: media id; arg2: unsigned limit; arg3(out): vlc_ml_play_event_list_t**; most recent first */
+    VLC_ML_STATION_CREATE,     /**< arg1: const char* name; arg2: const char* filter; arg3(out): int64_t* new id; can fail */
+    VLC_ML_STATION_UPDATE,     /**< arg1: station id; arg2: const char* name; arg3: const char* filter; can fail */
+    VLC_ML_STATION_DELETE,     /**< arg1: station id; can fail, always for the built-in one */
+    VLC_ML_STATIONS_LIST,      /**< arg1(out): vlc_ml_station_list_t** */
 };
 
 /**
@@ -1133,6 +1191,8 @@ VLC_API void vlc_ml_folder_list_release( vlc_ml_folder_list_t* p_list );
 VLC_API void vlc_ml_playback_states_all_release( vlc_ml_playback_states_all* prefs );
 VLC_API void vlc_ml_bookmark_release( vlc_ml_bookmark_t* p_bookmark );
 VLC_API void vlc_ml_bookmark_list_release( vlc_ml_bookmark_list_t* p_list );
+VLC_API void vlc_ml_play_event_list_release( vlc_ml_play_event_list_t* p_list );
+VLC_API void vlc_ml_station_list_release( vlc_ml_station_list_t* p_list );
 
 static inline vlc_ml_query_params_t vlc_ml_query_params_create(void)
 {
@@ -1360,6 +1420,93 @@ vlc_ml_media_remove_all_bookmarks( vlc_medialibrary_t* p_ml, int64_t i_media_id 
 {
     assert( p_ml != NULL );
     return vlc_ml_control( p_ml, VLC_ML_MEDIA_REMOVE_ALL_BOOKMARKS, i_media_id );
+}
+
+static inline int
+vlc_ml_media_set_rating( vlc_medialibrary_t* p_ml, int64_t i_media_id, int i_stars )
+{
+    assert( p_ml != NULL );
+    return vlc_ml_control( p_ml, VLC_ML_MEDIA_SET_RATING, i_media_id, i_stars );
+}
+
+/** Stars (1 to 5) of a recording, 0 when it isn't rated or doesn't exist */
+static inline int
+vlc_ml_media_get_rating( vlc_medialibrary_t* p_ml, int64_t i_media_id )
+{
+    assert( p_ml != NULL );
+    int i_stars = 0;
+    if ( vlc_ml_control( p_ml, VLC_ML_MEDIA_GET_RATING, i_media_id, &i_stars ) != VLC_SUCCESS )
+        return 0;
+    return i_stars;
+}
+
+static inline int
+vlc_ml_record_play_event( vlc_medialibrary_t* p_ml, int64_t i_media_id,
+                          int64_t i_work_id, int64_t i_station_id,
+                          vlc_ml_play_event_action_t action, double f_fraction )
+{
+    assert( p_ml != NULL );
+    return vlc_ml_control( p_ml, VLC_ML_RECORD_PLAY_EVENT, i_media_id, i_work_id,
+                           i_station_id, (int)action, f_fraction );
+}
+
+static inline vlc_ml_play_event_list_t*
+vlc_ml_list_play_events_of_work( vlc_medialibrary_t* p_ml, int64_t i_work_id,
+                                 unsigned i_limit )
+{
+    assert( p_ml != NULL );
+    vlc_ml_play_event_list_t* res = NULL;
+    if ( vlc_ml_control( p_ml, VLC_ML_PLAY_EVENTS_OF_WORK, i_work_id, i_limit, &res ) != VLC_SUCCESS )
+        return NULL;
+    return res;
+}
+
+static inline vlc_ml_play_event_list_t*
+vlc_ml_list_play_events_of_media( vlc_medialibrary_t* p_ml, int64_t i_media_id,
+                                  unsigned i_limit )
+{
+    assert( p_ml != NULL );
+    vlc_ml_play_event_list_t* res = NULL;
+    if ( vlc_ml_control( p_ml, VLC_ML_PLAY_EVENTS_OF_MEDIA, i_media_id, i_limit, &res ) != VLC_SUCCESS )
+        return NULL;
+    return res;
+}
+
+/** @return The new station's id, or 0 (empty or duplicate name) */
+static inline int64_t
+vlc_ml_station_create( vlc_medialibrary_t* p_ml, const char* psz_name,
+                       const char* psz_filter )
+{
+    assert( p_ml != NULL );
+    int64_t i_id = 0;
+    if ( vlc_ml_control( p_ml, VLC_ML_STATION_CREATE, psz_name, psz_filter, &i_id ) != VLC_SUCCESS )
+        return 0;
+    return i_id;
+}
+
+static inline int
+vlc_ml_station_update( vlc_medialibrary_t* p_ml, int64_t i_id,
+                       const char* psz_name, const char* psz_filter )
+{
+    assert( p_ml != NULL );
+    return vlc_ml_control( p_ml, VLC_ML_STATION_UPDATE, i_id, psz_name, psz_filter );
+}
+
+static inline int
+vlc_ml_station_delete( vlc_medialibrary_t* p_ml, int64_t i_id )
+{
+    assert( p_ml != NULL );
+    return vlc_ml_control( p_ml, VLC_ML_STATION_DELETE, i_id );
+}
+
+static inline vlc_ml_station_list_t*
+vlc_ml_list_stations( vlc_medialibrary_t* p_ml )
+{
+    assert( p_ml != NULL );
+    vlc_ml_station_list_t* res = NULL;
+    if ( vlc_ml_control( p_ml, VLC_ML_STATIONS_LIST, &res ) != VLC_SUCCESS )
+        return NULL;
+    return res;
 }
 
 static inline vlc_ml_playlist_t*

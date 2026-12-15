@@ -710,6 +710,144 @@ int MediaLibrary::Control( int query, va_list args )
                 return VLC_EGENERIC;
             return VLC_SUCCESS;
         }
+        case VLC_ML_MEDIA_SET_RATING:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+
+            auto mediaId = va_arg( args, int64_t );
+            auto stars = va_arg( args, int );
+            if ( stars < 0 || stars > 5 )
+                return VLC_EINVAL;
+            return m_ml->setRating( mediaId, static_cast<uint8_t>( stars ) ) ?
+                        VLC_SUCCESS : VLC_EGENERIC;
+        }
+        case VLC_ML_MEDIA_GET_RATING:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+
+            auto mediaId = va_arg( args, int64_t );
+            *va_arg( args, int* ) = m_ml->rating( mediaId );
+            return VLC_SUCCESS;
+        }
+        case VLC_ML_RECORD_PLAY_EVENT:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+
+            auto mediaId = va_arg( args, int64_t );
+            auto workId = va_arg( args, int64_t );
+            auto stationId = va_arg( args, int64_t );
+            auto action = va_arg( args, int );
+            auto fraction = va_arg( args, double );
+            if ( action < VLC_ML_PLAY_EVENT_FINISHED || action > VLC_ML_PLAY_EVENT_RATED )
+                return VLC_EINVAL;
+            return m_ml->recordPlayEvent( mediaId, workId, stationId,
+                        static_cast<medialibrary::PlayEventAction>( action ),
+                        static_cast<float>( fraction ) ) ? VLC_SUCCESS : VLC_EGENERIC;
+        }
+        case VLC_ML_PLAY_EVENTS_OF_WORK:
+        case VLC_ML_PLAY_EVENTS_OF_MEDIA:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+
+            auto id = va_arg( args, int64_t );
+            auto limit = va_arg( args, unsigned );
+            auto out = va_arg( args, vlc_ml_play_event_list_t** );
+            auto events = query == VLC_ML_PLAY_EVENTS_OF_WORK ?
+                        m_ml->playEventsForWork( id, limit ) :
+                        m_ml->playEventsForMedia( id, limit );
+            auto* list = static_cast<vlc_ml_play_event_list_t*>( calloc( 1,
+                    sizeof( *list ) + events.size() * sizeof( list->p_items[0] ) ) );
+            if ( list == nullptr )
+                return VLC_ENOMEM;
+            list->i_nb_items = events.size();
+            for ( size_t i = 0; i < events.size(); ++i )
+            {
+                const auto& e = events[i];
+                auto& o = list->p_items[i];
+                o.i_id = e.id;
+                o.i_media_id = e.mediaId;
+                o.i_work_id = e.workId;
+                o.i_station_id = e.stationId;
+                o.i_timestamp = e.timestamp;
+                o.i_local_hour = e.localHour;
+                o.i_weekday = e.weekday;
+                o.i_month = e.month;
+                o.i_action = static_cast<int>( e.action );
+                o.f_fraction = e.fraction;
+                o.psz_media_title = strdup( e.mediaTitle.c_str() );
+                o.psz_work_title = strdup( e.workTitle.c_str() );
+                if ( o.psz_media_title == nullptr || o.psz_work_title == nullptr )
+                {
+                    list->i_nb_items = i + 1;
+                    vlc_ml_play_event_list_release( list );
+                    return VLC_ENOMEM;
+                }
+            }
+            *out = list;
+            return VLC_SUCCESS;
+        }
+        case VLC_ML_STATION_CREATE:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+
+            auto name = va_arg( args, const char* );
+            auto filter = va_arg( args, const char* );
+            auto out = va_arg( args, int64_t* );
+            if ( name == nullptr )
+                return VLC_EINVAL;
+            auto id = m_ml->createStation( name, filter != nullptr ? filter : "" );
+            if ( id == 0 )
+                return VLC_EGENERIC;
+            *out = id;
+            return VLC_SUCCESS;
+        }
+        case VLC_ML_STATION_UPDATE:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+
+            auto id = va_arg( args, int64_t );
+            auto name = va_arg( args, const char* );
+            auto filter = va_arg( args, const char* );
+            if ( name == nullptr )
+                return VLC_EINVAL;
+            return m_ml->updateStation( id, name, filter != nullptr ? filter : "" ) ?
+                        VLC_SUCCESS : VLC_EGENERIC;
+        }
+        case VLC_ML_STATION_DELETE:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+
+            return m_ml->deleteStation( va_arg( args, int64_t ) ) ?
+                        VLC_SUCCESS : VLC_EGENERIC;
+        }
+        case VLC_ML_STATIONS_LIST:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+
+            auto out = va_arg( args, vlc_ml_station_list_t** );
+            auto stations = m_ml->stations();
+            auto* list = static_cast<vlc_ml_station_list_t*>( calloc( 1,
+                    sizeof( *list ) + stations.size() * sizeof( list->p_items[0] ) ) );
+            if ( list == nullptr )
+                return VLC_ENOMEM;
+            list->i_nb_items = stations.size();
+            for ( size_t i = 0; i < stations.size(); ++i )
+            {
+                auto& o = list->p_items[i];
+                o.i_id = stations[i].id;
+                o.b_builtin = stations[i].builtin;
+                o.psz_name = strdup( stations[i].name.c_str() );
+                o.psz_filter = strdup( stations[i].filter.c_str() );
+                if ( o.psz_name == nullptr || o.psz_filter == nullptr )
+                {
+                    list->i_nb_items = i + 1;
+                    vlc_ml_station_list_release( list );
+                    return VLC_ENOMEM;
+                }
+            }
+            *out = list;
+            return VLC_SUCCESS;
+        }
         case VLC_ML_PLAYLIST_CREATE:
         {
             auto priorityAccess = m_ml->acquirePriorityAccess();
