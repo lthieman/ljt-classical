@@ -535,6 +535,15 @@ int MediaLibrary::Control( int query, va_list args )
         case VLC_ML_NEW_STREAM:
         case VLC_ML_REMOVE_STREAM:
         case VLC_ML_MEDIA_GENERATE_THUMBNAIL:
+        case VLC_ML_MEDIA_SET_RATING:
+        case VLC_ML_MEDIA_GET_RATING:
+        case VLC_ML_RECORD_PLAY_EVENT:
+        case VLC_ML_PLAY_EVENTS_OF_WORK:
+        case VLC_ML_PLAY_EVENTS_OF_MEDIA:
+        case VLC_ML_STATION_CREATE:
+        case VLC_ML_STATION_UPDATE:
+        case VLC_ML_STATION_DELETE:
+        case VLC_ML_STATIONS_LIST:
         {
             /* These operations require the media library to be started
              * ie. that the background threads are started */

@@ -20,7 +20,7 @@ C = {n: i for i, n in enumerate(re.findall(r"^\s*(VLC_ML_[A-Z_0-9]+)\s*,", body,
 core = ctypes.CDLL(f"{app}/usr/lib/libvlccore.so.9", mode=ctypes.RTLD_GLOBAL)
 lib = ctypes.CDLL(f"{app}/usr/lib/libvlc.so.12")
 lib.libvlc_new.restype = ctypes.c_void_p
-args = [b"vlc", b"--no-video", b"--no-audio", b"-I", b"none"]
+args = [b"vlc", b"--media-library", b"--no-video", b"--no-audio", b"-I", b"none"]
 argv = (ctypes.c_char_p * len(args))(*args)
 inst = lib.libvlc_new(len(args), argv)
 assert inst, "libvlc_new failed"
