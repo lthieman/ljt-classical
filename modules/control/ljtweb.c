@@ -30,6 +30,8 @@
  *   GET /api/{composers,conductors,ensembles,works}/<id>/tracks
  *   POST /api/playlists/new?name=<name>
  *   POST /api/playlists/<id>/append?tracks=<id>,<id>,...   (at most 500)
+ *   GET /api/radio/stations | next | another   (radio mode: what to play)
+ *   POST /api/radio/event?media=&work=&station=&action=&percent=
  *   GET /media/<track id>            audio, with Range support
  *   GET /art/<track id>[?size=small] artwork of a track
  *   GET /<anything else>             static files of the web app
@@ -42,8 +44,9 @@
  *  - media and artwork are only ever looked up by media-library id, never by
  *    a path given by the client; static files are limited to one directory
  *    and to a strict set of characters in their names;
- *  - the only requests that change anything are those two POSTs: they are off
- *    unless "Let the web app change playlists" is ticked, take no body, need the
+ *  - the only requests that change anything are the POSTs: the two playlist ones
+ *    are off unless "Let the web app change playlists" is ticked; the radio one
+ *    only appends to the listening history. All take no body, need the
  *    password or session like everything else, and a header that a page on
  *    another site cannot send (cross-site forms and images cannot);
  *  - the server is off unless enabled and refuses to start without a password;
@@ -1434,6 +1437,114 @@ static int ApiPlaylistWrite(intf_thread_t *intf, vlc_tls_t *tls, const request_t
     return SendBody(tls, rq, 200, "OK", "application/json", body, len, NULL, true);
 }
 
+/* A numeric query value (absent means 0); false if it is not a plain number */
+static bool QueryId(const char *query, const char *key, int64_t *id)
+{
+    char v[24];
+    *id = 0;
+    if (query == NULL || !QueryValue(query, key, v, sizeof (v)) || v[0] == '\0')
+        return true;
+    return ParseId(v, id);
+}
+
+/* The radio: GET /api/radio/stations, /api/radio/next?station=&work=&media=,
+ * /api/radio/another?work=&media= (they choose, they change nothing), and
+ * POST /api/radio/event?media=&work=&station=&action=&percent= (what the
+ * listener did with a piece: finished, skipped, up, down, another). */
+static int ApiRadio(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
+                    const char *what, const char *query)
+{
+    vlc_medialibrary_t *ml = vlc_ml_instance_get(intf);
+    if (ml == NULL)
+        return SendError(tls, rq, 503, "Media library not available", NULL);
+
+    int64_t station, work, media;
+    if (!QueryId(query, "station", &station) || !QueryId(query, "work", &work)
+     || !QueryId(query, "media", &media))
+        return SendError(tls, rq, 400, "Bad Request", NULL);
+
+    if (rq->post)
+    {
+        static const struct { const char *name; int action; } actions[] = {
+            { "finished", VLC_ML_PLAY_EVENT_FINISHED },
+            { "skipped", VLC_ML_PLAY_EVENT_SKIPPED },
+            { "up", VLC_ML_PLAY_EVENT_THUMB_UP },
+            { "down", VLC_ML_PLAY_EVENT_THUMB_DOWN },
+            { "another", VLC_ML_PLAY_EVENT_ANOTHER_VERSION },
+        };
+        char name[16] = "";
+        if (strcmp(what, "event") || media <= 0 || query == NULL
+         || !QueryValue(query, "action", name, sizeof (name)))
+            return SendError(tls, rq, 400, "Bad Request", NULL);
+        int action = 0;
+        for (size_t i = 0; i < ARRAY_SIZE(actions); i++)
+            if (!strcmp(name, actions[i].name))
+                action = actions[i].action;
+        if (action == 0)
+            return SendError(tls, rq, 400, "Bad Request", NULL);
+        unsigned percent = QueryNumber(query, "percent", 0, 100);
+        if (vlc_ml_record_play_event(ml, media, work, station, action,
+                                     percent / 100.0) != VLC_SUCCESS)
+            return SendError(tls, rq, 500, "Internal Server Error", NULL);
+        static const char ok[] = "{\"ok\":true}";
+        return SendBody(tls, rq, 200, "OK", "application/json", ok,
+                        sizeof (ok) - 1, NULL, true);
+    }
+
+    if (strcmp(what, "stations") && strcmp(what, "next") && strcmp(what, "another"))
+        return SendError(tls, rq, 404, "Not Found", NULL);
+
+    struct vlc_memstream ms;
+    if (vlc_memstream_open(&ms))
+        return SendError(tls, rq, 500, "Internal Server Error", NULL);
+
+    if (!strcmp(what, "stations"))
+    {
+        vlc_ml_station_list_t *l = vlc_ml_list_stations(ml);
+        vlc_memstream_puts(&ms, "{\"items\":[");
+        for (size_t i = 0; l != NULL && i < l->i_nb_items; i++)
+        {
+            const vlc_ml_station_t *st = &l->p_items[i];
+            vlc_memstream_printf(&ms, "%s{\"id\":%" PRId64 ",\"builtin\":%s,\"name\":",
+                                 i ? "," : "", st->i_id, st->b_builtin ? "true" : "false");
+            JsonString(&ms, st->psz_name);
+            vlc_memstream_putc(&ms, '}');
+        }
+        vlc_memstream_puts(&ms, "]}");
+        if (l != NULL)
+            vlc_ml_station_list_release(l);
+        return SendJson(tls, rq, &ms);
+    }
+
+    vlc_ml_radio_pick_t *pick = NULL;
+    if (!strcmp(what, "next"))
+        pick = vlc_ml_radio_next(ml, station, work, media);
+    else if (!strcmp(what, "another"))
+        pick = vlc_ml_radio_another_version(ml, work, media);
+
+    /* no pick: the station has nothing to play (an empty list of tracks) */
+    vlc_memstream_printf(&ms, "{\"work\":%" PRId64 ",\"station\":%" PRId64 ",\"title\":",
+                         pick ? pick->i_work_id : (int64_t)0, station);
+    JsonString(&ms, pick ? pick->psz_work_title : NULL);
+    vlc_memstream_puts(&ms, ",\"tracks\":[");
+    namecache_t names = { .n = 0, .ml = ml };
+    bool first = true;
+    for (size_t i = 0; pick != NULL && i < pick->i_nb_media; i++)
+    {
+        vlc_ml_media_t *m = vlc_ml_get_media(ml, pick->p_media_ids[i]);
+        if (m == NULL)
+            continue;
+        JsonTrack(&ms, first, m, &names);
+        first = false;
+        vlc_ml_release(m);
+    }
+    vlc_memstream_puts(&ms, "]}");
+    NameCacheClear(&names);
+    if (pick != NULL)
+        vlc_ml_radio_pick_release(pick);
+    return SendJson(tls, rq, &ms);
+}
+
 static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
                  char *target)
 {
@@ -1446,7 +1557,8 @@ static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
 
     intf_sys_t *sys = intf->p_sys;
 
-    if (rq->post && strncmp(target, "/api/playlists/", 15))
+    if (rq->post && strncmp(target, "/api/playlists/", 15)
+     && strncmp(target, "/api/radio/", 11))
         return SendError(tls, rq, 405, "Method Not Allowed", "Allow: GET, HEAD\r\n");
 
     if (!strcmp(target, "/api/login"))
@@ -1502,7 +1614,11 @@ static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
 
     if (rq->post)
     {
-        if (!rq->xhr || !var_InheritBool(intf, "ljtweb-playlists"))
+        if (!rq->xhr)
+            return SendError(tls, rq, 403, "Forbidden", NULL);
+        if (!strncmp(target, "/api/radio/", 11))
+            return ApiRadio(intf, tls, rq, target + 11, query);
+        if (!var_InheritBool(intf, "ljtweb-playlists"))
             return SendError(tls, rq, 403, "Forbidden", NULL);
         return ApiPlaylistWrite(intf, tls, rq, target + 15, query);
     }
@@ -1542,6 +1658,9 @@ static int Route(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
         return ServeArt(intf, tls, rq, kind, id,
                         query != NULL && strstr(query, "size=small") != NULL);
     }
+
+    if (!strncmp(target, "/api/radio/", 11))
+        return ApiRadio(intf, tls, rq, target + 11, query);
 
     if (!strncmp(target, "/api/", 5))
     {

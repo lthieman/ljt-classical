@@ -96,6 +96,12 @@ body.has-mini #queue { bottom: var(--mini-h, 0px); }
 .times { display: flex; justify-content: space-between; width: 100%; color: var(--fg2); font-size: .85rem; font-variant-numeric: tabular-nums; margin-top: -8px; }
 .controls { display: flex; align-items: center; justify-content: space-between; width: min(100%, 360px); }
 .controls .spacer { width: 44px; }
+.controls.radio { justify-content: center; gap: 40px; margin-top: 4px; }
+#radio-row .on { color: var(--accent); }
+#radio-line { color: var(--accent); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+.radio-intro { padding: 12px var(--gap) 0; color: var(--fg2); margin: 0; }
+.stations { display: flex; flex-wrap: wrap; gap: 10px; padding: var(--gap); }
+.btn.station { font-size: 1rem; padding: 14px 22px; }
 #queue .row .remove { color: var(--fg2); }
 #queue-empty { padding: 32px var(--gap); text-align: center; color: var(--fg2); margin: 0; }
 

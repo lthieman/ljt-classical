@@ -24,6 +24,9 @@ const ICONS = {
   repeat: '<path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/>',
   repeat1: '<path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2zm-4-2V9h-1l-2 1v1h1.5v4z"/>',
   add: '<path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/>',
+  up: '<path d="M1 21h4V9H1zm22-11a2 2 0 0 0-2-2h-6.3l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.2 1 7.6 7.6C7.2 8 7 8.5 7 9v10a2 2 0 0 0 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73z"/>',
+  down2: '<path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2a2 2 0 0 0 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5a2 2 0 0 0-2-2zm4 0v12h4V3z"/>',
+  swap: '<path d="M6.99 11 3 15l3.99 4v-3H14v-2H6.99zM21 9l-3.99-4v3H10v2h7.01v3z"/>',
 };
 function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -144,7 +147,7 @@ async function apiFull(path) { return fetchJson(path); }   /* the whole answer (
 const CATEGORIES = ['Symphonies', 'Concertos', 'Chamber music', 'Sonatas', 'Piano & solo pieces',
                     'Variations', 'Orchestral', 'Vocal', 'Sacred & choral', 'Opera & ballet'];
 /* same tabs and order as the desktop app */
-const KINDS = [['composers', 'Composers'], ['genres', 'Genres'], ['albums', 'Albums'], ['artists', 'Artists'],
+const KINDS = [['radio', 'Radio'], ['composers', 'Composers'], ['genres', 'Genres'], ['albums', 'Albums'], ['artists', 'Artists'],
                ['conductors', 'Conductors'], ['ensembles', 'Ensembles'], ['tracks', 'Tracks'], ['playlists', 'Playlists']];
 const keyOf = i => i.displayName || i.name || i.title || '';
 
@@ -156,6 +159,137 @@ async function list(kind) {
     cache[kind] = items;
   }
   return cache[kind];
+}
+
+/* ---------------------------------------------------------------- radio
+ * A radio session plays one "piece" (a work, from its first movement to its last,
+ * or a single track) after another, each chosen by the server. The queue holds
+ * the movements of the playing piece and, from the moment its last movement starts,
+ * the next piece. Each queue entry carries `rp`, the number of its piece in
+ * radio.pieces. What the listener does is reported to the server, which keeps a
+ * score for each piece and records so it plays what is liked. */
+const radio = { on: false, station: 0, name: '', seq: 0, pieces: {}, fetching: null, voted: null };
+
+async function radioGet(path) {
+  const d = await fetchJson(path);
+  if (!d.tracks || !d.tracks.length) throw new Error('Nothing in this station can be played.');
+  d.tracks = d.tracks.filter(t => t.playable !== false);
+  if (!d.tracks.length) throw new Error('Nothing in this station can be played in a browser.');
+  return d;
+}
+/* tells the server what happened to a piece; a failure only means a missed note */
+async function radioEvent(piece, action, percent) {
+  if (!piece) return;
+  const url = `api/radio/event?media=${piece.first}&work=${piece.work}&station=${piece.station}` +
+              `&action=${action}&percent=${Math.max(0, Math.min(100, Math.round(percent)))}`;
+  try {
+    const go = () => fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'ljt' } });
+    let r = await go();
+    if (r.status === 401) { await signIn(); r = await go(); }
+  } catch (e) { /* offline: not important */ }
+}
+const radioPiece = t => (t && t.rp != null) ? radio.pieces[t.rp] : null;
+/* turns a pick into queue entries of a new piece */
+function radioEntries(pick, station) {
+  const rp = ++radio.seq;
+  radio.pieces[rp] = { work: pick.work, first: pick.tracks[0].id, station, title: pick.title,
+                       total: pick.tracks.reduce((n, t) => n + (t.duration || 0), 0), last: pick.tracks.length - 1 };
+  const art = pick.tracks[0];
+  return pick.tracks.map((t, i) => ({ ...slim({ ...t, sub: t.artist || '' }), rp, n: i,
+                                      title: t.movementName || t.title, piece: pick.title, art: art.id }));
+}
+/* the share (0-100) of the playing piece that was heard */
+function radioPercent() {
+  const t = current(), pc = radioPiece(t);
+  if (!pc) return 0;
+  let done = 0;
+  for (let i = player.index - 1; i >= 0 && player.queue[i].rp === t.rp; i--) done += player.queue[i].duration || 0;
+  done += (active().currentTime || 0) * 1000;
+  return pc.total ? Math.min(100, done / pc.total * 100) : (t.n / (pc.last + 1)) * 100;
+}
+function radioNextStart() {                    // queue index where the next piece begins, or -1
+  const t = current();
+  if (!radio.on || !t || t.rp == null) return -1;
+  for (let i = player.index + 1; i < player.queue.length; i++)
+    if (player.queue[i].rp !== t.rp) return i;
+  return -1;
+}
+/* asks for the next piece and queues it behind the current one */
+function radioFetchNext() {
+  if (radio.fetching) return radio.fetching;
+  const t = current(), pc = radioPiece(t);
+  if (!pc) return Promise.resolve(false);
+  const station = radio.station;
+  radio.fetching = radioGet(`api/radio/next?station=${station}&work=${pc.work}&media=${pc.first}`)
+    .then(pick => {
+      if (!radio.on || radio.station !== station) return false;
+      player.queue.push(...radioEntries(pick, station));
+      preloadNext(); render(); save();
+      return true;
+    })
+    .catch(e => { toast(e.message); return false; })
+    .finally(() => { radio.fetching = null; });
+  return radio.fetching;
+}
+/* called when a track becomes the playing one: the last movement of a piece is the
+ * moment to fetch what follows, so that it is ready when the movement ends */
+function radioTrackStarted() {
+  const t = current();
+  if (radio.on && t && t.rp != null && t.n === radio.pieces[t.rp].last && radioNextStart() < 0) radioFetchNext();
+}
+async function startRadio(station, name) {
+  try {
+    const pick = await radioGet(`api/radio/next?station=${station}`);
+    radio.on = true; radio.station = station; radio.name = name; radio.pieces = {}; radio.fetching = null;
+    player.queue = radioEntries(pick, station);
+    player.failures = 0;
+    load(0, true);
+  } catch (e) { toast(e.message); }
+}
+/* leaves the playing piece: `action` says why (skipped / down / another is handled apart) */
+async function radioMoveOn(action) {
+  const t = current(), pc = radioPiece(t);
+  if (!pc) return next(false);
+  const heard = radioPercent();
+  if (action) radioEvent(pc, action, heard);
+  let n = radioNextStart();
+  if (n < 0) {
+    active().pause();
+    if (!(await radioFetchNext())) return;
+    n = radioNextStart();
+    if (n < 0) return;
+  }
+  load(n, true);
+}
+async function radioThumb(up) {
+  const t = current(), pc = radioPiece(t);
+  if (!pc || !radio.on) return;
+  if (up) {
+    if (radio.voted === t.rp) return;
+    radio.voted = t.rp;
+    radioEvent(pc, 'up', radioPercent());
+    toast('Liked. You will hear more like this.');
+    render();
+  } else {
+    toast('Noted. Moving on.');
+    radioMoveOn('down');
+  }
+}
+async function radioAnother() {
+  const t = current(), pc = radioPiece(t);
+  if (!pc || !radio.on) return;
+  if (!pc.work) { toast('This one has no other recording.'); return; }
+  try {
+    const pick = await radioGet(`api/radio/another?work=${pc.work}&media=${t.id}`);
+    radioEvent(pc, 'another', radioPercent());
+    /* replace the playing piece (and nothing after it is dropped) */
+    const first = player.queue.findIndex(x => x.rp === t.rp);
+    let last = first;
+    while (last + 1 < player.queue.length && player.queue[last + 1].rp === t.rp) last++;
+    player.queue.splice(first, last - first + 1, ...radioEntries(pick, radio.station));
+    load(first, true);
+    toast('Another recording');
+  } catch (e) { toast(e.message.startsWith('Nothing') ? 'No other recording of this one.' : e.message); }
 }
 
 /* ---------------------------------------------------------------- player */
@@ -185,6 +319,7 @@ function save() {
 function playTracks(tracks, start = 0) {
   tracks = tracks.filter(t => t.playable !== false);
   if (!tracks.length) { toast('Nothing here can be played in a browser.'); return; }
+  radio.on = false;
   player.queue = tracks.map(slim);
   player.failures = 0;
   load(Math.min(start, tracks.length - 1), true);
@@ -209,6 +344,7 @@ function load(i, autoplay, seekTo = 0) {
   if (autoplay) a.play().catch(e => playFailed(e));
   render();
   save();
+  radioTrackStarted();
 }
 function playFailed(e) {
   if (e && e.name === 'AbortError') return;
@@ -227,6 +363,16 @@ function preloadNext() {
   if (!s.src.endsWith(url)) { s.src = url; s.load(); }
 }
 function next(auto) {
+  if (radio.on && current() && current().rp != null) {
+    /* a radio session goes from piece to piece: Next skips the rest of this one */
+    const t = current(), n = player.index + 1;
+    if (!auto) { radioMoveOn('skipped'); return; }
+    if (n < player.queue.length && player.queue[n].rp === t.rp) { /* next movement: normal path below */ }
+    else {
+      radioEvent(radioPiece(t), 'finished', 100);
+      if (n >= player.queue.length) { radioMoveOn(null); return; }
+    }
+  }
   const n = nextIndex();
   if (n < 0) {                          // end of queue
     active().pause();
@@ -245,12 +391,16 @@ function next(auto) {
     active().play().catch(playFailed);
     render(); save();
     preloadNext();
+    radioTrackStarted();
     return;
   }
   load(n, true);
 }
 function prev() {
-  if (active().currentTime > 3 || player.index <= 0) { active().currentTime = 0; return; }
+  /* the radio does not go back to an earlier piece */
+  const back = player.queue[player.index - 1];
+  if (active().currentTime > 3 || player.index <= 0 ||
+      (radio.on && back && current() && back.rp !== current().rp)) { active().currentTime = 0; return; }
   load(player.index - 1, !active().paused);
 }
 function toggle() {
@@ -266,6 +416,7 @@ function removeAt(i) {
   preloadNext(); render(); save();
 }
 function clearQueue() {
+  radio.on = false;
   player.els.forEach(a => { a.pause(); a.removeAttribute('src'); });
   player.queue = []; player.index = -1;
   render(); save();
@@ -320,7 +471,8 @@ function tick() {
 }
 
 function render() {
-  const t = current(), a = active();
+  let t = current();
+  const a = active();
   const playing = t && !a.paused;
   $('mini').hidden = !t;
   document.body.classList.toggle('has-mini', !!t);
@@ -336,6 +488,15 @@ function render() {
   setIcon($('mini-repeat'), player.repeat === 'one' ? 'repeat1' : 'repeat');
   $('mini-repeat').classList.toggle('on', player.repeat !== 'off');
   $('mini-repeat').setAttribute('aria-label', `Repeat: ${player.repeat}`);
+  const inRadio = !!(t && radio.on && t.rp != null);
+  $('radio-row').hidden = !inRadio;
+  $('radio-line').hidden = !inRadio;
+  if (inRadio) {
+    const pc = radio.pieces[t.rp];
+    $('radio-line').textContent = `Radio · ${radio.name}`;
+    $('thumb-up').classList.toggle('on', radio.voted === t.rp);
+    t = { ...t, title: t.piece || t.title, sub: [t.sub, pc && pc.last > 0 ? `${t.title} (${t.n + 1} of ${pc.last + 1})` : ''].filter(Boolean).join(' · ') };
+  }
   if (t) {
     $('mini-title').textContent = t.title;
     $('mini-sub').textContent = t.sub;
@@ -622,7 +783,21 @@ const view = {
     $('back').hidden = !back;
     document.title = `${text} · LJT-Classical`;
   },
+  /* radio: pick a station and it plays one piece after another */
+  async radio() {
+    this.title('LJT-Classical', false);
+    const stations = (await apiFull('api/radio/stations')).items;
+    return [
+      h('p', { class: 'radio-intro' }, 'Pick a station and the music starts. Give a piece a thumbs up or down, or skip it, ' +
+         'and the radio learns what you like.'),
+      h('div', { class: 'stations' }, stations.map(s => h('button', {
+        class: 'btn station' + (radio.on && radio.station === s.id ? ' primary' : ''),
+        onclick: () => { unlockAudio(); startRadio(s.id, s.name); },
+      }, s.builtin ? `\u{1F3B2} ${s.name}` : s.name))),
+    ];
+  },
   async listing(kind) {
+    if (kind === 'radio') return this.radio();
     this.title('LJT-Classical', false);
     if (kind === 'tracks') return this.allTracks();
     const items = await list(kind);
@@ -903,6 +1078,12 @@ function init() {
   setIcon($('play'), 'play');
   setIcon($('next'), 'next');
   setIcon($('repeat'), 'repeat');
+  setIcon($('thumb-up'), 'up');
+  setIcon($('thumb-down'), 'down2');
+  setIcon($('another'), 'swap');
+  $('thumb-up').addEventListener('click', () => radioThumb(true));
+  $('thumb-down').addEventListener('click', () => radioThumb(false));
+  $('another').addEventListener('click', radioAnother);
 
   $('tabs').replaceChildren(...KINDS.map(([k, label]) => h('button', {
     role: 'tab', 'data-kind': k, onclick: () => { location.hash = `#/${k}`; },

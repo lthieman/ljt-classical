@@ -44,7 +44,7 @@
   <header><button id="player-close" class="icon" aria-label="Close"></button><h2>Now playing</h2><button id="player-queue" class="icon" aria-label="Queue"></button></header>
   <div class="body">
     <img id="player-art" alt="">
-    <div class="info"><div id="player-title"></div><div id="player-sub"></div></div>
+    <div class="info"><div id="radio-line" hidden></div><div id="player-title"></div><div id="player-sub"></div></div>
     <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek">
     <div class="times"><span id="t-cur">0:00</span><span id="t-dur">0:00</span></div>
     <div class="controls">
@@ -53,6 +53,11 @@
       <button id="play" class="icon huge" aria-label="Play"></button>
       <button id="next" class="icon big" aria-label="Next"></button>
       <span class="spacer"></span>
+    </div>
+    <div id="radio-row" class="controls radio" hidden>
+      <button id="thumb-down" class="icon big" aria-label="Not for me: skip and play this less"></button>
+      <button id="another" class="icon big" aria-label="Another recording of this work"></button>
+      <button id="thumb-up" class="icon big" aria-label="More like this"></button>
     </div>
   </div>
 </section>
