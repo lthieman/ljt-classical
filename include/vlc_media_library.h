@@ -532,10 +532,11 @@ typedef struct vlc_ml_station_list_t
 } vlc_ml_station_list_t;
 
 /** What the radio picked: one recording of one work, to play from its first
- * movement to its last */
+ * movement to its last. A track that belongs to no work is a piece of its own:
+ * i_work_id is then 0 and p_media_ids holds that one track. */
 typedef struct vlc_ml_radio_pick_t
 {
-    int64_t i_work_id;
+    int64_t i_work_id; /**< 0 for a track without a work */
     int64_t i_album_id; /**< 0 when the recording has no album */
     int64_t i_station_id;
     char* psz_work_title;
