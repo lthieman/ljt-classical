@@ -59,8 +59,9 @@ Widgets.PageExt {
             colorSet: ColorContext.View
         }
 
-        property real leftPadding: VLCStyle.margin_large
-        property real rightPadding: VLCStyle.margin_large
+        // same side margins as the other pages
+        property real leftPadding: VLCStyle.dynamicAppMargins(width) + VLCStyle.layout_left_margin
+        property real rightPadding: VLCStyle.dynamicAppMargins(width) + VLCStyle.layout_right_margin
 
         Flickable {
             anchors.fill: parent
@@ -142,13 +143,13 @@ Widgets.PageExt {
                     text: qsTr("Add a station")
                 }
 
-                RowLayout {
+                Flow {
                     Layout.fillWidth: true
                     spacing: VLCStyle.margin_small
 
                     Widgets.TextFieldExt {
                         id: newName
-                        Layout.preferredWidth: VLCStyle.dp(220, VLCStyle.scale)
+                        width: VLCStyle.dp(220, VLCStyle.scale)
                         placeholderText: qsTr("Name")
                     }
                     Widgets.ComboBoxExt {
@@ -196,8 +197,9 @@ Widgets.PageExt {
                     text: root.radio.pieceTitle
                 }
 
-                RowLayout {
+                Flow {
                     visible: root.radio.active
+                    Layout.fillWidth: true
                     spacing: VLCStyle.margin_small
 
                     Widgets.ButtonExt {
