@@ -85,11 +85,11 @@ Widgets.PageExt {
                                "learns what you like. The buttons are in the player controls.")
                 }
 
-                Widgets.LabelExt {
-                    color: theme.fg.primary
+                Widgets.SubtitleLabel {
+                    color: theme.accent
                     Layout.fillWidth: true
                     Layout.topMargin: VLCStyle.margin_normal
-                    font.pixelSize: VLCStyle.fontSize_large
+                    font.pixelSize: VLCStyle.fontSize_xlarge
                     text: qsTr("Your stations")
                 }
 
@@ -175,11 +175,11 @@ Widgets.PageExt {
                     }
                 }
 
-                Widgets.LabelExt {
-                    color: theme.fg.primary
+                Widgets.SubtitleLabel {
+                    color: theme.accent
                     Layout.fillWidth: true
                     Layout.topMargin: VLCStyle.margin_normal
-                    font.pixelSize: VLCStyle.fontSize_large
+                    font.pixelSize: VLCStyle.fontSize_xlarge
                     text: qsTr("Add a station")
                 }
 
