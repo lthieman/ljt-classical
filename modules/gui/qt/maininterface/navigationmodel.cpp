@@ -277,6 +277,7 @@ public:
             musicEntry.children.emplace_back(qtr("Conductors"), "conductors");
             musicEntry.children.emplace_back(qtr("Ensembles"), "ensembles");
             musicEntry.children.emplace_back(qtr("Tracks"), "tracks");
+            musicEntry.children.emplace_back(qtr("Radio"), "radio");
             musicEntry.children.emplace_back(qtr("Playlists"), "playlists");
             m_model.children.push_back(std::move(musicEntry));
 

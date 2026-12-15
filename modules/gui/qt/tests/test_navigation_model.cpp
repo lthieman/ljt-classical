@@ -156,7 +156,7 @@ private:
         rows.push_back({"Music", musicOpened ? Opened : Closed});
         if (musicOpened)
             for (const char* title : {"Composers", "Genres", "Albums", "Artists",
-                                      "Conductors", "Ensembles", "Tracks", "Playlists"})
+                                      "Conductors", "Ensembles", "Tracks", "Radio", "Playlists"})
                 rows.push_back({title, Leaf});
         rows.push_back({"Video", videoOpened ? Opened : Closed});
         if (videoOpened)
