@@ -756,7 +756,7 @@ int MediaLibrary::Control( int query, va_list args )
                         m_ml->playEventsForWork( id, limit ) :
                         m_ml->playEventsForMedia( id, limit );
             auto* list = static_cast<vlc_ml_play_event_list_t*>( calloc( 1,
-                    sizeof( *list ) + events.size() * sizeof( list->p_items[0] ) ) );
+                    sizeof( vlc_ml_play_event_list_t ) + events.size() * sizeof( vlc_ml_play_event_t ) ) );
             if ( list == nullptr )
                 return VLC_ENOMEM;
             list->i_nb_items = events.size();
@@ -827,7 +827,7 @@ int MediaLibrary::Control( int query, va_list args )
             auto out = va_arg( args, vlc_ml_station_list_t** );
             auto stations = m_ml->stations();
             auto* list = static_cast<vlc_ml_station_list_t*>( calloc( 1,
-                    sizeof( *list ) + stations.size() * sizeof( list->p_items[0] ) ) );
+                    sizeof( vlc_ml_station_list_t ) + stations.size() * sizeof( vlc_ml_station_t ) ) );
             if ( list == nullptr )
                 return VLC_ENOMEM;
             list->i_nb_items = stations.size();

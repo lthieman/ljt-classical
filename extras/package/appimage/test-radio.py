@@ -1,0 +1,126 @@
+"""Drives the radio-mode calls (ratings, play events, stations) through the real
+libvlc + medialibrary plugin, in a throw-away profile, the way the interfaces do.
+Usage: test-radio.py <extracted AppDir> <vlc_media_library.h>"""
+import ctypes, os, re, sys, tempfile, time
+
+app, header = sys.argv[1], sys.argv[2]
+prof = tempfile.mkdtemp(prefix="ljt-radio-")
+for k in ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
+    os.environ[k] = prof
+os.environ["LD_LIBRARY_PATH"] = f"{app}/usr/lib"
+os.environ["VLC_PLUGIN_PATH"] = f"{app}/usr/lib/vlc/plugins"
+os.environ["VLC_DATA_PATH"] = f"{app}/usr/share/vlc"
+
+# The control numbers come from the header, so the test can't drift from it.
+src = open(header).read()
+body = src[src.index("enum vlc_ml_control"):]
+body = re.sub(r"/\*.*?\*/", "", body[:body.index("\n};")], flags=re.S)
+C = {n: i for i, n in enumerate(re.findall(r"^\s*(VLC_ML_[A-Z_0-9]+)\s*,", body, flags=re.M))}
+
+core = ctypes.CDLL(f"{app}/usr/lib/libvlccore.so.9", mode=ctypes.RTLD_GLOBAL)
+lib = ctypes.CDLL(f"{app}/usr/lib/libvlc.so.12")
+lib.libvlc_new.restype = ctypes.c_void_p
+args = [b"vlc", b"--no-video", b"--no-audio", b"-I", b"none"]
+argv = (ctypes.c_char_p * len(args))(*args)
+inst = lib.libvlc_new(len(args), argv)
+assert inst, "libvlc_new failed"
+libvlc = ctypes.c_void_p.from_address(inst).value
+core.vlc_ml_instance_get.restype = ctypes.c_void_p
+core.vlc_ml_instance_get.argtypes = [ctypes.c_void_p]
+ml = core.vlc_ml_instance_get(libvlc)
+assert ml, "no medialibrary instance"
+core.vlc_ml_control.restype = ctypes.c_int
+
+class Station(ctypes.Structure):
+    _fields_ = [("id", ctypes.c_int64), ("name", ctypes.c_char_p),
+                ("filter", ctypes.c_char_p), ("builtin", ctypes.c_bool)]
+class Event(ctypes.Structure):
+    _fields_ = [("id", ctypes.c_int64), ("media", ctypes.c_int64), ("work", ctypes.c_int64),
+                ("station", ctypes.c_int64), ("ts", ctypes.c_int64),
+                ("hour", ctypes.c_uint8), ("weekday", ctypes.c_uint8), ("month", ctypes.c_uint8),
+                ("action", ctypes.c_int), ("fraction", ctypes.c_float),
+                ("media_title", ctypes.c_char_p), ("work_title", ctypes.c_char_p)]
+
+fails = []
+def check(label, ok, extra=""):
+    print(("ok   " if ok else "FAIL ") + label + (f"  {extra}" if extra and not ok else ""))
+    if not ok:
+        fails.append(label)
+
+def ctl(name, *a):
+    return core.vlc_ml_control(ctypes.c_void_p(ml), C[name], *a)
+
+def stations():
+    out = ctypes.c_void_p()
+    rc = ctl("VLC_ML_STATIONS_LIST", ctypes.byref(out))
+    if rc != 0:
+        return None
+    n = ctypes.c_size_t.from_address(out.value).value
+    off = 8  # items follow the size_t, aligned to 8
+    res = []
+    for i in range(n):
+        s = Station.from_address(out.value + off + i * ctypes.sizeof(Station))
+        res.append((s.id, s.name.decode(), s.filter.decode(), s.builtin))
+    core.vlc_ml_station_list_release(ctypes.c_void_p(out.value))
+    return res
+
+def events(kind, ident, limit=10):
+    out = ctypes.c_void_p()
+    rc = ctl(kind, ctypes.c_int64(ident), ctypes.c_uint(limit), ctypes.byref(out))
+    if rc != 0:
+        return None
+    n = ctypes.c_size_t.from_address(out.value).value
+    res = [Event.from_address(out.value + 8 + i * ctypes.sizeof(Event)) for i in range(n)]
+    snap = [(e.media, e.work, e.station, e.action, round(e.fraction, 2),
+             (e.media_title or b"").decode(), (e.work_title or b"").decode()) for e in res]
+    core.vlc_ml_play_event_list_release(ctypes.c_void_p(out.value))
+    return snap
+
+# --- stations
+st = stations()
+check("built-in station present", st is not None and len(st) == 1 and st[0][1] == "Surprise me" and st[0][3], str(st))
+sid = ctypes.c_int64(0)
+rc = ctl("VLC_ML_STATION_CREATE", b"Baroque", b'{"genre":"Baroque"}', ctypes.byref(sid))
+check("create station", rc == 0 and sid.value > 0, f"rc={rc} id={sid.value}")
+check("duplicate name refused", ctl("VLC_ML_STATION_CREATE", b"Baroque", b"", ctypes.byref(ctypes.c_int64())) != 0)
+st = stations()
+check("station listed with filter", st is not None and (sid.value, "Baroque", '{"genre":"Baroque"}', False) in st, str(st))
+check("update station", ctl("VLC_ML_STATION_UPDATE", ctypes.c_int64(sid.value), b"Early music", b"") == 0)
+check("built-in can't be deleted", ctl("VLC_ML_STATION_DELETE", ctypes.c_int64(st[0][0])) != 0)
+
+# --- a recording to rate (an external media is enough)
+media = ctypes.c_void_p()
+rc = ctl("VLC_ML_NEW_EXTERNAL_MEDIA", b"file:///nonexistent/radio-test.flac", ctypes.byref(media))
+check("add a media", rc == 0 and media.value, f"rc={rc}")
+mid = ctypes.c_int64.from_address(media.value).value
+
+def rating():
+    r = ctypes.c_int(-1)
+    rc = ctl("VLC_ML_MEDIA_GET_RATING", ctypes.c_int64(mid), ctypes.byref(r))
+    return r.value if rc == 0 else None
+
+check("unrated is 0", rating() == 0)
+check("set rating 4", ctl("VLC_ML_MEDIA_SET_RATING", ctypes.c_int64(mid), ctypes.c_int(4)) == 0 and rating() == 4)
+check("rating 6 refused", ctl("VLC_ML_MEDIA_SET_RATING", ctypes.c_int64(mid), ctypes.c_int(6)) != 0 and rating() == 4)
+check("rating on a missing media refused", ctl("VLC_ML_MEDIA_SET_RATING", ctypes.c_int64(99999), ctypes.c_int(3)) != 0)
+
+# --- play events
+rc = ctl("VLC_ML_RECORD_PLAY_EVENT", ctypes.c_int64(mid), ctypes.c_int64(0), ctypes.c_int64(sid.value),
+         ctypes.c_int(2), ctypes.c_double(0.4))
+check("record a skip", rc == 0)
+check("bad action refused", ctl("VLC_ML_RECORD_PLAY_EVENT", ctypes.c_int64(mid), ctypes.c_int64(0),
+      ctypes.c_int64(0), ctypes.c_int(99), ctypes.c_double(0.4)) != 0)
+ev = events("VLC_ML_PLAY_EVENTS_OF_MEDIA", mid)
+check("events newest first, rating logged too",
+      ev is not None and len(ev) == 2 and ev[0][3] == 2 and ev[0][4] == 0.4 and ev[0][2] == sid.value
+      and ev[1][3] == 6, str(ev))
+check("event keeps the media title", ev is not None and ev[0][5] != "", str(ev))
+
+check("delete station", ctl("VLC_ML_STATION_DELETE", ctypes.c_int64(sid.value)) == 0)
+ev = events("VLC_ML_PLAY_EVENTS_OF_MEDIA", mid)
+check("history survives station removal", ev is not None and len(ev) == 2 and ev[0][2] == 0, str(ev))
+
+lib.libvlc_release.argtypes = [ctypes.c_void_p]
+lib.libvlc_release(inst)
+print("\n%d failed" % len(fails) if fails else "\nall passed")
+sys.exit(1 if fails else 0)
