@@ -4,6 +4,12 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 <https://github.com/lthieman/ljt-classical/releases>. (The changelog of upstream VLC is in
 [NEWS](NEWS).)
 
+## Unreleased
+
+Fixes
+- The Windows zip contains this change list (`CHANGELOG.txt`) instead of the unrelated upstream VLC
+  `NEWS.txt`.
+
 ## 0.1.17 - 2026-12-15
 
 Fixes
