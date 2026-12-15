@@ -1,0 +1,6 @@
+# Plugins left out of the Windows zip only: they can never load there because a library they
+# need is not shipped ("cannot load plug-in ... error 126" at every start).
+plugin access_srt
+plugin access_output_srt
+plugin x265
+plugin gme

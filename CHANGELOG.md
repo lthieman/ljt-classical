@@ -4,6 +4,17 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 <https://github.com/lthieman/ljt-classical/releases>. (The changelog of upstream VLC is in
 [NEWS](NEWS).)
 
+## 0.1.16 - 2026-12-14
+
+Fixes
+- Windows: the media library dropped every folder you added (0.1.15 only). Removing the SAT>IP
+  plugin from the package was the trigger; it is back. Why the library depends on it is not
+  understood yet.
+- The plugin cache (`plugins.dat`) is rewritten only when a plugin loaded that it did not hold,
+  not at every start because some plugin cannot load.
+- The Windows zip no longer includes the SRT, x265 and GME plugins, which could never load there
+  (a library they need is not shipped) and slowed every start.
+
 ## 0.1.15 - 2026-12-13
 
 Security

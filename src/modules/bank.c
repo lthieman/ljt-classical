@@ -334,7 +334,6 @@ static int AllocatePluginFile (module_bank_t *bank, const char *abspath,
 
     if (plugin == NULL)
     {
-        bank->dirty = true;
         char *path = strdup(relpath);
         if (path == NULL)
             return -1;
@@ -343,6 +342,10 @@ static int AllocatePluginFile (module_bank_t *bank, const char *abspath,
 
         if (plugin != NULL)
         {
+            /* Only a plugin that really loaded makes the cache out of date;
+             * one that cannot load (missing library) is retried at every
+             * start and must not cause a rewrite each time. */
+            bank->dirty = true;
             plugin->path = path;
             plugin->mtime = st->st_mtime;
             plugin->size = st->st_size;
@@ -558,7 +561,8 @@ static void AllocatePluginPath(libvlc_int_t *obj, const char *path,
      * ships no plugins.dat (e.g. the Windows zip, which cannot run
      * vlc-cache-gen when cross-built) re-loads every plugin on every start.
      * CacheSave ignores a read-only or missing directory. */
-    if ((mode & CACHE_WRITE_FILE) || bank.dirty)
+    if ((mode & CACHE_WRITE_FILE)
+     || ((mode & CACHE_READ_FILE) && bank.dirty))
         CacheSave(obj, path, bank.plugins, bank.size);
 
     free(bank.plugins);
