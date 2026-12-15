@@ -52,6 +52,8 @@ Widgets.PageExt {
     }
 
     contentItem: FocusScope {
+        id: content
+
         focus: true
 
         readonly property ColorContext colorContext: ColorContext {
@@ -64,6 +66,8 @@ Widgets.PageExt {
         property real rightPadding: VLCStyle.dynamicAppMargins(width) + VLCStyle.layout_right_margin
 
         Flickable {
+            id: flick
+
             anchors.fill: parent
             contentWidth: width
             contentHeight: column.implicitHeight + VLCStyle.margin_large
@@ -72,8 +76,8 @@ Widgets.PageExt {
             ColumnLayout {
                 id: column
 
-                x: parent.parent.leftPadding
-                width: parent.width - parent.parent.leftPadding - parent.parent.rightPadding
+                x: content.leftPadding
+                width: flick.width - content.leftPadding - content.rightPadding
                 spacing: VLCStyle.margin_normal
 
                 Widgets.LabelExt {
