@@ -4,6 +4,13 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 <https://github.com/lthieman/ljt-classical/releases>. (The changelog of upstream VLC is in
 [NEWS](NEWS).)
 
+## 0.1.17 - 2026-12-15
+
+Fixes
+- Windows: the plugin cache is kept in `%APPDATA%\ljt-classical` instead of the program folder.
+  Windows Controlled Folder Access blocked writing it when the zip was unpacked under Documents
+  and showed a security alert at every start. One cache file per program folder.
+
 ## 0.1.16 - 2026-12-14
 
 Fixes

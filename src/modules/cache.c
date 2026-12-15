@@ -27,6 +27,7 @@
 # include "config.h"
 #endif
 
+#include <inttypes.h>
 #include <stdalign.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -61,6 +62,40 @@
 
 /* Cache filename */
 #define CACHE_NAME "plugins.dat"
+
+/**
+ * Returns the path of the plugin cache file for a plugin directory
+ * (to be freed by the caller).
+ *
+ * On Windows the cache lives in the user's data folder, not next to the
+ * plugins: the zip is often unpacked under Documents, which Controlled Folder
+ * Access protects, and every attempt to write plugins.dat there is blocked
+ * (and shown as a security alert) at each start. One file per plugin
+ * directory, so several installed versions do not overwrite each other.
+ */
+static char *CachePath(const char *dir)
+{
+    char *filename = NULL;
+#ifdef _WIN32
+    char *base = config_GetUserDir(VLC_CACHE_DIR);
+    if (base != NULL)
+    {
+        uint64_t h = UINT64_C(14695981039346656037); /* FNV-1a */
+        for (const unsigned char *c = (const unsigned char *)dir; *c; c++)
+            h = (h ^ *c) * UINT64_C(1099511628211);
+        vlc_mkdir(base, 0700); /* it may not exist yet; EEXIST is fine */
+        if (asprintf(&filename, "%s"DIR_SEP"plugins-%016"PRIx64".dat",
+                     base, h) == -1)
+            filename = NULL;
+        free(base);
+        if (filename != NULL)
+            return filename;
+    }
+#endif
+    if (asprintf(&filename, "%s"DIR_SEP CACHE_NAME, dir) == -1)
+        filename = NULL;
+    return filename;
+}
 /* Magic for the cache filename */
 #define CACHE_STRING "cache "PACKAGE_NAME" "PACKAGE_VERSION
 
@@ -380,7 +415,8 @@ vlc_plugin_t *vlc_cache_load(libvlc_int_t *p_this, const char *dir,
 
     assert( dir != NULL );
 
-    if( asprintf( &psz_filename, "%s"DIR_SEP CACHE_NAME, dir ) == -1 )
+    psz_filename = CachePath(dir);
+    if (psz_filename == NULL)
         return NULL;
 
     msg_Dbg( p_this, "loading plugins cache file %s", psz_filename );
@@ -662,7 +698,8 @@ void CacheSave(libvlc_int_t *p_this, const char *dir,
 {
     char *filename = NULL, *tmpname = NULL;
 
-    if (asprintf (&filename, "%s"DIR_SEP CACHE_NAME, dir ) == -1)
+    filename = CachePath(dir);
+    if (filename == NULL)
         return;
 
     if (asprintf (&tmpname, "%s.%"PRIu32, filename, (uint32_t)getpid ()) == -1)
