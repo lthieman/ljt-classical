@@ -54,6 +54,11 @@ Widgets.PageExt {
     contentItem: FocusScope {
         focus: true
 
+        readonly property ColorContext colorContext: ColorContext {
+            id: theme
+            colorSet: ColorContext.View
+        }
+
         property real leftPadding: VLCStyle.margin_large
         property real rightPadding: VLCStyle.margin_large
 
@@ -71,6 +76,7 @@ Widgets.PageExt {
                 spacing: VLCStyle.margin_normal
 
                 Widgets.LabelExt {
+                    color: theme.fg.primary
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: qsTr("Pick a station and the music starts, one work after another. " +
@@ -98,6 +104,7 @@ Widgets.PageExt {
                 }
 
                 Widgets.LabelExt {
+                    color: theme.fg.primary
                     Layout.fillWidth: true
                     Layout.topMargin: VLCStyle.margin_normal
                     font.pixelSize: VLCStyle.fontSize_large
@@ -114,6 +121,7 @@ Widgets.PageExt {
                         spacing: VLCStyle.margin_small
 
                         Widgets.LabelExt {
+                            color: theme.fg.primary
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: modelData.name + "  —  " + root.describe(modelData.filter)
@@ -127,6 +135,7 @@ Widgets.PageExt {
                 }
 
                 Widgets.LabelExt {
+                    color: theme.fg.primary
                     Layout.fillWidth: true
                     Layout.topMargin: VLCStyle.margin_normal
                     font.pixelSize: VLCStyle.fontSize_large
@@ -171,6 +180,7 @@ Widgets.PageExt {
                 }
 
                 Widgets.LabelExt {
+                    color: theme.fg.primary
                     visible: root.radio.active
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
@@ -179,6 +189,7 @@ Widgets.PageExt {
                 }
 
                 Widgets.LabelExt {
+                    color: theme.fg.primary
                     visible: root.radio.active && root.radio.pieceTitle !== ""
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
@@ -210,6 +221,7 @@ Widgets.PageExt {
                 }
 
                 Widgets.LabelExt {
+                    color: theme.fg.primary
                     visible: root.radio.message !== ""
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
