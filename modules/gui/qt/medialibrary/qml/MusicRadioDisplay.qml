@@ -93,111 +93,82 @@ Widgets.PageExt {
                     text: qsTr("Your stations")
                 }
 
-                // Column titles
-                RowLayout {
+                Flow {
                     Layout.fillWidth: true
-                    spacing: VLCStyle.margin_small
+                    spacing: VLCStyle.column_spacing
 
-                    Widgets.LabelExt {
-                        color: theme.fg.secondary
-                        Layout.preferredWidth: column.width * 0.28
-                        text: qsTr("Station")
-                    }
-                    Widgets.LabelExt {
-                        color: theme.fg.secondary
-                        Layout.fillWidth: true
-                        text: qsTr("Description")
-                    }
-                    Widgets.LabelExt {
-                        color: theme.fg.secondary
-                        Layout.preferredWidth: column.width * 0.12
-                        horizontalAlignment: Text.AlignRight
-                        text: qsTr("Pieces")
-                    }
-                    Widgets.LabelExt {
-                        color: theme.fg.secondary
-                        Layout.preferredWidth: column.width * 0.12
-                        horizontalAlignment: Text.AlignRight
-                        text: qsTr("Played")
-                    }
-                    Item {
-                        Layout.preferredWidth: removeMetrics.width
-                    }
-                }
+                    Repeater {
+                        model: root.radio.stations
 
-                // Measures the Remove button so the columns line up
-                Widgets.ButtonExt {
-                    id: removeMetrics
-                    visible: false
-                    text: qsTr("Remove")
-                }
+                        Item {
+                            id: card
 
-                Repeater {
-                    model: root.radio.stations
+                            required property var modelData
+                            readonly property bool playing: root.radio.active && root.radio.stationName === modelData.name
+                            readonly property real tileWidth: VLCStyle.gridCover_network_width
+                            readonly property real tileHeight: VLCStyle.gridCover_network_height
 
-                    Rectangle {
-                        id: row
+                            width: tileWidth
+                            height: tile.height + info.implicitHeight + VLCStyle.margin_xsmall
 
-                        required property var modelData
-                        readonly property bool playing: root.radio.active && root.radio.stationName === modelData.name
+                            // The picture
+                            Rectangle {
+                                id: tile
 
-                        Layout.fillWidth: true
-                        implicitHeight: rowContent.implicitHeight + VLCStyle.margin_xsmall * 2
-                        radius: VLCStyle.button_radius
-                        color: row.playing || rowMouse.containsMouse
-                               ? Qt.alpha(theme.fg.primary, row.playing ? 0.18 : 0.10)
-                               : "transparent"
+                                width: card.tileWidth
+                                height: card.tileHeight
+                                radius: VLCStyle.gridCover_radius
+                                color: theme.bg.secondary
+                                border.width: card.playing || tileMouse.containsMouse ? VLCStyle.margin_xxxsmall * 2 : 0
+                                border.color: card.playing ? theme.fg.primary : theme.fg.secondary
 
-                        MouseArea {
-                            id: rowMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.radio.start(row.modelData.id)
-                        }
+                                Widgets.LabelExt {
+                                    anchors.centerIn: parent
+                                    color: theme.fg.secondary
+                                    font.pixelSize: tile.height * 0.4
+                                    text: card.playing ? "\u25B6" : "\u266B"
+                                }
 
-                        RowLayout {
-                            id: rowContent
-
-                            anchors.fill: parent
-                            anchors.leftMargin: VLCStyle.margin_xsmall
-                            anchors.rightMargin: VLCStyle.margin_xsmall
-                            spacing: VLCStyle.margin_small
-
-                            Widgets.LabelExt {
-                                color: theme.fg.primary
-                                Layout.preferredWidth: column.width * 0.28
-                                elide: Text.ElideRight
-                                font.bold: row.playing
-                                text: row.modelData.name
+                                MouseArea {
+                                    id: tileMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.radio.start(card.modelData.id)
+                                }
                             }
-                            Widgets.LabelExt {
-                                color: theme.fg.secondary
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                                text: root.describe(row.modelData.filter)
-                            }
-                            Widgets.LabelExt {
-                                color: theme.fg.secondary
-                                Layout.preferredWidth: column.width * 0.12
-                                horizontalAlignment: Text.AlignRight
-                                text: row.modelData.pieces
-                            }
-                            Widgets.LabelExt {
-                                color: theme.fg.secondary
-                                Layout.preferredWidth: column.width * 0.12
-                                horizontalAlignment: Text.AlignRight
-                                text: row.modelData.played
-                            }
-                            Item {
-                                implicitWidth: removeMetrics.width
-                                implicitHeight: removeButton.implicitHeight
 
+                            Column {
+                                id: info
+
+                                anchors.top: tile.bottom
+                                anchors.topMargin: VLCStyle.margin_xsmall
+                                width: card.tileWidth
+                                spacing: VLCStyle.margin_xxxsmall
+
+                                Widgets.LabelExt {
+                                    width: parent.width
+                                    color: theme.fg.primary
+                                    elide: Text.ElideRight
+                                    font.bold: card.playing
+                                    text: card.modelData.name
+                                }
+                                Widgets.LabelExt {
+                                    width: parent.width
+                                    color: theme.fg.secondary
+                                    elide: Text.ElideRight
+                                    text: root.describe(card.modelData.filter)
+                                }
+                                Widgets.LabelExt {
+                                    width: parent.width
+                                    color: theme.fg.secondary
+                                    elide: Text.ElideRight
+                                    text: qsTr("%1 pieces · %2 played").arg(card.modelData.pieces).arg(card.modelData.played)
+                                }
                                 Widgets.ButtonExt {
-                                    id: removeButton
-                                    visible: !row.modelData.builtin
+                                    visible: !card.modelData.builtin
                                     text: qsTr("Remove")
-                                    onClicked: root.radio.deleteStation(row.modelData.id)
+                                    onClicked: root.radio.deleteStation(card.modelData.id)
                                 }
                             }
                         }
