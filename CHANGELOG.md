@@ -8,7 +8,8 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 
 Fixes
 - The Windows zip contains this change list (`CHANGELOG.txt`) instead of the unrelated upstream VLC
-  `NEWS.txt`.
+  `NEWS.txt`. The zip has a single `README.txt` (the Windows instructions) instead of that and
+  `README-WINDOWS.txt`.
 
 ## 0.1.17 - 2026-12-15
 

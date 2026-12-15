@@ -32,6 +32,7 @@ LIST=/vlc-src/extras/package/ljt-excluded-win.txt sh /vlc-src/extras/package/pru
 # NEWS.txt is the upstream VLC change list (3.x to 4.0), not about this project: ship our own
 rm -f "/build/stage/$NAME/NEWS.txt"
 unix2dos < /vlc-src/CHANGELOG.md > "/build/stage/$NAME/CHANGELOG.txt"
-sed "s/@VERSION@/$VER/" /ljt/README-WINDOWS.txt | unix2dos > "/build/stage/$NAME/README-WINDOWS.txt"
+# One readme: the Windows one replaces the GitHub README that the package step copies in
+sed "s/@VERSION@/$VER/" /ljt/README-WINDOWS.txt | unix2dos > "/build/stage/$NAME/README.txt"
 (cd /build/stage && zip -qr "/out/$NAME.zip" "$NAME")
 [ -z "${HOST_UID:-}" ] || chown -R "$HOST_UID:$HOST_GID" /out /build/stage /build /vlc-src /build/bootstrap.log 2>/dev/null || true
