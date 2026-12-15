@@ -531,6 +531,18 @@ typedef struct vlc_ml_station_list_t
     vlc_ml_station_t p_items[];
 } vlc_ml_station_list_t;
 
+/** What the radio picked: one recording of one work, to play from its first
+ * movement to its last */
+typedef struct vlc_ml_radio_pick_t
+{
+    int64_t i_work_id;
+    int64_t i_album_id; /**< 0 when the recording has no album */
+    int64_t i_station_id;
+    char* psz_work_title;
+    size_t i_nb_media;
+    int64_t* p_media_ids; /**< The movements, in playing order */
+} vlc_ml_radio_pick_t;
+
 /* Opaque medialibrary pointer, to be used by any non-medialibrary module */
 typedef struct vlc_medialibrary_t vlc_medialibrary_t;
 /* "Private" medialibrary pointer, to be used by the core & medialibrary modules */
@@ -823,6 +835,8 @@ enum vlc_ml_control
     VLC_ML_STATION_UPDATE,     /**< arg1: station id; arg2: const char* name; arg3: const char* filter; can fail */
     VLC_ML_STATION_DELETE,     /**< arg1: station id; can fail, always for the built-in one */
     VLC_ML_STATIONS_LIST,      /**< arg1(out): vlc_ml_station_list_t** */
+    VLC_ML_RADIO_NEXT,         /**< arg1: station id (0 for the whole library); arg2: id of the work that just played (or 0); arg3(out): vlc_ml_radio_pick_t**; fails when nothing matches */
+    VLC_ML_RADIO_ANOTHER_VERSION, /**< arg1: work id; arg2: id of any movement of the recording to move away from; arg3(out): vlc_ml_radio_pick_t**; fails when there is no other recording */
 };
 
 /**
@@ -1193,6 +1207,7 @@ VLC_API void vlc_ml_bookmark_release( vlc_ml_bookmark_t* p_bookmark );
 VLC_API void vlc_ml_bookmark_list_release( vlc_ml_bookmark_list_t* p_list );
 VLC_API void vlc_ml_play_event_list_release( vlc_ml_play_event_list_t* p_list );
 VLC_API void vlc_ml_station_list_release( vlc_ml_station_list_t* p_list );
+VLC_API void vlc_ml_radio_pick_release( vlc_ml_radio_pick_t* p_pick );
 
 static inline vlc_ml_query_params_t vlc_ml_query_params_create(void)
 {
@@ -1497,6 +1512,31 @@ vlc_ml_station_delete( vlc_medialibrary_t* p_ml, int64_t i_id )
 {
     assert( p_ml != NULL );
     return vlc_ml_control( p_ml, VLC_ML_STATION_DELETE, i_id );
+}
+
+/** The next work for a station, or NULL if nothing matches. Free with
+ * vlc_ml_radio_pick_release() */
+static inline vlc_ml_radio_pick_t*
+vlc_ml_radio_next( vlc_medialibrary_t* p_ml, int64_t i_station_id,
+                   int64_t i_previous_work_id )
+{
+    assert( p_ml != NULL );
+    vlc_ml_radio_pick_t* res = NULL;
+    if ( vlc_ml_control( p_ml, VLC_ML_RADIO_NEXT, i_station_id, i_previous_work_id, &res ) != VLC_SUCCESS )
+        return NULL;
+    return res;
+}
+
+/** Another recording of a work, or NULL if it has only one */
+static inline vlc_ml_radio_pick_t*
+vlc_ml_radio_another_version( vlc_medialibrary_t* p_ml, int64_t i_work_id,
+                              int64_t i_current_media_id )
+{
+    assert( p_ml != NULL );
+    vlc_ml_radio_pick_t* res = NULL;
+    if ( vlc_ml_control( p_ml, VLC_ML_RADIO_ANOTHER_VERSION, i_work_id, i_current_media_id, &res ) != VLC_SUCCESS )
+        return NULL;
+    return res;
 }
 
 static inline vlc_ml_station_list_t*

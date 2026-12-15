@@ -486,6 +486,15 @@ void vlc_ml_station_list_release( vlc_ml_station_list_t* list )
     free( list );
 }
 
+void vlc_ml_radio_pick_release( vlc_ml_radio_pick_t* pick )
+{
+    if ( pick == NULL )
+        return;
+    free( pick->psz_work_title );
+    free( pick->p_media_ids );
+    free( pick );
+}
+
 void* vlc_ml_get( vlc_medialibrary_t* p_ml, int i_query, ... )
 {
     assert( p_ml != NULL );

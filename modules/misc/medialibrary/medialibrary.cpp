@@ -544,6 +544,8 @@ int MediaLibrary::Control( int query, va_list args )
         case VLC_ML_STATION_UPDATE:
         case VLC_ML_STATION_DELETE:
         case VLC_ML_STATIONS_LIST:
+        case VLC_ML_RADIO_NEXT:
+        case VLC_ML_RADIO_ANOTHER_VERSION:
         {
             /* These operations require the media library to be started
              * ie. that the background threads are started */
@@ -828,6 +830,37 @@ int MediaLibrary::Control( int query, va_list args )
 
             return m_ml->deleteStation( va_arg( args, int64_t ) ) ?
                         VLC_SUCCESS : VLC_EGENERIC;
+        }
+        case VLC_ML_RADIO_NEXT:
+        case VLC_ML_RADIO_ANOTHER_VERSION:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+
+            auto first = va_arg( args, int64_t );
+            auto second = va_arg( args, int64_t );
+            auto out = va_arg( args, vlc_ml_radio_pick_t** );
+            auto pick = query == VLC_ML_RADIO_NEXT ?
+                        m_ml->radioNext( first, second ) :
+                        m_ml->radioAnotherVersion( first, second );
+            if ( pick.workId == 0 || pick.mediaIds.empty() )
+                return VLC_EGENERIC;
+            auto* res = static_cast<vlc_ml_radio_pick_t*>( calloc( 1, sizeof( vlc_ml_radio_pick_t ) ) );
+            if ( res == nullptr )
+                return VLC_ENOMEM;
+            res->i_work_id = pick.workId;
+            res->i_album_id = pick.albumId;
+            res->i_station_id = pick.stationId;
+            res->i_nb_media = pick.mediaIds.size();
+            res->psz_work_title = strdup( pick.workTitle.c_str() );
+            res->p_media_ids = static_cast<int64_t*>( malloc( res->i_nb_media * sizeof( int64_t ) ) );
+            if ( res->psz_work_title == nullptr || res->p_media_ids == nullptr )
+            {
+                vlc_ml_radio_pick_release( res );
+                return VLC_ENOMEM;
+            }
+            std::copy( pick.mediaIds.begin(), pick.mediaIds.end(), res->p_media_ids );
+            *out = res;
+            return VLC_SUCCESS;
         }
         case VLC_ML_STATIONS_LIST:
         {
