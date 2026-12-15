@@ -690,6 +690,76 @@ error:
     return -1;
 }
 
+#ifdef _WIN32
+/**
+ * Records which plugin directory a cache file belongs to (a small .txt next
+ * to it) and deletes the caches of plugin directories that no longer exist,
+ * so unpacking a new version each time does not leave files behind forever.
+ * Only called after a cache was saved, so it runs rarely.
+ */
+static void CacheTidy(const char *filename, const char *dir)
+{
+    size_t len = strlen(filename);
+    char *base = strdup(filename);
+    char *note = strdup(filename);
+    if (base == NULL || note == NULL || len < 5)
+        goto out;
+
+    strcpy(note + len - 4, ".txt");
+    FILE *f = vlc_fopen(note, "wb");
+    if (f != NULL)
+    {
+        fputs(dir, f);
+        fclose(f);
+    }
+
+    char *sep = strrchr(base, '\\');
+    if (sep == NULL)
+        goto out;
+    *sep = '\0';
+
+    vlc_DIR *d = vlc_opendir(base);
+    if (d == NULL)
+        goto out;
+
+    const char *name;
+    while ((name = vlc_readdir(d)) != NULL)
+    {
+        size_t n = strlen(name);
+        if (n != 8 + 16 + 4 || strncmp(name, "plugins-", 8) != 0
+         || strcmp(name + n - 4, ".txt") != 0)
+            continue;
+
+        char *txt;
+        if (asprintf(&txt, "%s"DIR_SEP"%s", base, name) == -1)
+            continue;
+
+        char path[4096] = "";
+        FILE *r = vlc_fopen(txt, "rb");
+        if (r != NULL)
+        {
+            size_t got = fread(path, 1, sizeof (path) - 1, r);
+            path[got] = '\0';
+            fclose(r);
+        }
+
+        struct stat st;
+        if (path[0] != '\0' && vlc_stat(path, &st) != 0 && errno == ENOENT)
+        {
+            memcpy(txt + strlen(txt) - 4, ".dat", 4);
+            vlc_unlink(txt);
+            memcpy(txt + strlen(txt) - 4, ".txt", 4);
+            vlc_unlink(txt);
+        }
+        free(txt);
+    }
+    vlc_closedir(d);
+out:
+    free(base);
+    free(note);
+}
+#endif
+
 /**
  * Saves a module cache to disk, and release cache data from memory.
  */
@@ -735,6 +805,9 @@ void CacheSave(libvlc_int_t *p_this, const char *dir,
     vlc_unlink (filename);
     fclose (file);
     vlc_rename (tmpname, filename);
+# ifdef _WIN32
+    CacheTidy(filename, dir);
+# endif
 #endif
 out:
     free (filename);

@@ -9,7 +9,8 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 Fixes
 - Windows: the plugin cache is kept in `%APPDATA%\ljt-classical` instead of the program folder.
   Windows Controlled Folder Access blocked writing it when the zip was unpacked under Documents
-  and showed a security alert at every start. One cache file per program folder.
+  and showed a security alert at every start. One cache file per program folder; the cache of a
+  program folder that has been deleted is removed automatically.
 
 ## 0.1.16 - 2026-12-14
 
