@@ -33,7 +33,8 @@ core.vlc_ml_control.restype = ctypes.c_int
 
 class Station(ctypes.Structure):
     _fields_ = [("id", ctypes.c_int64), ("name", ctypes.c_char_p),
-                ("filter", ctypes.c_char_p), ("builtin", ctypes.c_bool)]
+                ("filter", ctypes.c_char_p), ("builtin", ctypes.c_bool),
+                ("pieces", ctypes.c_int64), ("played", ctypes.c_int64)]
 class Event(ctypes.Structure):
     _fields_ = [("id", ctypes.c_int64), ("media", ctypes.c_int64), ("work", ctypes.c_int64),
                 ("station", ctypes.c_int64), ("ts", ctypes.c_int64),
