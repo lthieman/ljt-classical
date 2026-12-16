@@ -1014,6 +1014,7 @@ libqt_plugin_la_RES = \
 	pixmaps/prefs/spref_interface.png \
 	pixmaps/prefs/spref_medialibrary.png \
 	pixmaps/prefs/spref_web.png \
+	pixmaps/prefs/spref_radio.png \
 	pixmaps/prefs/spref_subtitles.png \
 	pixmaps/prefs/spref_video.png \
 	pixmaps/sd/assembleenationale.svg \

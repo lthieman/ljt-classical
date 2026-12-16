@@ -279,7 +279,7 @@ SPrefsCatList::SPrefsCatList( qt_intf_t *_p_intf, QWidget *_parent ) :
         addCategory( qfut(ML_TITLE), qfut(ML_TOOLTIP), ":/prefsmenu/spref_medialibrary.png", SPrefsMediaLibrary );
 
     addCategory( qtr("Web"), qtr("Stream your library to a phone or browser"), ":/prefsmenu/spref_web.png", SPrefsWeb );
-    addCategory( qtr("Radio"), qtr("How the radio learns what you like"), ":/prefsmenu/spref_medialibrary.png", SPrefsRadio );
+    addCategory( qtr("Radio"), qtr("How the radio learns what you like"), ":/prefsmenu/spref_radio.png", SPrefsRadio );
 
     qobject_cast<QToolButton*>(mapper->mapping(SPrefsInterface))->setChecked(true);
     layout->setContentsMargins(0, 0, 0, 0);
