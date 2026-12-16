@@ -46,8 +46,8 @@ The web server is **off by default**. When you turn it on:
 - Use a **long password** (Preferences, Web, "Generate"). It is stored only as a salted
   PBKDF2 hash, so it cannot be shown again; a client address that gets it wrong eight
   times in ten minutes is refused for five minutes.
-- Leave **"Let the web app change playlists"** off unless you need it. With it off, the
-  web app can only browse and play.
+- Leave **"Let the web app change playlists and radio stations"** off unless you need it. With it
+  off, the web app can only browse and play (and tell the radio what you listened to).
 - Do not forward the port from your router to the Internet.
 
 ## Verifying downloads

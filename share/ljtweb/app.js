@@ -121,7 +121,7 @@ async function post(path) {
   if (r.status === 401) { await signIn(); r = await go(); }
   if (r.status === 403) {
     caps.playlists = false;
-    throw new Error('Changing playlists is switched off in the LJT-Classical preferences.');
+    throw new Error('Changing playlists and stations is switched off in the LJT-Classical preferences.');
   }
   if (!r.ok) throw new Error(`The server answered ${r.status}.`);
   return r.json();
@@ -780,6 +780,47 @@ function lazyActions(fetchTracks, sub) {
     h('button', { class: 'btn', onclick: () => go(enqueue) }, 'Add to queue'));
 }
 
+/* what a station plays, in words */
+function describeStation(filterText) {
+  let f = {};
+  try { f = filterText ? JSON.parse(filterText) : {}; } catch (e) { return ''; }
+  const parts = [];
+  if (f.genre) parts.push(f.genre);
+  if (f.composer) parts.push(f.composer);
+  if (f.category !== undefined) parts.push(STATION_KINDS[f.category] || '');
+  return parts.length ? parts.join(' \u00B7 ') : 'The whole library';
+}
+const STATION_KINDS = ['Symphonies', 'Concertos', 'Chamber music', 'Sonatas', 'Piano and solo pieces', 'Variations',
+                       'Orchestral', 'Vocal', 'Sacred and choral', 'Opera and ballet', 'Other'];
+/* the form that adds a station: a name and any of genre, composer, kind of work */
+function stationForm(done) {
+  const name = h('input', { type: 'text', maxlength: '200', placeholder: 'Name', 'aria-label': 'Name of the station' });
+  const choice = (label, items) => {
+    const sel = h('select', { 'aria-label': label }, h('option', { value: '' }, label));
+    items.forEach(([value, text]) => sel.append(h('option', { value }, text)));
+    return sel;
+  };
+  const genre = choice('Any genre', []), composer = choice('Any composer', []);
+  const kind = choice('Any kind of work', STATION_KINDS.map((k, i) => [String(i), k]));
+  /* the genres and composers of the library, filled in as they arrive */
+  const fill = async (sel, kindName) => {
+    try {
+      (await list(kindName)).map(i => i.name).filter(Boolean)
+        .sort((a, b) => a.localeCompare(b)).forEach(n => sel.append(h('option', { value: n }, n)));
+    } catch (e) { /* the form still works without the list */ }
+  };
+  fill(genre, 'genres'); fill(composer, 'composers');
+  const add = h('button', { class: 'btn primary', onclick: async () => {
+    const n = name.value.trim();
+    if (!n) { toast('Give the station a name.'); return; }
+    const q = `name=${encodeURIComponent(n)}&genre=${encodeURIComponent(genre.value)}` +
+              `&composer=${encodeURIComponent(composer.value)}&category=${kind.value}`;
+    try { await post(`api/radio/station?${q}`); done(); }
+    catch (e) { toast(/409/.test(e.message) ? 'That name is already used.' : e.message); }
+  } }, 'Add');
+  return h('div', { class: 'station-form' }, name, genre, composer, kind, add);
+}
+
 const view = {
   title(text, back) {
     $('title').textContent = text;
@@ -790,13 +831,34 @@ const view = {
   async radio() {
     this.title('LJT-Classical', false);
     const stations = (await apiFull('api/radio/stations')).items;
+    await refreshCaps();
+    const reload = () => { route(); };
+    const cards = stations.map(s => {
+      const playing = radio.on && radio.station === s.id;
+      const card = h('div', { class: 'card station-card' + (playing ? ' playing' : ''), tabindex: 0, role: 'button',
+        onclick: () => { unlockAudio(); startRadio(s.id, s.name); },
+        onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); unlockAudio(); startRadio(s.id, s.name); } } },
+        h('div', { class: 'cover' }, h('span', { class: 'glyph' }, playing ? '\u25B6' : '\u266B')),
+        h('div', { class: 'ct' }, s.name),
+        h('div', { class: 'cs' }, describeStation(s.filter)),
+        h('div', { class: 'cs' }, `${plural(s.pieces || 0, 'piece', 'pieces')} \u00B7 ${s.played || 0} played`));
+      if (!s.builtin && caps.playlists)
+        card.append(h('button', { class: 'btn small', onclick: async e => {
+          e.stopPropagation();
+          if (!confirm(`Remove the station \u201C${s.name}\u201D?`)) return;
+          try { await post(`api/radio/remove?station=${s.id}`); reload(); } catch (err) { toast(err.message); }
+        } }, 'Remove'));
+      return card;
+    });
     return [
       h('p', { class: 'radio-intro' }, 'Pick a station and the music starts. Give a piece a thumbs up or down, or skip it, ' +
          'and the radio learns what you like.'),
-      h('div', { class: 'stations' }, stations.map(s => h('button', {
-        class: 'btn station' + (radio.on && radio.station === s.id ? ' primary' : ''),
-        onclick: () => { unlockAudio(); startRadio(s.id, s.name); },
-      }, s.builtin ? `\u{1F3B2} ${s.name}` : s.name))),
+      h('h2', { class: 'radio-head' }, 'Your stations'),
+      h('div', { class: 'grid' }, cards),
+      h('h2', { class: 'radio-head' }, 'Add a station'),
+      caps.playlists ? stationForm(reload)
+        : h('p', { class: 'radio-intro' }, 'Adding stations from here is switched off. It can be turned on in the ' +
+            'LJT-Classical preferences, under Web.'),
     ];
   },
   async listing(kind) {

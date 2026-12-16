@@ -160,3 +160,11 @@ body.ctx-open .ctx input { -webkit-user-select: text !important; user-select: te
 .card .cs { color: var(--fg2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card:active .ct { color: var(--accent); }
 .actions.center { justify-content: center; padding-top: var(--gap); }
+.radio-head { margin: 18px var(--gap) 0; font-size: 1.1rem; color: var(--accent); }
+.station-card { cursor: pointer; }
+.station-card .cover .glyph { font-size: 3rem; color: var(--fg2); }
+.station-card.playing .cover { outline: 2px solid var(--accent); }
+.btn.small { padding: 6px 14px; font-size: .85rem; margin-top: 6px; }
+.station-form { display: flex; flex-wrap: wrap; gap: 10px; padding: var(--gap); }
+.station-form input, .station-form select { padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--separator);
+  background: var(--panel); color: var(--fg); font-size: 1rem; max-width: 100%; }

@@ -31,6 +31,7 @@
  *   POST /api/playlists/new?name=<name>
  *   POST /api/playlists/<id>/append?tracks=<id>,<id>,...   (at most 500)
  *   GET /api/radio/stations | next | another   (radio mode: what to play)
+ *   POST /api/radio/station?name=&genre=&composer=&category= | remove?station=
  *   POST /api/radio/event?media=&work=&station=&action=&percent=
  *   GET /media/<track id>            audio, with Range support
  *   GET /art/<track id>[?size=small] artwork of a track
@@ -44,9 +45,10 @@
  *  - media and artwork are only ever looked up by media-library id, never by
  *    a path given by the client; static files are limited to one directory
  *    and to a strict set of characters in their names;
- *  - the only requests that change anything are the POSTs: the two playlist ones
- *    are off unless "Let the web app change playlists" is ticked; the radio one
- *    only appends to the listening history. All take no body, need the
+ *  - the only requests that change anything are the POSTs: the playlist ones
+ *    and adding or removing a radio station are off unless "Let the web app
+ *    change playlists and radio stations" is ticked; the other radio one only
+ *    appends to the listening history. All take no body, need the
  *    password or session like everything else, and a header that a page on
  *    another site cannot send (cross-site forms and images cannot);
  *  - the server is off unless enabled and refuses to start without a password;
@@ -1472,6 +1474,67 @@ static int ApiRadio(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
             { "down", VLC_ML_PLAY_EVENT_THUMB_DOWN },
             { "another", VLC_ML_PLAY_EVENT_ANOTHER_VERSION },
         };
+        /* station management is a change to the library, so it is under the
+         * same switch as playlist changes */
+        if (!strcmp(what, "station") || !strcmp(what, "remove"))
+        {
+            if (!var_InheritBool(intf, "ljtweb-playlists"))
+                return SendError(tls, rq, 403, "Forbidden", NULL);
+            char body[64];
+            if (!strcmp(what, "remove"))
+            {
+                if (station <= 0 || vlc_ml_station_delete(ml, station) != VLC_SUCCESS)
+                    return SendError(tls, rq, 400, "Bad Request", NULL);
+                static const char gone[] = "{\"ok\":true}";
+                return SendBody(tls, rq, 200, "OK", "application/json", gone,
+                                sizeof (gone) - 1, NULL, true);
+            }
+            char sname[201] = "", genre[201] = "", composer[201] = "";
+            if (query == NULL || !QueryValue(query, "name", sname, sizeof (sname)))
+                return SendError(tls, rq, 400, "Bad Request", NULL);
+            QueryValue(query, "genre", genre, sizeof (genre));
+            QueryValue(query, "composer", composer, sizeof (composer));
+            char cat[8] = "";
+            int64_t category = 0;
+            bool has_category = QueryValue(query, "category", cat, sizeof (cat)) && cat[0] != '\0';
+            if (has_category && (!ParseId(cat, &category) || category > 10))
+                return SendError(tls, rq, 400, "Bad Request", NULL);
+            char *n = sname;
+            while (*n == ' ')
+                n++;
+            for (size_t l = strlen(n); l > 0 && n[l - 1] == ' '; l--)
+                n[l - 1] = '\0';
+            if (*n == '\0')
+                return SendError(tls, rq, 400, "Bad Request", NULL);
+            struct vlc_memstream f;
+            if (vlc_memstream_open(&f))
+                return SendError(tls, rq, 500, "Internal Server Error", NULL);
+            vlc_memstream_putc(&f, '{');
+            bool first = true;
+            if (genre[0] != '\0')
+            {
+                vlc_memstream_puts(&f, "\"genre\":");
+                JsonString(&f, genre);
+                first = false;
+            }
+            if (composer[0] != '\0')
+            {
+                vlc_memstream_printf(&f, "%s\"composer\":", first ? "" : ",");
+                JsonString(&f, composer);
+                first = false;
+            }
+            if (has_category)
+                vlc_memstream_printf(&f, "%s\"category\":%d", first ? "" : ",", (int)category);
+            vlc_memstream_putc(&f, '}');
+            if (vlc_memstream_close(&f))
+                return SendError(tls, rq, 500, "Internal Server Error", NULL);
+            int64_t id = vlc_ml_station_create(ml, n, f.ptr);
+            free(f.ptr);
+            if (id == 0)
+                return SendError(tls, rq, 409, "Conflict", NULL);
+            int len = snprintf(body, sizeof (body), "{\"id\":%" PRId64 "}", id);
+            return SendBody(tls, rq, 200, "OK", "application/json", body, len, NULL, true);
+        }
         char name[16] = "";
         if (strcmp(what, "event") || media <= 0 || query == NULL
          || !QueryValue(query, "action", name, sizeof (name)))
@@ -1508,7 +1571,10 @@ static int ApiRadio(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
             vlc_memstream_printf(&ms, "%s{\"id\":%" PRId64 ",\"builtin\":%s,\"name\":",
                                  i ? "," : "", st->i_id, st->b_builtin ? "true" : "false");
             JsonString(&ms, st->psz_name);
-            vlc_memstream_putc(&ms, '}');
+            vlc_memstream_puts(&ms, ",\"filter\":");
+            JsonString(&ms, st->psz_filter);
+            vlc_memstream_printf(&ms, ",\"pieces\":%" PRId64 ",\"played\":%" PRId64 "}",
+                                 st->i_nb_pieces, st->i_nb_played);
         }
         vlc_memstream_puts(&ms, "]}");
         if (l != NULL)
@@ -2140,9 +2206,9 @@ static void Close(vlc_object_t *obj)
 #define ROOT_LONGTEXT N_("Folder holding the web app (index.html and so on). " \
     "Leave empty to use the one installed with LJT-Classical.")
 
-#define PLAYLISTS_TEXT N_("Let the web app change playlists")
-#define PLAYLISTS_LONGTEXT N_("Allow whoever has the password to create playlists and add tracks to " \
-    "them from the web app. Off by default: the web app can then only browse and play.")
+#define PLAYLISTS_TEXT N_("Let the web app change playlists and radio stations")
+#define PLAYLISTS_LONGTEXT N_("Allow whoever has the password to create playlists, add tracks to " \
+    "them, and add or remove radio stations from the web app. Off by default: the web app can then only browse and play.")
 
 #define ENABLE_TEXT N_("Start the web server automatically")
 #define ENABLE_LONGTEXT N_("Start the web server whenever LJT-Classical starts. " \
