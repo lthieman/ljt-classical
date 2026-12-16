@@ -53,6 +53,18 @@ jobs:
           repository: ${{ github.repository_owner }}/medialibrary
           ref: classical/main
           path: medialibrary
+      - name: The Windows build uses the current media library (release tags only)
+        # The Linux builds use the medialibrary checked out above; the Windows build uses the
+        # commit pinned in contrib/src/medialibrary/rules.mak. If they differ, the Windows zip is
+        # built from an older library (v0.1.18 first failed on Windows because of this).
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          pinned=$(sed -n 's/^MEDIALIBRARY_VERSION := //p' vlc/contrib/src/medialibrary/rules.mak)
+          head=$(git -C medialibrary rev-parse HEAD)
+          if [ "$pinned" != "$head" ]; then
+            echo "::error::contrib/src/medialibrary/rules.mak pins $pinned but medialibrary classical/main is $head. Update the pin and SHA512SUMS (see CONTRIBUTING.md, Releasing)."
+            exit 1
+          fi
       - name: Medialibrary and VLC test suites (Ubuntu 22.04 container, Qt 6.8)
         env:
           WORK: ${{ github.workspace }}/work

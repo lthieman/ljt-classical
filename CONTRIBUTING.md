@@ -49,8 +49,33 @@ tag. A failing check means the change needs another look before it is released.
   as text, never as HTML.
 - **Commit messages:** a short imperative subject, then a paragraph on why the change is
   needed and anything that was verified or left undone.
+- **The application and the media library are released together, but built differently.** The
+  Linux builds (AppImage, .deb, tests) check out the head of `classical/main` of the media
+  library. The Windows build uses a fixed commit named in `contrib/src/medialibrary/rules.mak`,
+  with the checksum of its archive in `contrib/src/medialibrary/SHA512SUMS`. When the application
+  starts using something new from the media library, push the media library first, then change
+  that commit and the checksum (`sha512sum` of
+  `https://github.com/lthieman/medialibrary/archive/<commit>.tar.gz`) in the same change as the
+  application code. Nothing on Linux notices if you forget: Windows fails to compile, hours into
+  its build. A check on release tags catches a stale pin.
+- **Tests that copy a C structure** (`extras/package/appimage/test-radio.py` describes
+  `vlc_ml_station_t` and the play event structure by hand) must be changed with the structure.
 - **Release notes:** add a line to [CHANGELOG.md](CHANGELOG.md) under "Unreleased" for
   anything a user would notice.
+
+## Releasing
+
+1. The media library is pushed and its tests pass; the application's pin for Windows
+   (`contrib/src/medialibrary/rules.mak` and `SHA512SUMS`) names its head.
+2. `LJT_VERSION` in `configure.ac` is raised, and "Unreleased" in [CHANGELOG.md](CHANGELOG.md)
+   becomes the new version with its date.
+3. The committed head builds and runs locally (`extras/package/appimage/build.sh`; use a fresh
+   `WORK` folder if the previous AppImage is still open).
+4. Tag `vX.Y.Z` and push it. The AppImage, .deb and apt repository take about 15 minutes; the
+   Windows zip about two hours, and Windows is the only platform not built locally, so watch it.
+5. If a build fails after the tag is pushed and no release exists yet, fix it and move the tag to
+   the fixed commit (`git tag -f -a vX.Y.Z`, `git push --force origin vX.Y.Z`). If a release
+   exists, use the next version instead.
 
 ## Licence
 
