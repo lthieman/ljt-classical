@@ -506,6 +506,25 @@ bool MediaLibrary::Init()
     return true;
 }
 
+void MediaLibrary::applyRadioTuning()
+{
+    auto* obj = VLC_OBJECT( m_vlc_ml );
+    medialibrary::RadioTuning t;
+    t.earlySkipFraction = var_InheritInteger( obj, "ml-radio-early-skip" ) / 100.f;
+    t.finishedFraction = var_InheritInteger( obj, "ml-radio-finished" ) / 100.f;
+    t.thumbUp = var_InheritFloat( obj, "ml-radio-thumb-up" );
+    t.thumbDown = var_InheritFloat( obj, "ml-radio-thumb-down" );
+    t.earlySkip = var_InheritFloat( obj, "ml-radio-early-skip-step" );
+    t.midSkip = var_InheritFloat( obj, "ml-radio-mid-skip-step" );
+    t.finished = var_InheritFloat( obj, "ml-radio-finished-step" );
+    t.anotherVersion = var_InheritFloat( obj, "ml-radio-another-step" );
+    t.noveltyBoost = var_InheritFloat( obj, "ml-radio-novelty" );
+    t.sameComposerFactor = var_InheritFloat( obj, "ml-radio-same-composer" );
+    t.repeatHours = var_InheritInteger( obj, "ml-radio-repeat-hours" );
+    t.repeatWorks = var_InheritInteger( obj, "ml-radio-repeat-works" );
+    m_ml->setRadioTuning( t );
+}
+
 int MediaLibrary::Control( int query, va_list args )
 {
     /*
@@ -836,6 +855,7 @@ int MediaLibrary::Control( int query, va_list args )
         case VLC_ML_RADIO_ANOTHER_VERSION:
         {
             auto priorityAccess = m_ml->acquirePriorityAccess();
+            applyRadioTuning();
 
             auto first = va_arg( args, int64_t );
             auto second = va_arg( args, int64_t );
@@ -3122,4 +3142,17 @@ vlc_module_begin()
     set_callbacks(Open, Close)
     add_bool( "ml-verbose", false, ML_VERBOSE, nullptr )
     add_bool( "ml-network-discovery", true, ML_NETWORK_DISCOVERY, nullptr )
+    /* Radio mode (see the Radio page of the preferences) */
+    add_integer_with_range( "ml-radio-early-skip", 10, 0, 100, N_("Early skip (percent heard)"), nullptr )
+    add_integer_with_range( "ml-radio-finished", 80, 0, 100, N_("Counts as heard (percent)"), nullptr )
+    add_float_with_range( "ml-radio-thumb-up", 1.f, -4.f, 4.f, N_("Rating change for a thumbs up"), nullptr )
+    add_float_with_range( "ml-radio-thumb-down", -1.f, -4.f, 4.f, N_("Rating change for a thumbs down"), nullptr )
+    add_float_with_range( "ml-radio-early-skip-step", -.25f, -4.f, 4.f, N_("Rating change for an early skip"), nullptr )
+    add_float_with_range( "ml-radio-mid-skip-step", -1.f, -4.f, 4.f, N_("Rating change for a skip in the middle"), nullptr )
+    add_float_with_range( "ml-radio-finished-step", .25f, -4.f, 4.f, N_("Rating change for a piece played to the end"), nullptr )
+    add_float_with_range( "ml-radio-another-step", -.5f, -4.f, 4.f, N_("Rating change for asking for another recording"), nullptr )
+    add_float_with_range( "ml-radio-novelty", 1.5f, .1f, 10.f, N_("Weight of music not played yet"), nullptr )
+    add_float_with_range( "ml-radio-same-composer", .3f, 0.f, 1.f, N_("Weight of the same composer twice in a row"), nullptr )
+    add_integer_with_range( "ml-radio-repeat-hours", 12, 0, 8760, N_("Hours before a piece may repeat"), nullptr )
+    add_integer_with_range( "ml-radio-repeat-works", 20, 0, 100000, N_("Pieces before a piece may repeat"), nullptr )
 vlc_module_end()

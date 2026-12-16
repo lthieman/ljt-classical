@@ -600,6 +600,7 @@ nodist_libqt_plugin_la_SOURCES += \
 	dialogs/preferences/ui_sprefs_interface.h \
 	dialogs/preferences/ui_sprefs_medialibrary.h \
 	dialogs/preferences/ui_sprefs_web.h \
+	dialogs/preferences/ui_sprefs_radio.h \
 	dialogs/preferences/ui_sprefs_subtitles.h \
 	dialogs/preferences/ui_sprefs_video.h \
 	dialogs/sout/ui_profiles.h \
@@ -813,6 +814,7 @@ libqt_plugin_la_UI = \
 	dialogs/preferences/sprefs_interface.ui \
 	dialogs/preferences/sprefs_medialibrary.ui \
 	dialogs/preferences/sprefs_web.ui \
+	dialogs/preferences/sprefs_radio.ui \
 	dialogs/preferences/sprefs_subtitles.ui \
 	dialogs/preferences/sprefs_video.ui \
 	dialogs/sout/profiles.ui \

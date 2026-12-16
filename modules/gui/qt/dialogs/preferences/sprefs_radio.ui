@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>SPrefsRadio</class>
+ <widget class="QWidget" name="SPrefsRadio">
+  <property name="geometry"><rect><x>0</x><y>0</y><width>700</width><height>600</height></rect></property>
+  <property name="windowTitle"><string>Form</string></property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item><widget class="QLabel" name="introLabel"><property name="text"><string>The radio learns from what you do: pieces you finish or like are played more often, pieces you skip or dislike less often. These numbers set how strongly each action counts. The defaults are a good place to start.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+   <item><widget class="QGroupBox" name="group1"><property name="title"><string>Skipping</string></property><layout class="QGridLayout" name="grid1">
+     <item row="0" column="0"><widget class="QLabel" name="earlySkipLabel"><property name="text"><string>A skip is early when less than this much was heard:</string></property></widget></item>
+     <item row="0" column="1"><widget class="QSpinBox" name="earlySkipSpin"><property name="suffix"><string> %</string></property><property name="toolTip"><string>A piece you skip this early is probably just wrong for the moment, so it loses little.</string></property></widget></item>
+     <item row="1" column="0"><widget class="QLabel" name="finishedLabel"><property name="text"><string>A piece counts as heard after this much:</string></property></widget></item>
+     <item row="1" column="1"><widget class="QSpinBox" name="finishedSpin"><property name="suffix"><string> %</string></property><property name="toolTip"><string>Skipping after this point counts as having listened to the piece.</string></property></widget></item>
+    </layout></widget></item>
+   <item><widget class="QGroupBox" name="group2"><property name="title"><string>How ratings change (in stars; a rating stays between one and five stars)</string></property><layout class="QGridLayout" name="grid2">
+     <item row="0" column="0"><widget class="QLabel" name="thumbUpLabel"><property name="text"><string>Thumbs up:</string></property></widget></item>
+     <item row="0" column="1"><widget class="QDoubleSpinBox" name="thumbUpSpin"><property name="decimals"><number>2</number></property><property name="singleStep"><double>0.05</double></property></widget></item>
+     <item row="1" column="0"><widget class="QLabel" name="thumbDownLabel"><property name="text"><string>Thumbs down:</string></property></widget></item>
+     <item row="1" column="1"><widget class="QDoubleSpinBox" name="thumbDownSpin"><property name="decimals"><number>2</number></property><property name="singleStep"><double>0.05</double></property></widget></item>
+     <item row="2" column="0"><widget class="QLabel" name="earlySkipStepLabel"><property name="text"><string>Skipped early:</string></property></widget></item>
+     <item row="2" column="1"><widget class="QDoubleSpinBox" name="earlySkipStepSpin"><property name="decimals"><number>2</number></property><property name="singleStep"><double>0.05</double></property></widget></item>
+     <item row="3" column="0"><widget class="QLabel" name="midSkipStepLabel"><property name="text"><string>Skipped in the middle:</string></property></widget></item>
+     <item row="3" column="1"><widget class="QDoubleSpinBox" name="midSkipStepSpin"><property name="decimals"><number>2</number></property><property name="singleStep"><double>0.05</double></property></widget></item>
+     <item row="4" column="0"><widget class="QLabel" name="finishedStepLabel"><property name="text"><string>Played to the end:</string></property></widget></item>
+     <item row="4" column="1"><widget class="QDoubleSpinBox" name="finishedStepSpin"><property name="decimals"><number>2</number></property><property name="singleStep"><double>0.05</double></property></widget></item>
+     <item row="5" column="0"><widget class="QLabel" name="anotherStepLabel"><property name="text"><string>Asked for another recording:</string></property></widget></item>
+     <item row="5" column="1"><widget class="QDoubleSpinBox" name="anotherStepSpin"><property name="decimals"><number>2</number></property><property name="singleStep"><double>0.05</double></property><property name="toolTip"><string>The recording you move away from loses this much.</string></property></widget></item>
+    </layout></widget></item>
+   <item><widget class="QGroupBox" name="group3"><property name="title"><string>Variety</string></property><layout class="QGridLayout" name="grid3">
+     <item row="0" column="0"><widget class="QLabel" name="noveltyLabel"><property name="text"><string>Weight of music not played yet:</string></property></widget></item>
+     <item row="0" column="1"><widget class="QDoubleSpinBox" name="noveltySpin"><property name="decimals"><number>2</number></property><property name="singleStep"><double>0.05</double></property><property name="toolTip"><string>1 is neutral; higher brings unplayed music up more often.</string></property></widget></item>
+     <item row="1" column="0"><widget class="QLabel" name="sameComposerLabel"><property name="text"><string>Weight of the same composer twice in a row:</string></property></widget></item>
+     <item row="1" column="1"><widget class="QDoubleSpinBox" name="sameComposerSpin"><property name="decimals"><number>2</number></property><property name="singleStep"><double>0.05</double></property><property name="toolTip"><string>1 is neutral; lower avoids following a composer with the same composer.</string></property></widget></item>
+     <item row="2" column="0"><widget class="QLabel" name="repeatHoursLabel"><property name="text"><string>Do not repeat a piece for:</string></property></widget></item>
+     <item row="2" column="1"><widget class="QSpinBox" name="repeatHoursSpin"><property name="suffix"><string> hours</string></property></widget></item>
+     <item row="3" column="0"><widget class="QLabel" name="repeatWorksLabel"><property name="text"><string>Or until this many other pieces have played:</string></property></widget></item>
+     <item row="3" column="1"><widget class="QSpinBox" name="repeatWorksSpin"><property name="suffix"><string> pieces</string></property></widget></item>
+    </layout></widget></item>
+   <item><widget class="QPushButton" name="defaultsButton"><property name="text"><string>Restore the defaults</string></property></widget></item>
+   <item><spacer name="verticalSpacer"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property></spacer></item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

@@ -1432,6 +1432,7 @@ share/io.github.lthieman.LJTClassical.metainfo.xml.in.in
 #modules/gui/qt/dialogs/preferences/ui_sprefs_subtitles.h
 #modules/gui/qt/dialogs/preferences/ui_sprefs_video.h
 #modules/gui/qt/dialogs/preferences/ui_sprefs_web.h
+#modules/gui/qt/dialogs/preferences/ui_sprefs_radio.h
 #modules/gui/qt/dialogs/help/ui_update.h
 #modules/gui/qt/dialogs/extended/ui_video_effects.h
 #modules/gui/qt/dialogs/vlm/ui_vlm.h

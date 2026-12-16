@@ -279,6 +279,7 @@ SPrefsCatList::SPrefsCatList( qt_intf_t *_p_intf, QWidget *_parent ) :
         addCategory( qfut(ML_TITLE), qfut(ML_TOOLTIP), ":/prefsmenu/spref_medialibrary.png", SPrefsMediaLibrary );
 
     addCategory( qtr("Web"), qtr("Stream your library to a phone or browser"), ":/prefsmenu/spref_web.png", SPrefsWeb );
+    addCategory( qtr("Radio"), qtr("How the radio learns what you like"), ":/prefsmenu/spref_medialibrary.png", SPrefsRadio );
 
     qobject_cast<QToolButton*>(mapper->mapping(SPrefsInterface))->setChecked(true);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -1109,6 +1110,62 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
         /**************************************
          * WEB SERVER Panel Implementation    *
          **************************************/
+        /**************************************
+         * RADIO Panel Implementation          *
+         **************************************/
+        case SPrefsRadio:
+        {
+            auto& ui = m_radioUI;
+            ui.setupUi( panel );
+            panel_label->setText( qtr("Radio Settings") );
+
+            struct IntRow { const char* option; QLabel* label; QSpinBox* spin; int lo, hi; };
+            struct FloatRow { const char* option; QLabel* label; QDoubleSpinBox* spin; double lo, hi; };
+            const std::vector<IntRow> ints = {
+                { "ml-radio-early-skip", ui.earlySkipLabel, ui.earlySkipSpin, 0, 100 },
+                { "ml-radio-finished", ui.finishedLabel, ui.finishedSpin, 0, 100 },
+                { "ml-radio-repeat-hours", ui.repeatHoursLabel, ui.repeatHoursSpin, 0, 8760 },
+                { "ml-radio-repeat-works", ui.repeatWorksLabel, ui.repeatWorksSpin, 0, 100000 },
+            };
+            const std::vector<FloatRow> floats = {
+                { "ml-radio-thumb-up", ui.thumbUpLabel, ui.thumbUpSpin, -4, 4 },
+                { "ml-radio-thumb-down", ui.thumbDownLabel, ui.thumbDownSpin, -4, 4 },
+                { "ml-radio-early-skip-step", ui.earlySkipStepLabel, ui.earlySkipStepSpin, -4, 4 },
+                { "ml-radio-mid-skip-step", ui.midSkipStepLabel, ui.midSkipStepSpin, -4, 4 },
+                { "ml-radio-finished-step", ui.finishedStepLabel, ui.finishedStepSpin, -4, 4 },
+                { "ml-radio-another-step", ui.anotherStepLabel, ui.anotherStepSpin, -4, 4 },
+                { "ml-radio-novelty", ui.noveltyLabel, ui.noveltySpin, 0.1, 10 },
+                { "ml-radio-same-composer", ui.sameComposerLabel, ui.sameComposerSpin, 0, 1 },
+            };
+            for( const auto& r : ints )
+            {
+                configGeneric<IntegerConfigControl>( r.option, r.label, r.spin );
+                r.spin->setRange( r.lo, r.hi );
+            }
+            for( const auto& r : floats )
+            {
+                configGeneric<FloatConfigControl>( r.option, r.label, r.spin );
+                r.spin->setRange( r.lo, r.hi );
+            }
+            /* the saved value is read again after the range is set */
+            for( const auto& r : ints )
+                if( module_config_t* c = config_FindConfig( r.option ) )
+                    r.spin->setValue( config_GetInt( c->psz_name ) );
+            for( const auto& r : floats )
+                if( module_config_t* c = config_FindConfig( r.option ) )
+                    r.spin->setValue( config_GetFloat( c->psz_name ) );
+
+            connect( ui.defaultsButton, &QPushButton::clicked, this, [ints, floats]() {
+                for( const auto& r : ints )
+                    if( module_config_t* c = config_FindConfig( r.option ) )
+                        r.spin->setValue( c->orig.i );
+                for( const auto& r : floats )
+                    if( module_config_t* c = config_FindConfig( r.option ) )
+                        r.spin->setValue( c->orig.f );
+            } );
+            break;
+        }
+
         case SPrefsWeb:
         {
             auto& ui = m_webUI;

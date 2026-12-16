@@ -37,6 +37,7 @@
 #include "ui_sprefs_interface.h"
 #include "ui_sprefs_medialibrary.h"
 #include "ui_sprefs_web.h"
+#include "ui_sprefs_radio.h"
 
 class MLFoldersEditor;
 
@@ -59,6 +60,7 @@ enum {
     SPrefsHotkeys,
     SPrefsMediaLibrary,
     SPrefsWeb,
+    SPrefsRadio,
     SPrefsMax
 };
 #define SPrefsDefaultCat SPrefsInterface
@@ -158,6 +160,7 @@ private:
     Ui::SPrefsSubtitles m_subtitlesUI;
     Ui::SPrefsMediaLibrary m_medialibUI;
     Ui::SPrefsWeb m_webUI;
+    Ui::SPrefsRadio m_radioUI;
 
 /* Display only the options for the selected audio output */
 private slots:
