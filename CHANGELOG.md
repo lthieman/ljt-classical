@@ -4,7 +4,34 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 <https://github.com/lthieman/ljt-classical/releases>. (The changelog of upstream VLC is in
 [NEWS](NEWS).)
 
-## Unreleased
+## 0.1.18 - 2026-12-15
+
+New: radio mode
+- Pick a station and the music starts, one work after another, with no playlist to build. The
+  station "Surprise me" plays the whole library; you can add stations for a genre, a composer, a
+  kind of work (symphonies, concertos, ...) or a mix, and remove them again. Tracks that belong to
+  no work are played as pieces of their own.
+- The radio learns what you like. A piece you finish or give a thumbs up is played more often; one
+  you skip early, skip in the middle or give a thumbs down is played less. "Another recording" plays
+  a different recording of the same work. A piece is not repeated soon, and consecutive pieces avoid
+  the same composer.
+- Desktop: a Radio page in the Music view (station cards with description, pieces and plays), and
+  three control-bar buttons (Not for me, Another recording, Like) that you can add in the toolbar
+  editor. The default Audioplayer and Miniplayer layouts of new setups include them.
+- Phone web app: a Radio tab with the same stations, the thumbs and "another recording" buttons, and
+  a form to add and remove stations. Adding and removing stations is covered by the setting that
+  allows playlist changes, now called "Let the web app change playlists and radio stations" (off by
+  default).
+- Everything you do is kept as a history in the media library (database model 50, upgraded
+  automatically on first start; an older LJT-Classical cannot open the upgraded database).
+
+Web app
+- A track without an artist now shows its composer as the artist in the phone's media controls (and
+  so on a car's display over Bluetooth).
+- The next track is downloaded into the phone's memory while the current one plays, so a weak
+  connection does not make the change between tracks stumble. It costs the data of the next track
+  if you skip it.
+- A track without a cover shows the application icon instead of a broken image.
 
 Fixes
 - The Windows zip contains this change list (`CHANGELOG.txt`) instead of the unrelated upstream VLC
