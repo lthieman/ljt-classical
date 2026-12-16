@@ -4,7 +4,7 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 <https://github.com/lthieman/ljt-classical/releases>. (The changelog of upstream VLC is in
 [NEWS](NEWS).)
 
-## Unreleased
+## 0.1.19 - 2026-12-16
 
 New: the radio learns from the circumstances
 - The radio notices when you enjoy what: it compares how often a composer or genre is finished
