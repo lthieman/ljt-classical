@@ -32,6 +32,7 @@ New: export the listening history
   nothing. Recordings, works and stations are found again by their names (works also by composer),
   and only when exactly one matches; otherwise the event is still kept, with its titles, but
   without a link, so it does not yet influence the radio.
+- The file format is described in [doc/radio-history-format.md](doc/radio-history-format.md).
 
 Fixed
 - Preferences: the "Reset Preferences" button at the bottom of the window left the old values on
