@@ -39,6 +39,7 @@ class Event(ctypes.Structure):
     _fields_ = [("id", ctypes.c_int64), ("media", ctypes.c_int64), ("work", ctypes.c_int64),
                 ("station", ctypes.c_int64), ("ts", ctypes.c_int64),
                 ("hour", ctypes.c_uint8), ("weekday", ctypes.c_uint8), ("month", ctypes.c_uint8),
+                ("weather", ctypes.c_uint8), ("warmth", ctypes.c_uint8), ("device", ctypes.c_uint8),
                 ("action", ctypes.c_int), ("fraction", ctypes.c_float),
                 ("media_title", ctypes.c_char_p), ("work_title", ctypes.c_char_p)]
 
@@ -73,7 +74,7 @@ def events(kind, ident, limit=10):
     n = ctypes.c_size_t.from_address(out.value).value
     res = [Event.from_address(out.value + 8 + i * ctypes.sizeof(Event)) for i in range(n)]
     snap = [(e.media, e.work, e.station, e.action, round(e.fraction, 2),
-             (e.media_title or b"").decode(), (e.work_title or b"").decode()) for e in res]
+             (e.media_title or b"").decode(), (e.work_title or b"").decode(), e.device, e.weather) for e in res]
     core.vlc_ml_play_event_list_release(ctypes.c_void_p(out.value))
     return snap
 
@@ -91,8 +92,8 @@ check("built-in can't be deleted", ctl("VLC_ML_STATION_DELETE", ctypes.c_int64(s
 
 # --- the radio on a library without any work: it says so instead of failing
 pick = ctypes.c_void_p()
-check("empty library: nothing to pick", ctl("VLC_ML_RADIO_NEXT", ctypes.c_int64(0), ctypes.c_int64(0), ctypes.c_int64(0), ctypes.byref(pick)) != 0 and not pick.value)
-check("unknown station: nothing to pick", ctl("VLC_ML_RADIO_NEXT", ctypes.c_int64(9999), ctypes.c_int64(0), ctypes.c_int64(0), ctypes.byref(pick)) != 0)
+check("empty library: nothing to pick", ctl("VLC_ML_RADIO_NEXT", ctypes.c_int64(0), ctypes.c_int64(0), ctypes.c_int64(0), ctypes.c_int(0), ctypes.byref(pick)) != 0 and not pick.value)
+check("unknown station: nothing to pick", ctl("VLC_ML_RADIO_NEXT", ctypes.c_int64(9999), ctypes.c_int64(0), ctypes.c_int64(0), ctypes.c_int(0), ctypes.byref(pick)) != 0)
 check("no other recording of an unknown work", ctl("VLC_ML_RADIO_ANOTHER_VERSION", ctypes.c_int64(9999), ctypes.c_int64(1), ctypes.byref(pick)) != 0)
 
 # --- a recording to rate (an external media is enough)
@@ -113,14 +114,16 @@ check("rating on a missing media refused", ctl("VLC_ML_MEDIA_SET_RATING", ctypes
 
 # --- play events
 rc = ctl("VLC_ML_RECORD_PLAY_EVENT", ctypes.c_int64(mid), ctypes.c_int64(0), ctypes.c_int64(sid.value),
-         ctypes.c_int(2), ctypes.c_double(0.4))
+         ctypes.c_int(2), ctypes.c_double(0.4), ctypes.c_int(2))
 check("record a skip", rc == 0)
 check("bad action refused", ctl("VLC_ML_RECORD_PLAY_EVENT", ctypes.c_int64(mid), ctypes.c_int64(0),
-      ctypes.c_int64(0), ctypes.c_int(99), ctypes.c_double(0.4)) != 0)
+      ctypes.c_int64(0), ctypes.c_int(99), ctypes.c_double(0.4), ctypes.c_int(0)) != 0)
 ev = events("VLC_ML_PLAY_EVENTS_OF_MEDIA", mid)
 check("events newest first, rating logged too",
       ev is not None and len(ev) == 2 and ev[0][3] == 2 and ev[0][4] == 0.4 and ev[0][2] == sid.value
       and ev[1][3] == 6, str(ev))
+check("event remembers where it was played, and no weather without the lookup",
+      ev is not None and ev[0][7] == 2 and ev[0][8] == 0, str(ev))
 check("event keeps the media title", ev is not None and ev[0][5] != "", str(ev))
 
 check("delete station", ctl("VLC_ML_STATION_DELETE", ctypes.c_int64(sid.value)) == 0)

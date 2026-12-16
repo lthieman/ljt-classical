@@ -31,6 +31,13 @@ audio or video file, but the library and interface are reorganised around classi
 - **A web app for your phone.** The player can serve your library to a browser, so you can browse
   by composer, work, album, artist or genre and play it from your phone, with the same play, queue
   and add-to-playlist menu (see [Web app](#web-app-listen-from-your-phone)).
+- **Radio mode.** Pick a station (the whole library, a genre, a composer, a kind of work) and the
+  music starts, one work after another, with no playlist to build. It learns from what you
+  finish, skip and like, and from the circumstances: the time of day, the day of the week, the
+  season, and optionally the weather. All of this stays on your computer. The only thing that
+  uses the internet is the optional weather lookup, which is **off by default**: when you switch
+  it on in Preferences > Radio, it sends open-meteo.com the position you entered, rounded to
+  about 11 km, and nothing else.
 - **Its own identity:** name, icons and artwork are LJT-Classical's, and it uses its own
   settings, library and cache folders (`~/.config/ljt-classical`,
   `~/.local/share/ljt-classical`, `~/.cache/ljt-classical`) and its own program and desktop

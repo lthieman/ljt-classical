@@ -1126,6 +1126,7 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                 { "ml-radio-finished", ui.finishedLabel, ui.finishedSpin, 0, 100 },
                 { "ml-radio-repeat-hours", ui.repeatHoursLabel, ui.repeatHoursSpin, 0, 8760 },
                 { "ml-radio-repeat-works", ui.repeatWorksLabel, ui.repeatWorksSpin, 0, 100000 },
+                { "ml-radio-context", ui.contextLabel, ui.contextSpin, 0, 100 },
             };
             const std::vector<FloatRow> floats = {
                 { "ml-radio-thumb-up", ui.thumbUpLabel, ui.thumbUpSpin, -4, 4 },
@@ -1136,7 +1137,30 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                 { "ml-radio-another-step", ui.anotherStepLabel, ui.anotherStepSpin, -4, 4 },
                 { "ml-radio-novelty", ui.noveltyLabel, ui.noveltySpin, 0.1, 10 },
                 { "ml-radio-same-composer", ui.sameComposerLabel, ui.sameComposerSpin, 0, 1 },
+                { "ml-radio-latitude", ui.latitudeLabel, ui.latitudeSpin, -90, 90 },
+                { "ml-radio-longitude", ui.longitudeLabel, ui.longitudeSpin, -180, 180 },
             };
+            struct BoolRow { const char* option; QCheckBox* check; };
+            const std::vector<BoolRow> bools = {
+                { "ml-radio-ctx-time", ui.ctxTimeCheck },
+                { "ml-radio-ctx-weekend", ui.ctxWeekendCheck },
+                { "ml-radio-ctx-season", ui.ctxSeasonCheck },
+                { "ml-radio-ctx-weather", ui.ctxWeatherCheck },
+                { "ml-radio-ctx-device", ui.ctxDeviceCheck },
+                { "ml-radio-southern", ui.southernCheck },
+                { "ml-radio-weather", ui.weatherCheck },
+            };
+            for( const auto& r : bools )
+                configBool( r.option, r.check );
+            /* the position only matters when the weather is looked up */
+            auto showPosition = [&ui]( bool on ) {
+                ui.latitudeLabel->setEnabled( on );
+                ui.latitudeSpin->setEnabled( on );
+                ui.longitudeLabel->setEnabled( on );
+                ui.longitudeSpin->setEnabled( on );
+            };
+            connect( ui.weatherCheck, &QAbstractButton::toggled, this, showPosition );
+            showPosition( ui.weatherCheck->isChecked() );
             for( const auto& r : ints )
             {
                 configGeneric<IntegerConfigControl>( r.option, r.label, r.spin );
@@ -1155,7 +1179,10 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                 if( module_config_t* c = config_FindConfig( r.option ) )
                     r.spin->setValue( config_GetFloat( c->psz_name ) );
 
-            connect( ui.defaultsButton, &QPushButton::clicked, this, [ints, floats]() {
+            connect( ui.defaultsButton, &QPushButton::clicked, this, [ints, floats, bools]() {
+                for( const auto& r : bools )
+                    if( module_config_t* c = config_FindConfig( r.option ) )
+                        r.check->setChecked( c->orig.i != 0 );
                 for( const auto& r : ints )
                     if( module_config_t* c = config_FindConfig( r.option ) )
                         r.spin->setValue( c->orig.i );

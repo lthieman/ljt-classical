@@ -4,6 +4,24 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 <https://github.com/lthieman/ljt-classical/releases>. (The changelog of upstream VLC is in
 [NEWS](NEWS).)
 
+## Unreleased
+
+New: the radio learns from the circumstances
+- The radio notices when you enjoy what: it compares how often a composer or genre is finished
+  rather than skipped at this time of day, on this kind of day (weekday or weekend), in this
+  season, in this weather and temperature, and on this device (desktop or phone), with how often
+  it is finished at all, and plays what suits the moment a little more often. Little data counts
+  for little, and the effect never goes beyond half or double the odds.
+- Preferences > Radio: how much the circumstances count (0 switches it off), a switch for each
+  circumstance, and a southern-hemisphere switch that reverses the seasons.
+- Optional weather lookup, **off by default** (Preferences > Radio > Weather). When it is on, the
+  computer asks open-meteo.com for the weather about every half hour while the radio plays, and
+  sends only the position you entered, rounded to about 11 km. Nothing else uses the internet.
+- The history now remembers the weather, the temperature band and the device with each play
+  (database model 51; the existing history is kept and the upgrade keeps a backup copy, as before).
+- Fixed: the radio could play the track that had just played again when everything else had been
+  played recently.
+
 ## 0.1.18 - 2026-12-15
 
 New: radio mode

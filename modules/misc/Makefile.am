@@ -132,6 +132,8 @@ libmedialibrary_plugin_la_SOURCES = \
 	misc/medialibrary/MetadataExtractor.cpp \
 	misc/medialibrary/entities.cpp \
 	misc/medialibrary/Thumbnailer.cpp \
+	misc/medialibrary/RadioWeather.cpp \
+	misc/medialibrary/RadioWeather.h \
 	misc/medialibrary/medialibrary.h \
 	misc/medialibrary/LazyPreparser.h \
 	misc/medialibrary/fs/device.h \

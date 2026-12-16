@@ -44,7 +44,7 @@ constexpr int KeptPieces = 8;
 static void loadPick(vlc_medialibrary_t* ml, int kind, int64_t a, int64_t b,
                      int64_t c, RadioPick& out)
 {
-    vlc_ml_radio_pick_t* pick = kind == 0 ? vlc_ml_radio_next(ml, a, b, c)
+    vlc_ml_radio_pick_t* pick = kind == 0 ? vlc_ml_radio_next(ml, a, b, c, VLC_ML_DEVICE_DESKTOP)
                                           : vlc_ml_radio_another_version(ml, a, b);
     if (pick == nullptr)
         return;
@@ -163,7 +163,8 @@ void RadioSession::record(const RadioPiece& piece, int action, double frac)
     m_mediaLib->runOnMLThread<Ctx>(this,
         [=](vlc_medialibrary_t* ml, Ctx&) {
             vlc_ml_record_play_event(ml, media, work, station,
-                                     static_cast<vlc_ml_play_event_action_t>(action), frac);
+                                     static_cast<vlc_ml_play_event_action_t>(action), frac,
+                                     VLC_ML_DEVICE_DESKTOP);
         },
         [](quint64, Ctx&) {}, RadioQueue);
 }

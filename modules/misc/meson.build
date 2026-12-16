@@ -58,6 +58,8 @@ if medialibrary_dep.found()
             'medialibrary/MetadataExtractor.cpp',
             'medialibrary/entities.cpp',
             'medialibrary/Thumbnailer.cpp',
+            'medialibrary/RadioWeather.cpp',
+            'medialibrary/RadioWeather.h',
             'medialibrary/medialibrary.h',
             'medialibrary/fs/device.h',
             'medialibrary/fs/device.cpp',

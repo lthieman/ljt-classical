@@ -495,6 +495,14 @@ typedef enum vlc_ml_play_event_action_t
     VLC_ML_PLAY_EVENT_RATED,
 } vlc_ml_play_event_action_t;
 
+/** Where the music is being listened to, which the radio learns from */
+typedef enum vlc_ml_listening_device_t
+{
+    VLC_ML_DEVICE_UNKNOWN = 0,
+    VLC_ML_DEVICE_DESKTOP, /**< The desktop interface */
+    VLC_ML_DEVICE_WEBAPP, /**< The phone web app */
+} vlc_ml_listening_device_t;
+
 typedef struct vlc_ml_play_event_t
 {
     int64_t i_id;
@@ -505,6 +513,9 @@ typedef struct vlc_ml_play_event_t
     uint8_t i_local_hour; /**< 0-23, local time of the event */
     uint8_t i_weekday; /**< 0-6, Sunday is 0 */
     uint8_t i_month; /**< 1-12 */
+    uint8_t i_weather; /**< What the weather was: 1 clear, 2 cloudy, 3 fog, 4 rain, 5 snow, 6 storm; 0 unknown */
+    uint8_t i_warmth; /**< 1 freezing (below 0), 2 cold (below 10), 3 mild (below 20), 4 warm (below 28), 5 hot; 0 unknown */
+    uint8_t i_device; /**< A vlc_ml_listening_device_t */
     int i_action; /**< A vlc_ml_play_event_action_t */
     float f_fraction; /**< Share of the piece heard, 0 to 1 */
     char* psz_media_title; /**< Titles at the time of the event */
@@ -831,14 +842,14 @@ enum vlc_ml_control
     /* Radio mode */
     VLC_ML_MEDIA_SET_RATING,   /**< arg1: media id; arg2: int, 1 to 5 stars, 0 clears; can fail */
     VLC_ML_MEDIA_GET_RATING,   /**< arg1: media id; arg2(out): int*, 0 when not rated; can fail */
-    VLC_ML_RECORD_PLAY_EVENT,  /**< arg1: media id (or 0); arg2: work id (or 0); arg3: station id (or 0); arg4: vlc_ml_play_event_action_t; arg5: double, share heard (0 to 1); can fail */
+    VLC_ML_RECORD_PLAY_EVENT,  /**< arg1: media id (or 0); arg2: work id (or 0); arg3: station id (or 0); arg4: vlc_ml_play_event_action_t; arg5: double, share heard (0 to 1); arg6: a vlc_ml_listening_device_t (int); can fail */
     VLC_ML_PLAY_EVENTS_OF_WORK,  /**< arg1: work id; arg2: unsigned limit; arg3(out): vlc_ml_play_event_list_t**; most recent first */
     VLC_ML_PLAY_EVENTS_OF_MEDIA, /**< arg1: media id; arg2: unsigned limit; arg3(out): vlc_ml_play_event_list_t**; most recent first */
     VLC_ML_STATION_CREATE,     /**< arg1: const char* name; arg2: const char* filter; arg3(out): int64_t* new id; can fail */
     VLC_ML_STATION_UPDATE,     /**< arg1: station id; arg2: const char* name; arg3: const char* filter; can fail */
     VLC_ML_STATION_DELETE,     /**< arg1: station id; can fail, always for the built-in one */
     VLC_ML_STATIONS_LIST,      /**< arg1(out): vlc_ml_station_list_t** */
-    VLC_ML_RADIO_NEXT,         /**< arg1: station id (0 for the whole library); arg2: id of the work that just played (or 0); arg3: id of the track that just played, used when it has no work (or 0); arg4(out): vlc_ml_radio_pick_t**; fails when nothing matches */
+    VLC_ML_RADIO_NEXT,         /**< arg1: station id (0 for the whole library); arg2: id of the work that just played (or 0); arg3: id of the track that just played, used when it has no work (or 0); arg4: a vlc_ml_listening_device_t (int); arg5(out): vlc_ml_radio_pick_t**; fails when nothing matches */
     VLC_ML_GET_WORK_COMPOSER,  /**< arg1: work id; arg2(out): char** the composer's name (free with free()); fails when the work or its composer is unknown */
     VLC_ML_RADIO_ANOTHER_VERSION, /**< arg1: work id; arg2: id of any movement of the recording to move away from; arg3(out): vlc_ml_radio_pick_t**; fails when there is no other recording */
 };
@@ -1462,11 +1473,12 @@ vlc_ml_media_get_rating( vlc_medialibrary_t* p_ml, int64_t i_media_id )
 static inline int
 vlc_ml_record_play_event( vlc_medialibrary_t* p_ml, int64_t i_media_id,
                           int64_t i_work_id, int64_t i_station_id,
-                          vlc_ml_play_event_action_t action, double f_fraction )
+                          vlc_ml_play_event_action_t action, double f_fraction,
+                          vlc_ml_listening_device_t device )
 {
     assert( p_ml != NULL );
     return vlc_ml_control( p_ml, VLC_ML_RECORD_PLAY_EVENT, i_media_id, i_work_id,
-                           i_station_id, (int)action, f_fraction );
+                           i_station_id, (int)action, f_fraction, (int)device );
 }
 
 static inline vlc_ml_play_event_list_t*
@@ -1522,12 +1534,13 @@ vlc_ml_station_delete( vlc_medialibrary_t* p_ml, int64_t i_id )
  * vlc_ml_radio_pick_release() */
 static inline vlc_ml_radio_pick_t*
 vlc_ml_radio_next( vlc_medialibrary_t* p_ml, int64_t i_station_id,
-                   int64_t i_previous_work_id, int64_t i_previous_media_id )
+                   int64_t i_previous_work_id, int64_t i_previous_media_id,
+                   vlc_ml_listening_device_t device )
 {
     assert( p_ml != NULL );
     vlc_ml_radio_pick_t* res = NULL;
     if ( vlc_ml_control( p_ml, VLC_ML_RADIO_NEXT, i_station_id, i_previous_work_id,
-                         i_previous_media_id, &res ) != VLC_SUCCESS )
+                         i_previous_media_id, (int)device, &res ) != VLC_SUCCESS )
         return NULL;
     return res;
 }

@@ -139,6 +139,8 @@ private:
     LazyPreparser m_thumbnailer;
 };
 
+class RadioWeather;
+
 class MediaLibrary : public medialibrary::IMediaLibraryCb
 {
 public:
@@ -148,6 +150,9 @@ public:
     int Control( int query, va_list args );
     /* Hands the radio settings of the preferences to the library */
     void applyRadioTuning();
+    /* What the radio knows of the circumstances: the weather when the user
+     * allows it, and where the music is played */
+    medialibrary::RadioContext radioContext( int device );
     int List( int query, const vlc_ml_query_params_t* params, va_list args );
     void* Get( int query, va_list args );
 
@@ -185,6 +190,7 @@ private:
 
     vlc_medialibrary_module_t* m_vlc_ml;
     std::unique_ptr<medialibrary::IMediaLibrary> m_ml;
+    std::unique_ptr<RadioWeather> m_radioWeather;
 
     vlc::threads::mutex m_mutex;
     bool m_initialized = false; /* protected by m_mutex */

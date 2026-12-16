@@ -29,6 +29,7 @@
 #include <vlc_media_library.h>
 #include <vlc_dialog.h>
 #include "medialibrary.h"
+#include "RadioWeather.h"
 #include "fs/fs.h"
 #include "fs/devicelister.h"
 
@@ -441,6 +442,7 @@ MediaLibrary::MediaLibrary( vlc_medialibrary_module_t* vlc_ml,
                             medialibrary::IMediaLibrary* ml )
     : m_vlc_ml( vlc_ml )
     , m_ml( ml )
+    , m_radioWeather( new RadioWeather( VLC_OBJECT( vlc_ml ) ) )
 {
 }
 
@@ -522,7 +524,26 @@ void MediaLibrary::applyRadioTuning()
     t.sameComposerFactor = var_InheritFloat( obj, "ml-radio-same-composer" );
     t.repeatHours = var_InheritInteger( obj, "ml-radio-repeat-hours" );
     t.repeatWorks = var_InheritInteger( obj, "ml-radio-repeat-works" );
+    t.contextStrength = var_InheritInteger( obj, "ml-radio-context" ) / 100.f;
+    t.contextTimeOfDay = var_InheritBool( obj, "ml-radio-ctx-time" );
+    t.contextWeekend = var_InheritBool( obj, "ml-radio-ctx-weekend" );
+    t.contextSeason = var_InheritBool( obj, "ml-radio-ctx-season" );
+    t.contextWeather = var_InheritBool( obj, "ml-radio-ctx-weather" );
+    t.contextDevice = var_InheritBool( obj, "ml-radio-ctx-device" );
+    t.southernHemisphere = var_InheritBool( obj, "ml-radio-southern" );
     m_ml->setRadioTuning( t );
+}
+
+medialibrary::RadioContext MediaLibrary::radioContext( int device )
+{
+    medialibrary::RadioContext c;
+    /* Looks the weather up if the user allows it and it is time to; the
+     * answer comes later, so this pick doesn't wait for the network */
+    m_radioWeather->refresh();
+    m_radioWeather->current( c.weather, c.warmth );
+    if ( device >= VLC_ML_DEVICE_UNKNOWN && device <= VLC_ML_DEVICE_WEBAPP )
+        c.device = static_cast<uint8_t>( device );
+    return c;
 }
 
 int MediaLibrary::Control( int query, va_list args )
@@ -769,11 +790,13 @@ int MediaLibrary::Control( int query, va_list args )
             auto stationId = va_arg( args, int64_t );
             auto action = va_arg( args, int );
             auto fraction = va_arg( args, double );
+            auto device = va_arg( args, int );
             if ( action < VLC_ML_PLAY_EVENT_FINISHED || action > VLC_ML_PLAY_EVENT_RATED )
                 return VLC_EINVAL;
             return m_ml->recordPlayEvent( mediaId, workId, stationId,
                         static_cast<medialibrary::PlayEventAction>( action ),
-                        static_cast<float>( fraction ) ) ? VLC_SUCCESS : VLC_EGENERIC;
+                        static_cast<float>( fraction ),
+                        radioContext( device ) ) ? VLC_SUCCESS : VLC_EGENERIC;
         }
         case VLC_ML_PLAY_EVENTS_OF_WORK:
         case VLC_ML_PLAY_EVENTS_OF_MEDIA:
@@ -803,6 +826,9 @@ int MediaLibrary::Control( int query, va_list args )
                 o.i_local_hour = e.localHour;
                 o.i_weekday = e.weekday;
                 o.i_month = e.month;
+                o.i_weather = e.weather;
+                o.i_warmth = e.warmth;
+                o.i_device = e.device;
                 o.i_action = static_cast<int>( e.action );
                 o.f_fraction = e.fraction;
                 o.psz_media_title = strdup( e.mediaTitle.c_str() );
@@ -862,9 +888,10 @@ int MediaLibrary::Control( int query, va_list args )
             /* radioNext also takes the track that just played, which stands
              * in for the work when the track has none */
             auto third = query == VLC_ML_RADIO_NEXT ? va_arg( args, int64_t ) : 0;
+            auto device = query == VLC_ML_RADIO_NEXT ? va_arg( args, int ) : 0;
             auto out = va_arg( args, vlc_ml_radio_pick_t** );
             auto pick = query == VLC_ML_RADIO_NEXT ?
-                        m_ml->radioNext( first, second, third ) :
+                        m_ml->radioNext( first, second, third, radioContext( device ) ) :
                         m_ml->radioAnotherVersion( first, second );
             if ( pick.empty() )
                 return VLC_EGENERIC;
@@ -3155,4 +3182,16 @@ vlc_module_begin()
     add_float_with_range( "ml-radio-same-composer", .3f, 0.f, 1.f, N_("Weight of the same composer twice in a row"), nullptr )
     add_integer_with_range( "ml-radio-repeat-hours", 12, 0, 8760, N_("Hours before a piece may repeat"), nullptr )
     add_integer_with_range( "ml-radio-repeat-works", 20, 0, 100000, N_("Pieces before a piece may repeat"), nullptr )
+    add_integer_with_range( "ml-radio-context", 50, 0, 100, N_("How much the circumstances count (percent)"), nullptr )
+    add_bool( "ml-radio-ctx-time", true, N_("Learn from the time of day"), nullptr )
+    add_bool( "ml-radio-ctx-weekend", true, N_("Learn from weekdays and weekends"), nullptr )
+    add_bool( "ml-radio-ctx-season", true, N_("Learn from the season"), nullptr )
+    add_bool( "ml-radio-ctx-weather", true, N_("Learn from the weather"), nullptr )
+    add_bool( "ml-radio-ctx-device", true, N_("Learn from where the music is played"), nullptr )
+    add_bool( "ml-radio-southern", false, N_("I live in the southern hemisphere"), nullptr )
+    add_bool( "ml-radio-weather", false, N_("Look up the weather"), N_("Asks open-meteo.com for the weather at the location below, about every half hour while the radio plays. The service is sent the location, rounded to about 11 km, and nothing else.") )
+    add_float_with_range( "ml-radio-latitude", 0.f, -90.f, 90.f, N_("Latitude"), nullptr )
+    add_float_with_range( "ml-radio-longitude", 0.f, -180.f, 180.f, N_("Longitude"), nullptr )
+    add_string( "ml-radio-weather-url", "https://api.open-meteo.com/v1/forecast", N_("Weather service address"), nullptr )
+        change_private()
 vlc_module_end()

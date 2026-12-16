@@ -1568,7 +1568,7 @@ static int ApiRadio(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
             return SendError(tls, rq, 400, "Bad Request", NULL);
         unsigned percent = QueryNumber(query, "percent", 0, 100);
         if (vlc_ml_record_play_event(ml, media, work, station, action,
-                                     percent / 100.0) != VLC_SUCCESS)
+                                     percent / 100.0, VLC_ML_DEVICE_WEBAPP) != VLC_SUCCESS)
             return SendError(tls, rq, 500, "Internal Server Error", NULL);
         static const char ok[] = "{\"ok\":true}";
         return SendBody(tls, rq, 200, "OK", "application/json", ok,
@@ -1605,7 +1605,7 @@ static int ApiRadio(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
 
     vlc_ml_radio_pick_t *pick = NULL;
     if (!strcmp(what, "next"))
-        pick = vlc_ml_radio_next(ml, station, work, media);
+        pick = vlc_ml_radio_next(ml, station, work, media, VLC_ML_DEVICE_WEBAPP);
     else if (!strcmp(what, "another"))
         pick = vlc_ml_radio_another_version(ml, work, media);
 

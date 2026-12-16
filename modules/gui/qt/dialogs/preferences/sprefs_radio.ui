@@ -36,6 +36,25 @@
      <item row="3" column="0"><widget class="QLabel" name="repeatWorksLabel"><property name="text"><string>Or until this many other pieces have played:</string></property></widget></item>
      <item row="3" column="1"><widget class="QSpinBox" name="repeatWorksSpin"><property name="suffix"><string> pieces</string></property></widget></item>
     </layout></widget></item>
+   <item><widget class="QGroupBox" name="group4"><property name="title"><string>Circumstances</string></property><layout class="QGridLayout" name="grid4">
+     <item row="0" column="0" colspan="2"><widget class="QLabel" name="contextIntroLabel"><property name="text"><string>The radio also notices when you enjoy what: Debussy on rainy evenings, Bach on weekday mornings. It compares how often a composer or genre is finished rather than skipped in the present circumstances with how often it is finished at all. It never needs more than what is on this computer.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+     <item row="1" column="0"><widget class="QLabel" name="contextLabel"><property name="text"><string>How much the circumstances count:</string></property></widget></item>
+     <item row="1" column="1"><widget class="QSpinBox" name="contextSpin"><property name="suffix"><string> %</string></property><property name="toolTip"><string>0 switches this off. At 50 the difference the radio has seen is taken at face value; the effect is always limited to between half and double the odds.</string></property></widget></item>
+     <item row="2" column="0" colspan="2"><widget class="QCheckBox" name="ctxTimeCheck"><property name="text"><string>Learn from the time of day</string></property></widget></item>
+     <item row="3" column="0" colspan="2"><widget class="QCheckBox" name="ctxWeekendCheck"><property name="text"><string>Learn from weekdays and weekends</string></property></widget></item>
+     <item row="4" column="0" colspan="2"><widget class="QCheckBox" name="ctxSeasonCheck"><property name="text"><string>Learn from the season</string></property></widget></item>
+     <item row="5" column="0" colspan="2"><widget class="QCheckBox" name="ctxWeatherCheck"><property name="text"><string>Learn from the weather (needs the weather lookup below)</string></property></widget></item>
+     <item row="6" column="0" colspan="2"><widget class="QCheckBox" name="ctxDeviceCheck"><property name="text"><string>Learn from where the music is played (desktop or phone)</string></property></widget></item>
+     <item row="7" column="0" colspan="2"><widget class="QCheckBox" name="southernCheck"><property name="text"><string>I live in the southern hemisphere (the seasons are reversed)</string></property></widget></item>
+    </layout></widget></item>
+   <item><widget class="QGroupBox" name="group5"><property name="title"><string>Weather</string></property><layout class="QGridLayout" name="grid5">
+     <item row="0" column="0" colspan="2"><widget class="QCheckBox" name="weatherCheck"><property name="text"><string>Look up the weather</string></property><property name="toolTip"><string>Off by default. This is the only part of the radio that uses the internet.</string></property></widget></item>
+     <item row="1" column="0" colspan="2"><widget class="QLabel" name="weatherNoteLabel"><property name="text"><string>While the radio plays, about every half hour, the computer asks open-meteo.com for the weather at the position below. The service is sent that position, rounded to about 11 km, and nothing else: no account, no name, nothing about your music. Nothing is asked when this is off.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+     <item row="2" column="0"><widget class="QLabel" name="latitudeLabel"><property name="text"><string>Latitude (north is positive):</string></property></widget></item>
+     <item row="2" column="1"><widget class="QDoubleSpinBox" name="latitudeSpin"><property name="decimals"><number>1</number></property><property name="singleStep"><double>0.1</double></property></widget></item>
+     <item row="3" column="0"><widget class="QLabel" name="longitudeLabel"><property name="text"><string>Longitude (east is positive):</string></property></widget></item>
+     <item row="3" column="1"><widget class="QDoubleSpinBox" name="longitudeSpin"><property name="decimals"><number>1</number></property><property name="singleStep"><double>0.1</double></property></widget></item>
+    </layout></widget></item>
    <item><widget class="QPushButton" name="defaultsButton"><property name="text"><string>Restore the defaults</string></property></widget></item>
    <item><spacer name="verticalSpacer"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property></spacer></item>
   </layout>
