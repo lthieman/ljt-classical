@@ -851,6 +851,20 @@ static const char *ArtistName(namecache_t *c, int64_t id)
     return name;
 }
 
+/* The composer of a work, kept in the same cache under the negative work id */
+static const char *ComposerName(namecache_t *c, int64_t work)
+{
+    for (unsigned i = 0; i < c->n; i++)
+        if (c->id[i] == -work)
+            return c->name[i];
+    if (c->n == NAME_CACHE)
+        return NULL;
+    char *name = vlc_ml_work_composer_name(c->ml, work);
+    c->id[c->n] = -work;
+    c->name[c->n++] = name;
+    return name;
+}
+
 static void NameCacheClear(namecache_t *c)
 {
     for (unsigned i = 0; i < c->n; i++)
@@ -884,6 +898,13 @@ static void JsonTrack(struct vlc_memstream *ms, bool first,
     const char *artist = is_album_track ? ArtistName(names, m->album_track.i_artist_id) : NULL;
     if (artist != NULL)
         JsonString(ms, artist);
+    else
+        vlc_memstream_puts(ms, "null");
+    /* the composer, for a track of a work: players show it when there is no artist */
+    vlc_memstream_puts(ms, ",\"composer\":");
+    const char *composer = m->i_work_id > 0 ? ComposerName(names, m->i_work_id) : NULL;
+    if (composer != NULL)
+        JsonString(ms, composer);
     else
         vlc_memstream_puts(ms, "null");
     vlc_memstream_puts(ms, ",\"mime\":");

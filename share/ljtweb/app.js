@@ -195,7 +195,7 @@ function radioEntries(pick, station) {
   radio.pieces[rp] = { work: pick.work, first: pick.tracks[0].id, station, title: pick.title,
                        total: pick.tracks.reduce((n, t) => n + (t.duration || 0), 0), last: pick.tracks.length - 1 };
   const art = pick.tracks[0];
-  return pick.tracks.map((t, i) => ({ ...slim({ ...t, sub: t.artist || '' }), rp, n: i,
+  return pick.tracks.map((t, i) => ({ ...slim({ ...t, sub: t.artist || t.composer || '' }), rp, n: i,
                                       title: t.movementName || t.title, piece: pick.title, art: art.id }));
 }
 /* the share (0-100) of the playing piece that was heard */
@@ -335,7 +335,7 @@ function enqueue(tracks) {
   toast(`Added ${tracks.length} track${tracks.length > 1 ? 's' : ''} to the queue`);
   if (wasEmpty) load(0, true); else { preloadNext(); render(); save(); }
 }
-function slim(t) { return { id: t.id, title: t.movementName || t.title, sub: t.sub || '', duration: t.duration, mime: t.mime }; }
+function slim(t) { return { id: t.id, title: t.movementName || t.title, sub: t.sub || '', composer: t.composer || '', duration: t.duration, mime: t.mime }; }
 
 function load(i, autoplay, seekTo = 0) {
   if (i < 0 || i >= player.queue.length) return;
@@ -545,7 +545,7 @@ function render() {
 /* ---- context menu: right-click, or press and hold on a touch screen, on a row
  * or cover that stands for some tracks. Same two actions as the desktop menu. */
 function tracksFrom(path, sub, keepSub) {
-  return async () => (await api(path)).map(t => ({ ...t, sub: keepSub ? sub : (t.artist || sub) }));
+  return async () => (await api(path)).map(t => ({ ...t, sub: keepSub ? sub : (t.artist || t.composer || sub) }));
 }
 /* a composer: every work, then the tracks that belong to no work */
 function composerTracks(id, name) {
@@ -674,7 +674,7 @@ function mediaSession(t) {
   if (!('mediaSession' in navigator)) return;
   const art = new URL(artUrl(t), location.href).href;
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: t.title, artist: t.sub.split(' – ')[0] || '', album: t.sub.split(' – ')[1] || '',
+    title: t.title, artist: t.sub.split(' – ')[0] || t.composer || '', album: t.sub.split(' – ')[1] || '',
     artwork: [{ src: art, sizes: '512x512' }],
   });
   navigator.mediaSession.playbackState = active().paused ? 'paused' : 'playing';
@@ -772,7 +772,7 @@ function grid(items) {
 /* Play / Add to queue for a list that is fetched when the button is pressed */
 function lazyActions(fetchTracks, sub) {
   const go = async fn => {
-    try { fn((await fetchTracks()).map(t => ({ ...t, sub: t.artist || sub }))); }
+    try { fn((await fetchTracks()).map(t => ({ ...t, sub: t.artist || t.composer || sub }))); }
     catch (e) { toast(e.message); }
   };
   return h('div', { class: 'actions' },

@@ -544,6 +544,7 @@ int MediaLibrary::Control( int query, va_list args )
         case VLC_ML_STATION_UPDATE:
         case VLC_ML_STATION_DELETE:
         case VLC_ML_STATIONS_LIST:
+        case VLC_ML_GET_WORK_COMPOSER:
         case VLC_ML_RADIO_NEXT:
         case VLC_ML_RADIO_ANOTHER_VERSION:
         {
@@ -864,6 +865,20 @@ int MediaLibrary::Control( int query, va_list args )
             std::copy( pick.mediaIds.begin(), pick.mediaIds.end(), res->p_media_ids );
             *out = res;
             return VLC_SUCCESS;
+        }
+        case VLC_ML_GET_WORK_COMPOSER:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+            auto workId = va_arg( args, int64_t );
+            auto out = va_arg( args, char** );
+            auto work = m_ml->work( workId );
+            if ( work == nullptr )
+                return VLC_EGENERIC;
+            auto composer = m_ml->composer( work->composerId() );
+            if ( composer == nullptr || composer->name().empty() )
+                return VLC_EGENERIC;
+            *out = strdup( composer->name().c_str() );
+            return *out != nullptr ? VLC_SUCCESS : VLC_ENOMEM;
         }
         case VLC_ML_STATIONS_LIST:
         {
