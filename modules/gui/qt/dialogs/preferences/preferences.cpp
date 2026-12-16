@@ -332,7 +332,13 @@ void PrefsDialog::changeExpertDesc( const QModelIndex &current, const QModelInde
 /* Actual apply and save for the preferences */
 void PrefsDialog::save()
 {
-    if( simple->isChecked() && simple_tree->isVisible() )
+    /* After a reset the pages still show the old values: writing them back
+     * would undo the reset, so nothing is applied. */
+    if( p_intf->preferencesResetPending )
+    {
+        /* nothing to apply */
+    }
+    else if( simple->isChecked() && simple_tree->isVisible() )
     {
         msg_Dbg( p_intf, "Saving the simple preferences" );
         for( int i = 0 ; i< SPrefsMax; i++ ){
@@ -434,6 +440,9 @@ void PrefsDialog::reset()
 #ifdef _WIN32
         simple_panels[0]->cleanLang();
 #endif
+        /* The pages cannot show the new values until restart, so close the
+         * dialog and offer the restart now. */
+        save();
 
     }
 }
