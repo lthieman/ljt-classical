@@ -150,6 +150,7 @@ public:
     int Control( int query, va_list args );
     /* Hands the radio settings of the preferences to the library */
     void applyRadioTuning();
+    bool exportPlayHistory( const char* path );
     /* What the radio knows of the circumstances: the weather when the user
      * allows it, and where the music is played */
     medialibrary::RadioContext radioContext( int device );

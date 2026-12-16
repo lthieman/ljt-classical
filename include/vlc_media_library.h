@@ -852,6 +852,7 @@ enum vlc_ml_control
     VLC_ML_RADIO_NEXT,         /**< arg1: station id (0 for the whole library); arg2: id of the work that just played (or 0); arg3: id of the track that just played, used when it has no work (or 0); arg4: a vlc_ml_listening_device_t (int); arg5(out): vlc_ml_radio_pick_t**; fails when nothing matches */
     VLC_ML_GET_WORK_COMPOSER,  /**< arg1: work id; arg2(out): char** the composer's name (free with free()); fails when the work or its composer is unknown */
     VLC_ML_RADIO_ANOTHER_VERSION, /**< arg1: work id; arg2: id of any movement of the recording to move away from; arg3(out): vlc_ml_radio_pick_t**; fails when there is no other recording */
+    VLC_ML_EXPORT_PLAY_HISTORY, /**< arg1: const char* path of the CSV file to write (UTF-8, comma separated, one line per event, oldest first); can fail */
 };
 
 /**
@@ -1479,6 +1480,13 @@ vlc_ml_record_play_event( vlc_medialibrary_t* p_ml, int64_t i_media_id,
     assert( p_ml != NULL );
     return vlc_ml_control( p_ml, VLC_ML_RECORD_PLAY_EVENT, i_media_id, i_work_id,
                            i_station_id, (int)action, f_fraction, (int)device );
+}
+
+/** Writes the whole play history to a CSV file; returns VLC_SUCCESS on success */
+static inline int
+vlc_ml_export_play_history( vlc_medialibrary_t* p_ml, const char* psz_path )
+{
+    return vlc_ml_control( p_ml, VLC_ML_EXPORT_PLAY_HISTORY, psz_path );
 }
 
 static inline vlc_ml_play_event_list_t*

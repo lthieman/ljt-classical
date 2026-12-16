@@ -126,6 +126,20 @@ check("event remembers where it was played, and no weather without the lookup",
       ev is not None and ev[0][7] == 2 and ev[0][8] == 0, str(ev))
 check("event keeps the media title", ev is not None and ev[0][5] != "", str(ev))
 
+# --- export
+out = os.path.join(prof, "history.csv")
+check("export the history", ctl("VLC_ML_EXPORT_PLAY_HISTORY", out.encode()) == 0)
+raw = open(out, "rb").read() if os.path.exists(out) else b""
+lines = raw.decode("utf-8-sig", "replace").split("\r\n") if raw else []
+check("export: byte order mark, header and one line per event",
+      raw.startswith(b"\xef\xbb\xbf") and len(lines) == 4 and lines[0].startswith("time_utc,unix_time,")
+      and lines[3] == "", str(lines))
+check("export: the skip carries action, station, device",
+      any(",skipped,0.400," in l and ",desktop" not in l and ",web_app," in l for l in lines), str(lines))
+check("export: no leftover partial file", not os.path.exists(out + ".part"))
+check("export to an impossible place fails cleanly",
+      ctl("VLC_ML_EXPORT_PLAY_HISTORY", os.path.join(prof, "no", "such", "dir", "h.csv").encode()) != 0)
+
 check("delete station", ctl("VLC_ML_STATION_DELETE", ctypes.c_int64(sid.value)) == 0)
 ev = events("VLC_ML_PLAY_EVENTS_OF_MEDIA", mid)
 check("history survives station removal", ev is not None and len(ev) == 2 and ev[0][2] == 0, str(ev))

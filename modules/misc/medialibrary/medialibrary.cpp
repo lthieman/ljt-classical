@@ -28,6 +28,7 @@
 #include <vlc_url.h>
 #include <vlc_media_library.h>
 #include <vlc_dialog.h>
+#include <vlc_fs.h>
 #include "medialibrary.h"
 #include "RadioWeather.h"
 #include "fs/fs.h"
@@ -49,6 +50,8 @@
 #include <medialibrary/IFolder.h>
 
 #include <algorithm>
+#include <map>
+#include <ctime>
 #include <sstream>
 #include <initializer_list>
 
@@ -546,6 +549,127 @@ medialibrary::RadioContext MediaLibrary::radioContext( int device )
     return c;
 }
 
+namespace
+{
+/* One CSV field: quoted when it holds a comma, a quote or a line break */
+void csvField( std::string& line, const std::string& text )
+{
+    if ( text.find_first_of( ",\"\r\n" ) == std::string::npos )
+    {
+        line += text;
+        return;
+    }
+    line += '"';
+    for ( char c : text )
+    {
+        if ( c == '"' )
+            line += '"';
+        line += c;
+    }
+    line += '"';
+}
+
+const char* actionName( medialibrary::PlayEventAction a )
+{
+    switch ( a )
+    {
+        case medialibrary::PlayEventAction::Finished: return "finished";
+        case medialibrary::PlayEventAction::Skipped: return "skipped";
+        case medialibrary::PlayEventAction::ThumbUp: return "thumb_up";
+        case medialibrary::PlayEventAction::ThumbDown: return "thumb_down";
+        case medialibrary::PlayEventAction::AnotherVersion: return "another_version";
+        case medialibrary::PlayEventAction::Rated: return "rated";
+    }
+    return "unknown";
+}
+
+const char* const weatherNames[] = { "", "clear", "cloudy", "fog", "rain", "snow", "storm" };
+const char* const warmthNames[] = { "", "freezing", "cold", "mild", "warm", "hot" };
+const char* const deviceNames[] = { "", "desktop", "web_app" };
+const char* const weekdayNames[] = { "Sunday", "Monday", "Tuesday", "Wednesday",
+                                     "Thursday", "Friday", "Saturday" };
+
+template <size_t N>
+const char* nameOf( const char* const (&names)[N], unsigned i )
+{
+    return i < N ? names[i] : "";
+}
+}
+
+bool MediaLibrary::exportPlayHistory( const char* path )
+{
+    auto events = m_ml->allPlayEvents();
+    std::map<int64_t, std::string> stationNames;
+    for ( const auto& s : m_ml->stations() )
+        stationNames[s.id] = s.name;
+
+    /* Written beside the target and renamed, so a failure never leaves half a
+     * file where the user expected a good one. */
+    const std::string tmp = std::string{ path } + ".part";
+    FILE* f = vlc_fopen( tmp.c_str(), "wb" );
+    if ( f == nullptr )
+        return false;
+    /* The byte order mark makes spreadsheets read the accents correctly */
+    bool ok = fputs( "\xEF\xBB\xBF", f ) >= 0;
+    ok = ok && fputs( "time_utc,unix_time,local_hour,weekday,month,action,"
+                      "fraction_heard,station,work_title,recording_title,"
+                      "weather,temperature,device,event_id,station_id,"
+                      "work_id,media_id\r\n", f ) >= 0;
+    for ( const auto& e : events )
+    {
+        if ( !ok )
+            break;
+        std::string line;
+        char buf[64];
+        time_t t = static_cast<time_t>( e.timestamp );
+        struct tm tm;
+        if ( gmtime_r( &t, &tm ) != nullptr )
+            strftime( buf, sizeof buf, "%Y-%m-%dT%H:%M:%SZ", &tm );
+        else
+            buf[0] = 0;
+        line += buf;
+        line += ',' + std::to_string( e.timestamp );
+        line += ',' + std::to_string( e.localHour );
+        line += ',';
+        line += e.weekday < 7 ? weekdayNames[e.weekday] : "";
+        line += ',' + std::to_string( e.month );
+        line += ',';
+        line += actionName( e.action );
+        /* Locale independent, three decimals */
+        int milli = static_cast<int>( e.fraction * 1000.f + 0.5f );
+        line += ',' + std::to_string( milli / 1000 ) + '.' +
+                std::to_string( milli / 100 % 10 ) +
+                std::to_string( milli / 10 % 10 ) + std::to_string( milli % 10 );
+        line += ',';
+        auto st = stationNames.find( e.stationId );
+        if ( st != stationNames.end() )
+            csvField( line, st->second );
+        line += ',';
+        csvField( line, e.workTitle );
+        line += ',';
+        csvField( line, e.mediaTitle );
+        line += ',';
+        line += nameOf( weatherNames, e.weather );
+        line += ',';
+        line += nameOf( warmthNames, e.warmth );
+        line += ',';
+        line += nameOf( deviceNames, e.device );
+        line += ',' + std::to_string( e.id );
+        line += ',' + std::to_string( e.stationId );
+        line += ',' + std::to_string( e.workId );
+        line += ',' + std::to_string( e.mediaId );
+        line += "\r\n";
+        ok = fwrite( line.data(), 1, line.size(), f ) == line.size();
+    }
+    ok = ( fclose( f ) == 0 ) && ok;
+    if ( !ok || vlc_rename( tmp.c_str(), path ) != 0 )
+    {
+        vlc_unlink( tmp.c_str() );
+        return false;
+    }
+    return true;
+}
+
 int MediaLibrary::Control( int query, va_list args )
 {
     /*
@@ -584,6 +708,7 @@ int MediaLibrary::Control( int query, va_list args )
         case VLC_ML_STATION_UPDATE:
         case VLC_ML_STATION_DELETE:
         case VLC_ML_STATIONS_LIST:
+        case VLC_ML_EXPORT_PLAY_HISTORY:
         case VLC_ML_GET_WORK_COMPOSER:
         case VLC_ML_RADIO_NEXT:
         case VLC_ML_RADIO_ANOTHER_VERSION:
@@ -926,6 +1051,15 @@ int MediaLibrary::Control( int query, va_list args )
                 return VLC_EGENERIC;
             *out = strdup( composer->name().c_str() );
             return *out != nullptr ? VLC_SUCCESS : VLC_ENOMEM;
+        }
+        case VLC_ML_EXPORT_PLAY_HISTORY:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+
+            auto path = va_arg( args, const char* );
+            if ( path == nullptr || *path == 0 )
+                return VLC_EINVAL;
+            return exportPlayHistory( path ) ? VLC_SUCCESS : VLC_EGENERIC;
         }
         case VLC_ML_STATIONS_LIST:
         {

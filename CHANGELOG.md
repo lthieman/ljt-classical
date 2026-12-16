@@ -22,6 +22,20 @@ New: the radio learns from the circumstances
 - Fixed: the radio could play the track that had just played again when everything else had been
   played recently.
 
+New: export the listening history
+- Preferences > Radio > History > "Export the history...": saves every play, skip, thumb and
+  rating, with the time, station, titles and circumstances, as a CSV spreadsheet file (opens in
+  any spreadsheet program). The history is stored in the media library database, never in your
+  music files, so this gives you a copy that is independent of it.
+
+Fixed
+- Preferences: the "Reset Preferences" button at the bottom of the window left the old values on
+  the pages, and Save then wrote them back, undoing the reset. It now closes the dialog and offers
+  the restart.
+
+Changed
+- The Radio preferences page has its own icon.
+
 ## 0.1.18 - 2026-12-15
 
 New: radio mode

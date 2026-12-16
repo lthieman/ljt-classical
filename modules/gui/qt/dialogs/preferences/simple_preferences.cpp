@@ -60,6 +60,8 @@
 #include <QHBoxLayout>
 #include <QDialog>
 #include <QFileDialog>
+#include <QMessageBox>
+#include <QDateTime>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <QRegularExpression>
@@ -1179,6 +1181,28 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                 if( module_config_t* c = config_FindConfig( r.option ) )
                     r.spin->setValue( config_GetFloat( c->psz_name ) );
 
+            connect( ui.exportButton, &QPushButton::clicked, this, [this]() {
+                vlc_medialibrary_t* ml = vlc_ml_instance_get( p_intf );
+                if( ml == nullptr )
+                {
+                    QMessageBox::warning( this, qtr( "Export the history" ),
+                        qtr( "The media library is not running, so there is no history to export." ) );
+                    return;
+                }
+                const QString suggested = QDir::homePath() + "/radio-history-" +
+                    QDate::currentDate().toString( Qt::ISODate ) + ".csv";
+                const QString path = QFileDialog::getSaveFileName( this,
+                    qtr( "Export the history" ), suggested,
+                    qtr( "Spreadsheet file (*.csv);;All files (*)" ) );
+                if( path.isEmpty() )
+                    return;
+                if( vlc_ml_export_play_history( ml, path.toUtf8().constData() ) == VLC_SUCCESS )
+                    QMessageBox::information( this, qtr( "Export the history" ),
+                        qtr( "The history was saved to %1." ).arg( path ) );
+                else
+                    QMessageBox::warning( this, qtr( "Export the history" ),
+                        qtr( "The history could not be saved to %1." ).arg( path ) );
+            } );
             connect( ui.defaultsButton, &QPushButton::clicked, this, [ints, floats, bools]() {
                 for( const auto& r : bools )
                     if( module_config_t* c = config_FindConfig( r.option ) )

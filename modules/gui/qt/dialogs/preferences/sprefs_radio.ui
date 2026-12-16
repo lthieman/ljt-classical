@@ -55,6 +55,10 @@
      <item row="3" column="0"><widget class="QLabel" name="longitudeLabel"><property name="text"><string>Longitude (east is positive):</string></property></widget></item>
      <item row="3" column="1"><widget class="QDoubleSpinBox" name="longitudeSpin"><property name="decimals"><number>1</number></property><property name="singleStep"><double>0.1</double></property></widget></item>
     </layout></widget></item>
+   <item><widget class="QGroupBox" name="group6"><property name="title"><string>History</string></property><layout class="QVBoxLayout" name="grid6">
+     <item><widget class="QLabel" name="exportNoteLabel"><property name="text"><string>Your listening history (what played, when, what you did with it, and the circumstances) is kept inside the media library database, not in your music files. Export it to a spreadsheet file (CSV) to keep a copy or use it elsewhere.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+     <item><widget class="QPushButton" name="exportButton"><property name="text"><string>Export the history...</string></property></widget></item>
+    </layout></widget></item>
    <item><widget class="QPushButton" name="defaultsButton"><property name="text"><string>Restore the defaults</string></property></widget></item>
    <item><spacer name="verticalSpacer"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property></spacer></item>
   </layout>
