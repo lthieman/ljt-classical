@@ -140,6 +140,33 @@ check("export: no leftover partial file", not os.path.exists(out + ".part"))
 check("export to an impossible place fails cleanly",
       ctl("VLC_ML_EXPORT_PLAY_HISTORY", os.path.join(prof, "no", "such", "dir", "h.csv").encode()) != 0)
 
+# --- import: the same file again adds nothing; a changed one adds the new line
+class ImportResult(ctypes.Structure):
+    _fields_ = [("added", ctypes.c_uint), ("dups", ctypes.c_uint),
+                ("rejected", ctypes.c_uint), ("linked", ctypes.c_uint)]
+res = ImportResult()
+check("import the same file: nothing new",
+      ctl("VLC_ML_IMPORT_PLAY_HISTORY", out.encode(), ctypes.byref(res)) == 0
+      and (res.added, res.dups, res.rejected) == (0, 2, 0), str((res.added, res.dups, res.rejected)))
+extra = os.path.join(prof, "more.csv")
+with open(extra, "wb") as fh:
+    fh.write(b"\xef\xbb\xbfunix_time,action,fraction_heard,work_title,composer,device\r\n"
+             b"1700000000,finished,1.000,\"Sonata, \"\"Moonlight\"\"\",Beethoven,desktop\r\n"
+             b"1700000100,bogus,1.000,x,y,desktop\r\n"
+             b"notatime,finished,1.000,x,y,desktop\r\n")
+check("import a file with a new line, a bad action and a bad time",
+      ctl("VLC_ML_IMPORT_PLAY_HISTORY", extra.encode(), ctypes.byref(res)) == 0
+      and (res.added, res.dups, res.rejected) == (1, 0, 2), str((res.added, res.dups, res.rejected)))
+check("import: not a history file refused",
+      ctl("VLC_ML_IMPORT_PLAY_HISTORY", os.path.join(prof, "nothing.csv").encode(), ctypes.byref(res)) != 0)
+open(os.path.join(prof, "junk.csv"), "w").write("hello\nworld\n")
+check("import: a file without the history columns refused",
+      ctl("VLC_ML_IMPORT_PLAY_HISTORY", os.path.join(prof, "junk.csv").encode(), ctypes.byref(res)) != 0)
+out2 = os.path.join(prof, "history2.csv")
+ctl("VLC_ML_EXPORT_PLAY_HISTORY", out2.encode())
+check("the imported title with a comma and quotes survives an export",
+      'Sonata, ""Moonlight""' in open(out2, encoding="utf-8-sig").read())
+
 check("delete station", ctl("VLC_ML_STATION_DELETE", ctypes.c_int64(sid.value)) == 0)
 ev = events("VLC_ML_PLAY_EVENTS_OF_MEDIA", mid)
 check("history survives station removal", ev is not None and len(ev) == 2 and ev[0][2] == 0, str(ev))

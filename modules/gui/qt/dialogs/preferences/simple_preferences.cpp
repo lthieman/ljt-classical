@@ -1203,6 +1203,33 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                     QMessageBox::warning( this, qtr( "Export the history" ),
                         qtr( "The history could not be saved to %1." ).arg( path ) );
             } );
+            connect( ui.importButton, &QPushButton::clicked, this, [this]() {
+                vlc_medialibrary_t* ml = vlc_ml_instance_get( p_intf );
+                if( ml == nullptr )
+                {
+                    QMessageBox::warning( this, qtr( "Import a history" ),
+                        qtr( "The media library is not running, so a history cannot be imported." ) );
+                    return;
+                }
+                const QString path = QFileDialog::getOpenFileName( this,
+                    qtr( "Import a history" ), QDir::homePath(),
+                    qtr( "Spreadsheet file (*.csv);;All files (*)" ) );
+                if( path.isEmpty() )
+                    return;
+                vlc_ml_import_result_t res = {};
+                if( vlc_ml_import_play_history( ml, path.toUtf8().constData(), &res ) != VLC_SUCCESS )
+                {
+                    QMessageBox::warning( this, qtr( "Import a history" ),
+                        qtr( "%1 is not a history file that can be read." ).arg( path ) );
+                    return;
+                }
+                QString text = qtr( "%1 events were added (%2 of them matched to pieces in this library), "
+                                    "%3 were already in the history." )
+                    .arg( res.i_added ).arg( res.i_linked ).arg( res.i_duplicates );
+                if( res.i_rejected > 0 )
+                    text += "\n" + qtr( "%1 lines could not be used." ).arg( res.i_rejected );
+                QMessageBox::information( this, qtr( "Import a history" ), text );
+            } );
             connect( ui.defaultsButton, &QPushButton::clicked, this, [ints, floats, bools]() {
                 for( const auto& r : bools )
                     if( module_config_t* c = config_FindConfig( r.option ) )

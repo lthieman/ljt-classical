@@ -134,6 +134,8 @@ libmedialibrary_plugin_la_SOURCES = \
 	misc/medialibrary/Thumbnailer.cpp \
 	misc/medialibrary/RadioWeather.cpp \
 	misc/medialibrary/RadioWeather.h \
+	misc/medialibrary/HistoryCsv.cpp \
+	misc/medialibrary/HistoryCsv.h \
 	misc/medialibrary/medialibrary.h \
 	misc/medialibrary/LazyPreparser.h \
 	misc/medialibrary/fs/device.h \

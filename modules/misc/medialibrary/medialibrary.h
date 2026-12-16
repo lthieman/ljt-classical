@@ -151,6 +151,7 @@ public:
     /* Hands the radio settings of the preferences to the library */
     void applyRadioTuning();
     bool exportPlayHistory( const char* path );
+    bool importPlayHistory( const char* path, vlc_ml_import_result_t& out );
     /* What the radio knows of the circumstances: the weather when the user
      * allows it, and where the music is played */
     medialibrary::RadioContext radioContext( int device );

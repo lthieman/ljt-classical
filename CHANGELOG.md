@@ -27,6 +27,11 @@ New: export the listening history
   rating, with the time, station, titles and circumstances, as a CSV spreadsheet file (opens in
   any spreadsheet program). The history is stored in the media library database, never in your
   music files, so this gives you a copy that is independent of it.
+- "Import a history..." reads such a file back, for example after rebuilding the library or on
+  another computer. Events already in the history are skipped, so importing a file twice changes
+  nothing. Recordings, works and stations are found again by their names (works also by composer),
+  and only when exactly one matches; otherwise the event is still kept, with its titles, but
+  without a link, so it does not yet influence the radio.
 
 Fixed
 - Preferences: the "Reset Preferences" button at the bottom of the window left the old values on

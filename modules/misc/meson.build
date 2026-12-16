@@ -60,6 +60,8 @@ if medialibrary_dep.found()
             'medialibrary/Thumbnailer.cpp',
             'medialibrary/RadioWeather.cpp',
             'medialibrary/RadioWeather.h',
+            'medialibrary/HistoryCsv.cpp',
+            'medialibrary/HistoryCsv.h',
             'medialibrary/medialibrary.h',
             'medialibrary/fs/device.h',
             'medialibrary/fs/device.cpp',

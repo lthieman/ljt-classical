@@ -31,6 +31,7 @@
 #include <vlc_fs.h>
 #include "medialibrary.h"
 #include "RadioWeather.h"
+#include "HistoryCsv.h"
 #include "fs/fs.h"
 #include "fs/devicelister.h"
 
@@ -596,6 +597,44 @@ const char* nameOf( const char* const (&names)[N], unsigned i )
 }
 }
 
+bool MediaLibrary::importPlayHistory( const char* path, vlc_ml_import_result_t& out )
+{
+    FILE* f = vlc_fopen( path, "rb" );
+    if ( f == nullptr )
+        return false;
+    /* A history is a few megabytes at most: refuse anything absurd rather
+     * than read it all into memory */
+    const size_t maxSize = 256u * 1024 * 1024;
+    std::string text;
+    char chunk[65536];
+    size_t n;
+    bool tooBig = false;
+    while ( ( n = fread( chunk, 1, sizeof chunk, f ) ) > 0 )
+    {
+        text.append( chunk, n );
+        if ( text.size() > maxSize )
+        {
+            tooBig = true;
+            break;
+        }
+    }
+    const bool readError = ferror( f ) != 0;
+    fclose( f );
+    if ( tooBig || readError )
+        return false;
+
+    std::vector<medialibrary::PlayEventImport> events;
+    unsigned skipped = 0;
+    if ( !parseHistoryCsv( text, events, skipped ) )
+        return false;
+    auto res = m_ml->importPlayEvents( events );
+    out.i_added = res.added;
+    out.i_duplicates = res.duplicates;
+    out.i_rejected = res.rejected + skipped;
+    out.i_linked = res.linked;
+    return true;
+}
+
 bool MediaLibrary::exportPlayHistory( const char* path )
 {
     auto events = m_ml->allPlayEvents();
@@ -612,7 +651,7 @@ bool MediaLibrary::exportPlayHistory( const char* path )
     /* The byte order mark makes spreadsheets read the accents correctly */
     bool ok = fputs( "\xEF\xBB\xBF", f ) >= 0;
     ok = ok && fputs( "time_utc,unix_time,local_hour,weekday,month,action,"
-                      "fraction_heard,station,work_title,recording_title,"
+                      "fraction_heard,station,composer,work_title,recording_title,"
                       "weather,temperature,device,event_id,station_id,"
                       "work_id,media_id\r\n", f ) >= 0;
     for ( const auto& e : events )
@@ -644,6 +683,8 @@ bool MediaLibrary::exportPlayHistory( const char* path )
         auto st = stationNames.find( e.stationId );
         if ( st != stationNames.end() )
             csvField( line, st->second );
+        line += ',';
+        csvField( line, e.composer );
         line += ',';
         csvField( line, e.workTitle );
         line += ',';
@@ -709,6 +750,7 @@ int MediaLibrary::Control( int query, va_list args )
         case VLC_ML_STATION_DELETE:
         case VLC_ML_STATIONS_LIST:
         case VLC_ML_EXPORT_PLAY_HISTORY:
+        case VLC_ML_IMPORT_PLAY_HISTORY:
         case VLC_ML_GET_WORK_COMPOSER:
         case VLC_ML_RADIO_NEXT:
         case VLC_ML_RADIO_ANOTHER_VERSION:
@@ -1060,6 +1102,16 @@ int MediaLibrary::Control( int query, va_list args )
             if ( path == nullptr || *path == 0 )
                 return VLC_EINVAL;
             return exportPlayHistory( path ) ? VLC_SUCCESS : VLC_EGENERIC;
+        }
+        case VLC_ML_IMPORT_PLAY_HISTORY:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+
+            auto path = va_arg( args, const char* );
+            auto out = va_arg( args, vlc_ml_import_result_t* );
+            if ( path == nullptr || *path == 0 || out == nullptr )
+                return VLC_EINVAL;
+            return importPlayHistory( path, *out ) ? VLC_SUCCESS : VLC_EGENERIC;
         }
         case VLC_ML_STATIONS_LIST:
         {

@@ -853,6 +853,7 @@ enum vlc_ml_control
     VLC_ML_GET_WORK_COMPOSER,  /**< arg1: work id; arg2(out): char** the composer's name (free with free()); fails when the work or its composer is unknown */
     VLC_ML_RADIO_ANOTHER_VERSION, /**< arg1: work id; arg2: id of any movement of the recording to move away from; arg3(out): vlc_ml_radio_pick_t**; fails when there is no other recording */
     VLC_ML_EXPORT_PLAY_HISTORY, /**< arg1: const char* path of the CSV file to write (UTF-8, comma separated, one line per event, oldest first); can fail */
+    VLC_ML_IMPORT_PLAY_HISTORY, /**< arg1: const char* path of a file written by the export; arg2(out): vlc_ml_import_result_t*; events already in the history are skipped; can fail */
 };
 
 /**
@@ -1480,6 +1481,22 @@ vlc_ml_record_play_event( vlc_medialibrary_t* p_ml, int64_t i_media_id,
     assert( p_ml != NULL );
     return vlc_ml_control( p_ml, VLC_ML_RECORD_PLAY_EVENT, i_media_id, i_work_id,
                            i_station_id, (int)action, f_fraction, (int)device );
+}
+
+typedef struct vlc_ml_import_result_t
+{
+    unsigned i_added;      /**< new events added to the history */
+    unsigned i_duplicates; /**< events that were already there */
+    unsigned i_rejected;   /**< lines that were unusable */
+    unsigned i_linked;     /**< of the added ones, how many were matched to this library */
+} vlc_ml_import_result_t;
+
+/** Reads a file written by the export and adds what is new; returns VLC_SUCCESS on success */
+static inline int
+vlc_ml_import_play_history( vlc_medialibrary_t* p_ml, const char* psz_path,
+                            vlc_ml_import_result_t* p_result )
+{
+    return vlc_ml_control( p_ml, VLC_ML_IMPORT_PLAY_HISTORY, psz_path, p_result );
 }
 
 /** Writes the whole play history to a CSV file; returns VLC_SUCCESS on success */
