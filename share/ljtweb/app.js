@@ -341,8 +341,9 @@ function load(i, autoplay, seekTo = 0) {
   if (i < 0 || i >= player.queue.length) return;
   player.index = i;
   const a = active();
-  spare().removeAttribute('src');
+  aheadReset();
   a.src = trackUrl(current());
+  releaseBlob();
   player.pendingSeek = seekTo;
   if (autoplay) a.play().catch(e => playFailed(e));
   render();
@@ -358,12 +359,53 @@ function nextIndex() {
   if (player.index + 1 < player.queue.length) return player.index + 1;
   return player.repeat === 'all' && player.queue.length ? 0 : -1;
 }
+/* The next track is downloaded whole into memory while the current one plays, so that
+ * a weak connection cannot make the change between tracks stumble (a browser only
+ * buffers a few seconds ahead, and does not let the page choose how much). It starts
+ * once the current track is buffered to its end, or half played, so the two downloads
+ * do not compete. If the download fails the track is streamed as usual. */
+let ahead = { id: null, track: null, started: false, ready: false, blob: null, ctrl: null };
+let blobInUse = null;                 // object URL of the track now playing, if it came from memory
+function releaseBlob() { if (blobInUse) { URL.revokeObjectURL(blobInUse); blobInUse = null; } }
+function aheadReset() {
+  if (ahead.ctrl) ahead.ctrl.abort();
+  if (ahead.blob) URL.revokeObjectURL(ahead.blob);
+  ahead = { id: null, track: null, started: false, ready: false, blob: null, ctrl: null };
+  spare().removeAttribute('src');
+}
+function maybePrefetch() {
+  if (ahead.id == null || ahead.started) return;
+  const a = active(), d = a.duration, b = a.buffered;
+  if (!(d > 0)) return;
+  const buffered = b.length > 0 && b.end(b.length - 1) >= d - 2;
+  if (!buffered && a.currentTime < d / 2) return;
+  ahead.started = true;
+  const id = ahead.id, t = ahead.track, ctrl = new AbortController();
+  ahead.ctrl = ctrl;
+  fetch(trackUrl(t), { credentials: 'same-origin', signal: ctrl.signal })
+    .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
+    .then(blob => {
+      if (ahead.id !== id) return;
+      ahead.blob = URL.createObjectURL(blob);
+      ahead.ready = true;
+      spare().src = ahead.blob; spare().load();
+    })
+    .catch(e => {
+      if (e && e.name === 'AbortError') return;
+      if (ahead.id !== id) return;
+      ahead.ready = true;
+      spare().src = trackUrl(t); spare().load();
+    });
+}
 function preloadNext() {
   const n = nextIndex();
-  const s = spare();
-  if (n < 0 || n === player.index) { s.removeAttribute('src'); return; }
-  const url = trackUrl(player.queue[n]);
-  if (!s.src.endsWith(url)) { s.src = url; s.load(); }
+  if (n < 0 || n === player.index) { aheadReset(); return; }
+  const t = player.queue[n];
+  if (ahead.id !== t.id) {
+    aheadReset();
+    ahead.id = t.id; ahead.track = t;
+  }
+  maybePrefetch();
 }
 function next(auto) {
   if (radio.on && current() && current().rp != null) {
@@ -383,10 +425,13 @@ function next(auto) {
     render();
     return;
   }
-  const s = spare();
-  if (auto && n !== player.index && s.src.endsWith(trackUrl(player.queue[n]))) {
+  if (auto && n !== player.index && ahead.ready && ahead.id === player.queue[n].id) {
     /* the next track is already buffered: swap, for a short gap */
     active().pause();
+    active().removeAttribute('src');
+    releaseBlob();
+    blobInUse = ahead.blob;
+    ahead = { id: null, track: null, started: false, ready: false, blob: null, ctrl: null };
     player.cur = 1 - player.cur;
     player.index = n;
     player.pendingSeek = 0;
@@ -421,6 +466,7 @@ function removeAt(i) {
 function clearQueue() {
   radio.on = false;
   player.els.forEach(a => { a.pause(); a.removeAttribute('src'); });
+  aheadReset(); releaseBlob();
   player.queue = []; player.index = -1;
   render(); save();
 }
@@ -430,7 +476,8 @@ player.els.forEach((a, n) => {
   a.addEventListener('ended', () => { if (mine()) next(true); });
   a.addEventListener('playing', () => { if (mine()) { player.failures = 0; preloadNext(); render(); } });
   a.addEventListener('pause', () => { if (mine()) render(); });
-  a.addEventListener('timeupdate', () => { if (mine()) tick(); });
+  a.addEventListener('timeupdate', () => { if (mine()) { tick(); maybePrefetch(); } });
+  a.addEventListener('progress', () => { if (mine()) maybePrefetch(); });
   a.addEventListener('durationchange', () => { if (mine()) tick(); });
   a.addEventListener('loadedmetadata', () => {
     if (mine() && player.pendingSeek) { a.currentTime = player.pendingSeek; player.pendingSeek = 0; }
