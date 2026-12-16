@@ -79,10 +79,10 @@
       <item row="4" column="0" colspan="3">
        <widget class="QCheckBox" name="playlistsCheckBox">
         <property name="text">
-         <string>Let the web app create playlists and add tracks to them</string>
+         <string>Let the web app change playlists and radio stations</string>
         </property>
         <property name="toolTip">
-         <string>Off: the web app can only browse and play. On: anyone with the password can add to your playlists.</string>
+         <string>Off: the web app can only browse and play. On: anyone with the password can create playlists, add tracks to them, and add or remove radio stations.</string>
         </property>
        </widget>
       </item>
