@@ -38,7 +38,8 @@ audio or video file, but the library and interface are reorganised around classi
   uses the internet is the optional weather lookup, which is **off by default**: when you switch
   it on in Preferences > Radio, it sends open-meteo.com the position you entered, rounded to
   about 11 km, and nothing else. The listening history can be exported to and imported from a CSV
-  file ([format](doc/radio-history-format.md)).
+  file ([format](doc/radio-history-format.md)). "Why this piece?" explains why the piece that is
+  playing is played as often as it is, and lets you set its rating by hand.
 - **Its own identity:** name, icons and artwork are LJT-Classical's, and it uses its own
   settings, library and cache folders (`~/.config/ljt-classical`,
   `~/.local/share/ljt-classical`, `~/.cache/ljt-classical`) and its own program and desktop

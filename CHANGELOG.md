@@ -4,6 +4,15 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 <https://github.com/lthieman/ljt-classical/releases>. (The changelog of upstream VLC is in
 [NEWS](NEWS).)
 
+## Unreleased
+
+New: "Why this piece?"
+- A button in the Radio tab (desktop) and next to the radio controls (web app) tells why the piece
+  that is playing is played as often as it is: the recording's score, what each circumstance
+  (time of day, weekday or weekend, season, weather, device) contributes and the evidence for it,
+  how much more or less likely it is than an average piece, and its history. The rating of the
+  recording can be set by hand from the same window.
+
 ## 0.1.19 - 2026-12-16
 
 New: the radio learns from the circumstances

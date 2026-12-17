@@ -40,6 +40,7 @@ jobs:
           "$GITHUB_WORKSPACE"/work/out/*.AppImage --appimage-extract >/dev/null
           python3 -I "$GITHUB_WORKSPACE/vlc/extras/package/appimage/test-ljtweb.py" "$RUNNER_TEMP/ai/squashfs-root"
           python3 -I "$GITHUB_WORKSPACE/vlc/extras/package/appimage/test-radio.py" "$RUNNER_TEMP/ai/squashfs-root" "$GITHUB_WORKSPACE/vlc/include/vlc_media_library.h"
+          python3 -I "$GITHUB_WORKSPACE/vlc/extras/package/appimage/test-ljtweb-radio.py" "$RUNNER_TEMP/ai/squashfs-root" "$GITHUB_WORKSPACE/vlc/include/vlc_media_library.h"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: LJT-Classical-x86_64.AppImage
