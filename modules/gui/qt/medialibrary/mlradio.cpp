@@ -656,13 +656,13 @@ QString whyHtml(const Why& w)
     h += "<p><b>" + RadioSession::tr("The score") + "</b><br>";
     h += RadioSession::tr("This recording stands at %1 of 5 stars.").arg(w.stars, 0, 'f', 1) + " ";
     if (w.ratedStars > 0)
-        h += RadioSession::tr("You rated it %n star(s) by hand; what you do with it moves the score from there.", "", w.ratedStars);
+        h += RadioSession::tr("You rated it %1 out of 5 stars by hand; what you do with it moves the score from there.").arg(w.ratedStars);
     else if (w.neverPlayed)
         h += RadioSession::tr("It has not been played yet, so it gets a boost to be tried.");
     else
         h += RadioSession::tr("It moves up when you finish or like it and down when you skip it or say it is not for you.");
     if (w.recordings > 1)
-        h += " " + RadioSession::tr("The work has %n recording(s); the radio counts the average of their scores.", "", w.recordings);
+        h += " " + RadioSession::tr("The work has %1 recordings; the radio counts the average of their scores.").arg(w.recordings);
     h += "<br>" + RadioSession::tr("On the score alone, the piece is worth %1 as much as an average piece of the library.")
             .arg(times(w.scoreWeight / std::max(w.averageWeight, 1e-9))) + "</p>";
 
@@ -712,7 +712,7 @@ QString whyHtml(const Why& w)
                 || e.action == VLC_ML_PLAY_EVENT_THUMB_UP)
                 h += " (" + RadioSession::tr("%1% heard").arg(int(e.fraction * 100 + 0.5)) + ")";
             else if (e.action == VLC_ML_PLAY_EVENT_RATED)
-                h += " (" + RadioSession::tr("%n star(s)", "", int(e.fraction * 5 + 0.5)) + ")";
+                h += " (" + RadioSession::tr("%1 out of 5 stars").arg(int(e.fraction * 5 + 0.5)) + ")";
             h += "<br>";
         }
     }
