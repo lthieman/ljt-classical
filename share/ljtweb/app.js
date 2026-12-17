@@ -27,6 +27,7 @@ const ICONS = {
   up: '<path d="M1 21h4V9H1zm22-11a2 2 0 0 0-2-2h-6.3l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.2 1 7.6 7.6C7.2 8 7 8.5 7 9v10a2 2 0 0 0 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73z"/>',
   down2: '<path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2a2 2 0 0 0 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5a2 2 0 0 0-2-2zm4 0v12h4V3z"/>',
   swap: '<path d="M6.99 11 3 15l3.99 4v-3H14v-2H6.99zM21 9l-3.99-4v3H10v2h7.01v3z"/>',
+  info: '<path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>',
 };
 function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -290,6 +291,107 @@ async function radioAnother() {
     load(first, true);
     toast('Another recording');
   } catch (e) { toast(e.message.startsWith('Nothing') ? 'No other recording of this one.' : e.message); }
+}
+
+/* "Why this piece?": what the server knows about the piece that is playing */
+const WHY_TIME = ['', 'at night', 'in the morning', 'in the afternoon', 'in the evening'];
+const WHY_SEASON = ['', 'in winter', 'in spring', 'in summer', 'in autumn'];
+const WHY_WEATHER = ['', 'when it is clear', 'when it is cloudy', 'when it is foggy', 'when it rains', 'when it snows', 'in a storm'];
+const WHY_WARMTH = ['', 'when it is freezing', 'when it is cold', 'when it is mild', 'when it is warm', 'when it is hot'];
+function whyCircumstance(f) {
+  switch (f.kind) {
+    case 0: return WHY_TIME[f.value] || '';
+    case 1: return f.value === 2 ? 'at the weekend' : 'on a weekday';
+    case 2: return WHY_SEASON[f.value] || '';
+    case 3: return WHY_WEATHER[f.value] || '';
+    case 4: return WHY_WARMTH[f.value] || '';
+    default: return f.value === 2 ? 'on the phone or in the browser' : 'on the computer';
+  }
+}
+const WHY_ACTIONS = { 1: 'played to the end', 2: 'skipped', 3: 'liked', 4: 'not for me', 5: 'another recording asked for', 6: 'rated by hand' };
+const times = m => '\u00D7' + (m / 1000).toFixed(2);
+const whenText = sec => new Date(sec * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+
+function whyView(d, media) {
+  if (!d.found) return [h('p', {}, 'The library knows nothing about this piece yet.')];
+  const out = [];
+  out.push(h('p', {}, h('b', {}, d.title)));
+  const who = [d.composer, d.genre].filter(Boolean).join(' \u00B7 ');
+  if (who) out.push(h('p', { class: 'who' }, who));
+
+  out.push(h('h3', {}, 'The score'));
+  const stars = (d.stars / 1000).toFixed(1);
+  let why = `This recording stands at ${stars} of 5 stars. `;
+  if (d.rated > 0) why += `You rated it ${d.rated} star${d.rated === 1 ? '' : 's'} by hand; what you do with it moves the score from there.`;
+  else if (d.never) why += 'It has not been played yet, so it gets a boost to be tried.';
+  else why += 'It moves up when you finish or like it and down when you skip it or say it is not for you.';
+  if (d.recordings > 1) why += ` The work has ${d.recordings} recordings; the radio counts the average of their scores.`;
+  out.push(h('p', {}, why));
+  const avg = Math.max(d.averageWeight, 1);
+  out.push(h('p', {}, `On the score alone, the piece is worth ${times(d.scoreWeight * 1000 / avg)} as much as an average piece of the library.`));
+
+  out.push(h('h3', {}, 'The circumstances now'));
+  if (!d.factors.length) {
+    out.push(h('p', {}, 'They make no difference yet: there is not enough history about this composer or genre, or the circumstances are switched off in Preferences > Radio.'));
+  } else {
+    const ul = h('ul', {});
+    for (const f of d.factors) {
+      const name = whyCircumstance(f);
+      const ev = [];
+      if (f.composerPlays) ev.push(`${f.composerEnjoyed} of ${f.composerPlays} plays of this composer's pieces were enjoyed`);
+      if (f.genrePlays) ev.push(`${f.genreEnjoyed} of ${f.genrePlays} plays in this genre were enjoyed`);
+      ul.append(h('li', {}, name.charAt(0).toUpperCase() + name.slice(1) + ': ', h('b', {}, times(f.multiplier)),
+        ev.length ? h('div', { class: 'sub' }, ev.join('; ')) : null));
+    }
+    out.push(ul);
+    out.push(h('p', {}, 'Together (never more than double or half): ', h('b', {}, times(d.context))));
+  }
+
+  out.push(h('h3', {}, 'So'));
+  out.push(h('p', {}, 'Right now this piece is about ', h('b', {}, times(d.scoreWeight * d.context / avg)),
+    ' as likely to be chosen as an average piece.'));
+
+  out.push(h('h3', {}, 'History'));
+  let hist = `Played to the end ${d.finished}, skipped ${d.skipped}, liked ${d.up}, not for me ${d.down}.`;
+  if (d.last > 0) hist += ` Last played ${whenText(d.last)}.`;
+  out.push(h('p', {}, hist));
+  if (d.recent.length) {
+    const ul = h('ul', {});
+    for (const e of d.recent) {
+      let line = `${whenText(e.time)}: ${WHY_ACTIONS[e.action] || ''}`;
+      if (e.action === 2 || e.action === 3 || e.action === 4) line += ` (${Math.round(e.fraction / 10)}% heard)`;
+      else if (e.action === 6) line += ` (${Math.round(e.fraction * 5 / 1000)} stars)`;
+      ul.append(h('li', {}, line));
+    }
+    out.push(ul);
+  }
+
+  const sel = h('select', { 'aria-label': 'Your rating of this recording' },
+    h('option', { value: '0' }, 'None (let the radio decide)'),
+    ...[1, 2, 3, 4, 5].map(n => h('option', { value: String(n) }, `${n} star${n === 1 ? '' : 's'}`)));
+  sel.value = String(d.rated);
+  out.push(h('div', { class: 'rate' }, h('span', {}, 'Your rating:'), sel,
+    h('button', { class: 'text', onclick: async () => {
+      try {
+        const r = await fetch(`api/radio/rate?media=${media}&stars=${sel.value}`,
+          { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'ljt' } });
+        if (!r.ok) throw new Error();
+        toast('Rating saved');
+        radioWhy();
+      } catch (e) { toast('The rating could not be saved.'); }
+    } }, 'Save')));
+  return out;
+}
+async function radioWhy() {
+  const t = current(), pc = radioPiece(t);
+  if (!pc || !radio.on) return;
+  $('why-sheet').hidden = false;
+  const body = $('why-body');
+  if (!body.firstChild) body.replaceChildren(h('p', {}, 'Looking it up...'));
+  try {
+    const d = await fetchJson(`api/radio/why?work=${pc.work}&media=${t.id}`);
+    body.replaceChildren(...whyView(d, t.id));
+  } catch (e) { body.replaceChildren(h('p', {}, e.message)); }
 }
 
 /* ---------------------------------------------------------------- player */
@@ -751,7 +853,7 @@ function renderQueue() {
 }
 
 /* the sheets */
-const sheets = ['player', 'queue'];
+const sheets = ['player', 'queue', 'why-sheet'];
 function openSheet(id) { sheets.forEach(s => { $(s).hidden = s !== id; }); renderQueue(); }
 function closeSheets() { sheets.forEach(s => { $(s).hidden = true; }); }
 
@@ -1196,6 +1298,10 @@ function init() {
   $('thumb-up').addEventListener('click', () => radioThumb(true));
   $('thumb-down').addEventListener('click', () => radioThumb(false));
   $('another').addEventListener('click', radioAnother);
+  setIcon($('why'), 'info');
+  $('why').addEventListener('click', radioWhy);
+  setIcon($('why-close'), 'down');
+  $('why-close').addEventListener('click', () => { $('why-sheet').hidden = true; $('why-body').replaceChildren(); });
 
   $('tabs').replaceChildren(...KINDS.map(([k, label]) => h('button', {
     role: 'tab', 'data-kind': k, onclick: () => { location.hash = `#/${k}`; },

@@ -30,9 +30,9 @@
  *   GET /api/{composers,conductors,ensembles,works}/<id>/tracks
  *   POST /api/playlists/new?name=<name>
  *   POST /api/playlists/<id>/append?tracks=<id>,<id>,...   (at most 500)
- *   GET /api/radio/stations | next | another   (radio mode: what to play)
+ *   GET /api/radio/stations | next | another | why   (radio mode: what to play, and why)
  *   POST /api/radio/station?name=&genre=&composer=&category= | remove?station=
- *   POST /api/radio/event?media=&work=&station=&action=&percent=
+ *   POST /api/radio/event?media=&work=&station=&action=&percent= | rate?media=&stars=
  *   GET /media/<track id>            audio, with Range support
  *   GET /art/<track id>[?size=small] artwork of a track
  *   GET /<anything else>             static files of the web app
@@ -1556,6 +1556,17 @@ static int ApiRadio(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
             int len = snprintf(body, sizeof (body), "{\"id\":%" PRId64 "}", id);
             return SendBody(tls, rq, 200, "OK", "application/json", body, len, NULL, true);
         }
+        if (!strcmp(what, "rate"))
+        {
+            /* the stars of a recording, 0 clears them; like a thumb, it only tells the radio what the listener thinks */
+            unsigned stars = query != NULL ? QueryNumber(query, "stars", 99, 99) : 99;
+            if (media <= 0 || stars > 5
+             || vlc_ml_media_set_rating(ml, media, (int)stars) != VLC_SUCCESS)
+                return SendError(tls, rq, 400, "Bad Request", NULL);
+            static const char ok[] = "{\"ok\":true}";
+            return SendBody(tls, rq, 200, "OK", "application/json", ok,
+                            sizeof (ok) - 1, NULL, true);
+        }
         char name[16] = "";
         if (strcmp(what, "event") || media <= 0 || query == NULL
          || !QueryValue(query, "action", name, sizeof (name)))
@@ -1575,12 +1586,64 @@ static int ApiRadio(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
                         sizeof (ok) - 1, NULL, true);
     }
 
-    if (strcmp(what, "stations") && strcmp(what, "next") && strcmp(what, "another"))
+    if (strcmp(what, "stations") && strcmp(what, "next") && strcmp(what, "another")
+     && strcmp(what, "why"))
         return SendError(tls, rq, 404, "Not Found", NULL);
 
     struct vlc_memstream ms;
     if (vlc_memstream_open(&ms))
         return SendError(tls, rq, 500, "Internal Server Error", NULL);
+
+    if (!strcmp(what, "why"))
+    {
+        /* Why a piece is played as often as it is. Numbers are sent as whole
+         * thousandths, so no locale can change how they are written. */
+#define MILLI(x) ((long long)((x) * 1000.0 + ((x) < 0 ? -0.5 : 0.5)))
+        vlc_ml_radio_explanation_t *e = (media > 0 || work > 0)
+            ? vlc_ml_radio_explain(ml, work, media, VLC_ML_DEVICE_WEBAPP) : NULL;
+        if (e == NULL)
+        {
+            vlc_memstream_puts(&ms, "{\"found\":false}");
+            return SendJson(tls, rq, &ms);
+        }
+        vlc_memstream_puts(&ms, "{\"found\":true,\"title\":");
+        JsonString(&ms, e->psz_title);
+        vlc_memstream_puts(&ms, ",\"composer\":");
+        JsonString(&ms, e->psz_composer);
+        vlc_memstream_puts(&ms, ",\"genre\":");
+        JsonString(&ms, e->psz_genre);
+        vlc_memstream_printf(&ms, ",\"stars\":%lld,\"rated\":%u,\"never\":%s,\"recordings\":%u,"
+                             "\"scoreWeight\":%lld,\"averageWeight\":%lld,\"context\":%lld,"
+                             "\"finished\":%u,\"skipped\":%u,\"up\":%u,\"down\":%u,\"last\":%" PRId64
+                             ",\"factors\":[",
+                             MILLI((double)e->f_stars), (unsigned)e->i_rated_stars,
+                             e->b_never_played ? "true" : "false", e->i_nb_recordings,
+                             MILLI(e->f_score_weight), MILLI(e->f_average_weight),
+                             MILLI(e->f_context_factor), e->i_finished, e->i_skipped,
+                             e->i_thumbs_up, e->i_thumbs_down, e->i_last_played);
+        for (size_t i = 0; i < e->i_nb_factors; i++)
+        {
+            const vlc_ml_radio_factor_t *f = &e->p_factors[i];
+            vlc_memstream_printf(&ms, "%s{\"kind\":%u,\"value\":%u,\"multiplier\":%lld,"
+                                 "\"composerPlays\":%u,\"composerEnjoyed\":%u,"
+                                 "\"genrePlays\":%u,\"genreEnjoyed\":%u}",
+                                 i ? "," : "", (unsigned)f->i_kind, (unsigned)f->i_value,
+                                 MILLI(f->f_multiplier), f->i_composer_plays,
+                                 f->i_composer_enjoyed, f->i_genre_plays, f->i_genre_enjoyed);
+        }
+        vlc_memstream_puts(&ms, "],\"recent\":[");
+        for (size_t i = 0; e->p_recent != NULL && i < e->p_recent->i_nb_items; i++)
+        {
+            const vlc_ml_play_event_t *ev = &e->p_recent->p_items[i];
+            vlc_memstream_printf(&ms, "%s{\"time\":%" PRId64 ",\"action\":%d,\"fraction\":%lld}",
+                                 i ? "," : "", ev->i_timestamp, ev->i_action,
+                                 MILLI((double)ev->f_fraction));
+        }
+        vlc_memstream_puts(&ms, "]}");
+#undef MILLI
+        vlc_ml_radio_explanation_release(e);
+        return SendJson(tls, rq, &ms);
+    }
 
     if (!strcmp(what, "stations"))
     {

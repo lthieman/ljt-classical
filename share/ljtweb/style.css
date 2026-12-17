@@ -96,7 +96,7 @@ body.has-mini #queue { bottom: var(--mini-h, 0px); }
 .times { display: flex; justify-content: space-between; width: 100%; color: var(--fg2); font-size: .85rem; font-variant-numeric: tabular-nums; margin-top: -8px; }
 .controls { display: flex; align-items: center; justify-content: space-between; width: min(100%, 360px); }
 .controls .spacer { width: 44px; }
-.controls.radio { justify-content: center; gap: 40px; margin-top: 4px; }
+.controls.radio { justify-content: center; gap: 28px; margin-top: 4px; }
 #radio-row .on { color: var(--accent); }
 #radio-line { color: var(--accent); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
 .radio-intro { padding: 12px var(--gap) 0; color: var(--fg2); margin: 0; }
@@ -168,3 +168,14 @@ body.ctx-open .ctx input { -webkit-user-select: text !important; user-select: te
 .station-form { display: flex; flex-wrap: wrap; gap: 10px; padding: var(--gap); }
 .station-form input, .station-form select { padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--separator);
   background: var(--panel); color: var(--fg); font-size: 1rem; max-width: 100%; }
+
+/* why this piece */
+#why-body { padding: 12px var(--gap) 32px; }
+#why-body h3 { margin: 18px 0 4px; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+#why-body p { margin: 0 0 6px; line-height: 1.4; }
+#why-body .who { color: var(--fg2); }
+#why-body ul { list-style: none; margin: 0; padding: 0; }
+#why-body li { padding: 3px 0; }
+#why-body li .sub { color: var(--fg2); font-size: .85rem; }
+#why-body .rate { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+#why-body select { flex: 1; min-height: 40px; }
