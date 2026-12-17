@@ -1315,6 +1315,23 @@ function init() {
   $('queue-close').addEventListener('click', closeSheets);
   $('queue-clear').addEventListener('click', () => { clearQueue(); closeSheets(); });
   $('mini-open').addEventListener('click', () => openSheet('player'));
+  /* swiping up on the bar opens the player, like tapping it: a mostly vertical move of
+   * at least 40 px; anything else (a tap, a sideways move) is left alone */
+  {
+    let sx = 0, sy = 0, tracking = false;
+    const mini = $('mini');
+    mini.addEventListener('touchstart', e => {
+      tracking = e.touches.length === 1;
+      if (tracking) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+    }, { passive: true });
+    mini.addEventListener('touchmove', e => {
+      if (!tracking) return;
+      const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+      if (dy < -40 && -dy > Math.abs(dx) * 1.5) { tracking = false; openSheet('player'); }
+    }, { passive: true });
+    for (const ev of ['touchend', 'touchcancel'])
+      mini.addEventListener(ev, () => { tracking = false; }, { passive: true });
+  }
   $('signout').addEventListener('click', async () => {
     try { await fetch('api/logout', { credentials: 'same-origin' }); } catch (e) { /* offline */ }
     clearQueue(); closeSheets(); location.reload();
