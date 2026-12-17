@@ -14,6 +14,16 @@
 
 #include <algorithm>
 
+#include <QComboBox>
+#include <QDateTime>
+#include <QDialog>
+#include <QLabel>
+#include <QLocale>
+#include <QPointer>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QVariantMap>
@@ -547,4 +557,265 @@ void RadioSession::anotherVersion()
                 m_playlist->remove(doomed, -1);
             showMessage(tr("Another recording"));
         }, RadioQueue);
+}
+
+/* ------------------------------------------------------------ why this piece */
+
+namespace
+{
+struct WhyFactor
+{
+    int kind = 0, value = 0;
+    double multiplier = 1;
+    unsigned composerPlays = 0, composerEnjoyed = 0, genrePlays = 0, genreEnjoyed = 0;
+};
+struct WhyEvent
+{
+    qint64 time = 0;
+    int action = 0;
+    double fraction = 0;
+};
+struct Why
+{
+    bool ok = false;
+    QString title, composer, genre;
+    double stars = 0, scoreWeight = 0, averageWeight = 1, contextFactor = 1;
+    int ratedStars = 0;
+    bool neverPlayed = true;
+    unsigned recordings = 1, finished = 0, skipped = 0, thumbsUp = 0, thumbsDown = 0;
+    qint64 lastPlayed = 0;
+    QVector<WhyFactor> factors;
+    QVector<WhyEvent> recent;
+};
+
+/* "x1.3", "x0.8": how a multiplier is shown */
+QString times(double v)
+{
+    return QString::fromUtf8("\u00D7") + QString::number(v, 'f', 2);
+}
+
+QString circumstanceName(const WhyFactor& f)
+{
+    switch (f.kind)
+    {
+    case 0:
+    {
+        const char* v[] = { "", QT_TRANSLATE_NOOP("RadioSession", "at night"), QT_TRANSLATE_NOOP("RadioSession", "in the morning"), QT_TRANSLATE_NOOP("RadioSession", "in the afternoon"), QT_TRANSLATE_NOOP("RadioSession", "in the evening") };
+        return f.value >= 1 && f.value <= 4 ? RadioSession::tr(v[f.value]) : QString();
+    }
+    case 1:
+        return f.value == 2 ? RadioSession::tr("at the weekend") : RadioSession::tr("on a weekday");
+    case 2:
+    {
+        const char* v[] = { "", QT_TRANSLATE_NOOP("RadioSession", "in winter"), QT_TRANSLATE_NOOP("RadioSession", "in spring"), QT_TRANSLATE_NOOP("RadioSession", "in summer"), QT_TRANSLATE_NOOP("RadioSession", "in autumn") };
+        return f.value >= 1 && f.value <= 4 ? RadioSession::tr(v[f.value]) : QString();
+    }
+    case 3:
+    {
+        const char* v[] = { "", QT_TRANSLATE_NOOP("RadioSession", "when it is clear"), QT_TRANSLATE_NOOP("RadioSession", "when it is cloudy"), QT_TRANSLATE_NOOP("RadioSession", "when it is foggy"), QT_TRANSLATE_NOOP("RadioSession", "when it rains"), QT_TRANSLATE_NOOP("RadioSession", "when it snows"), QT_TRANSLATE_NOOP("RadioSession", "in a storm") };
+        return f.value >= 1 && f.value <= 6 ? RadioSession::tr(v[f.value]) : QString();
+    }
+    case 4:
+    {
+        const char* v[] = { "", QT_TRANSLATE_NOOP("RadioSession", "when it is freezing"), QT_TRANSLATE_NOOP("RadioSession", "when it is cold"), QT_TRANSLATE_NOOP("RadioSession", "when it is mild"), QT_TRANSLATE_NOOP("RadioSession", "when it is warm"), QT_TRANSLATE_NOOP("RadioSession", "when it is hot") };
+        return f.value >= 1 && f.value <= 5 ? RadioSession::tr(v[f.value]) : QString();
+    }
+    default:
+        return f.value == 2 ? RadioSession::tr("on the phone or in the browser")
+                            : RadioSession::tr("on this computer");
+    }
+}
+
+QString actionName(int action)
+{
+    switch (action)
+    {
+    case VLC_ML_PLAY_EVENT_FINISHED: return RadioSession::tr("played to the end");
+    case VLC_ML_PLAY_EVENT_SKIPPED: return RadioSession::tr("skipped");
+    case VLC_ML_PLAY_EVENT_THUMB_UP: return RadioSession::tr("liked");
+    case VLC_ML_PLAY_EVENT_THUMB_DOWN: return RadioSession::tr("not for me");
+    case VLC_ML_PLAY_EVENT_ANOTHER_VERSION: return RadioSession::tr("another recording asked for");
+    case VLC_ML_PLAY_EVENT_RATED: return RadioSession::tr("rated by hand");
+    }
+    return QString();
+}
+
+QString whyHtml(const Why& w)
+{
+    auto esc = [](const QString& t) { return t.toHtmlEscaped(); };
+    QString h = "<p><b>" + esc(w.title) + "</b>";
+    QStringList who;
+    if (!w.composer.isEmpty())
+        who << esc(w.composer);
+    if (!w.genre.isEmpty())
+        who << esc(w.genre);
+    if (!who.isEmpty())
+        h += "<br>" + who.join(QString::fromUtf8(" \u00B7 "));
+    h += "</p>";
+
+    h += "<p><b>" + RadioSession::tr("The score") + "</b><br>";
+    h += RadioSession::tr("This recording stands at %1 of 5 stars.").arg(w.stars, 0, 'f', 1) + " ";
+    if (w.ratedStars > 0)
+        h += RadioSession::tr("You rated it %n star(s) by hand; what you do with it moves the score from there.", "", w.ratedStars);
+    else if (w.neverPlayed)
+        h += RadioSession::tr("It has not been played yet, so it gets a boost to be tried.");
+    else
+        h += RadioSession::tr("It moves up when you finish or like it and down when you skip it or say it is not for you.");
+    if (w.recordings > 1)
+        h += " " + RadioSession::tr("The work has %n recording(s); the radio counts the average of their scores.", "", w.recordings);
+    h += "<br>" + RadioSession::tr("On the score alone, the piece is worth %1 as much as an average piece of the library.")
+            .arg(times(w.scoreWeight / std::max(w.averageWeight, 1e-9))) + "</p>";
+
+    h += "<p><b>" + RadioSession::tr("The circumstances now") + "</b><br>";
+    if (w.factors.isEmpty())
+        h += RadioSession::tr("They make no difference yet: there is not enough history about this composer or genre, or the circumstances are switched off in Preferences &gt; Radio.");
+    else
+    {
+        for (const WhyFactor& f : w.factors)
+        {
+            QString name = circumstanceName(f);
+            name = name.left(1).toUpper() + name.mid(1);
+            h += esc(name) + ": <b>" + times(f.multiplier) + "</b>";
+            QStringList evidence;
+            if (f.composerPlays > 0)
+                evidence << RadioSession::tr("%1 of %2 plays of this composer's pieces were enjoyed")
+                            .arg(f.composerEnjoyed).arg(f.composerPlays);
+            if (f.genrePlays > 0)
+                evidence << RadioSession::tr("%1 of %2 plays in this genre were enjoyed")
+                            .arg(f.genreEnjoyed).arg(f.genrePlays);
+            if (!evidence.isEmpty())
+                h += " (" + esc(evidence.join("; ")) + ")";
+            h += "<br>";
+        }
+        h += RadioSession::tr("Together (never more than double or half): <b>%1</b>").arg(times(w.contextFactor));
+    }
+    h += "</p>";
+
+    const double overall = w.scoreWeight * w.contextFactor / std::max(w.averageWeight, 1e-9);
+    h += "<p><b>" + RadioSession::tr("So") + "</b><br>" +
+         RadioSession::tr("Right now this piece is about <b>%1</b> as likely to be chosen as an average piece.").arg(times(overall)) + "</p>";
+
+    h += "<p><b>" + RadioSession::tr("History") + "</b><br>" +
+         RadioSession::tr("Played to the end %1, skipped %2, liked %3, not for me %4.")
+            .arg(w.finished).arg(w.skipped).arg(w.thumbsUp).arg(w.thumbsDown);
+    if (w.lastPlayed > 0)
+        h += " " + RadioSession::tr("Last played %1.").arg(QLocale().toString(
+                QDateTime::fromSecsSinceEpoch(w.lastPlayed).toLocalTime(), QLocale::ShortFormat));
+    if (!w.recent.isEmpty())
+    {
+        h += "<br><br>";
+        for (const WhyEvent& e : w.recent)
+        {
+            h += QLocale().toString(QDateTime::fromSecsSinceEpoch(e.time).toLocalTime(), QLocale::ShortFormat)
+                 + ": " + actionName(e.action);
+            if (e.action == VLC_ML_PLAY_EVENT_SKIPPED || e.action == VLC_ML_PLAY_EVENT_THUMB_DOWN
+                || e.action == VLC_ML_PLAY_EVENT_THUMB_UP)
+                h += " (" + RadioSession::tr("%1% heard").arg(int(e.fraction * 100 + 0.5)) + ")";
+            else if (e.action == VLC_ML_PLAY_EVENT_RATED)
+                h += " (" + RadioSession::tr("%n star(s)", "", int(e.fraction * 5 + 0.5)) + ")";
+            h += "<br>";
+        }
+    }
+    h += "</p>";
+    return h;
+}
+}
+
+void RadioSession::whyThisPiece()
+{
+    const int p = pieceBySeq(m_curSeq);
+    if (!m_active || p < 0 || m_pieces[p].tracks.isEmpty())
+        return;
+    const RadioPiece& piece = m_pieces[p];
+    const int64_t work = piece.work;
+    const int64_t media = piece.tracks[std::min(m_curTrack, int(piece.tracks.size()) - 1)].id;
+
+    auto* dialog = new QDialog();
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(tr("Why this piece?"));
+    dialog->resize(560, 560);
+    auto* layout = new QVBoxLayout(dialog);
+    auto* text = new QLabel(tr("Looking it up..."));
+    text->setWordWrap(true);
+    text->setTextFormat(Qt::RichText);
+    text->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+    text->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto* scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    scroll->setWidget(text);
+    layout->addWidget(scroll, 1);
+
+    auto* rateRow = new QHBoxLayout;
+    rateRow->addWidget(new QLabel(tr("Your rating of this recording:")));
+    auto* rating = new QComboBox;
+    rating->addItem(tr("None (let the radio decide)"));
+    for (int i = 1; i <= 5; ++i)
+        rating->addItem(tr("%n star(s)", "", i));
+    rateRow->addWidget(rating, 1);
+    auto* save = new QPushButton(tr("Save the rating"));
+    rateRow->addWidget(save);
+    layout->addLayout(rateRow);
+    auto* close = new QPushButton(tr("Close"));
+    layout->addWidget(close, 0, Qt::AlignRight);
+    connect(close, &QPushButton::clicked, dialog, &QDialog::close);
+
+    QPointer<QDialog> guard(dialog);
+    struct Ctx { Why why; };
+    auto load = [this, guard, text, rating, work, media]() {
+        m_mediaLib->runOnMLThread<Ctx>(this,
+            [=](vlc_medialibrary_t* ml, Ctx& ctx) {
+                vlc_ml_radio_explanation_t* e = vlc_ml_radio_explain(ml, work, media, VLC_ML_DEVICE_DESKTOP);
+                if (e == nullptr)
+                    return;
+                Why& w = ctx.why;
+                w.ok = true;
+                w.title = QString::fromUtf8(e->psz_title);
+                w.composer = QString::fromUtf8(e->psz_composer);
+                w.genre = QString::fromUtf8(e->psz_genre);
+                w.stars = e->f_stars;
+                w.ratedStars = e->i_rated_stars;
+                w.neverPlayed = e->b_never_played;
+                w.recordings = e->i_nb_recordings;
+                w.scoreWeight = e->f_score_weight;
+                w.averageWeight = e->f_average_weight;
+                w.contextFactor = e->f_context_factor;
+                w.finished = e->i_finished;
+                w.skipped = e->i_skipped;
+                w.thumbsUp = e->i_thumbs_up;
+                w.thumbsDown = e->i_thumbs_down;
+                w.lastPlayed = e->i_last_played;
+                for (size_t i = 0; i < e->i_nb_factors; ++i)
+                {
+                    const vlc_ml_radio_factor_t& f = e->p_factors[i];
+                    w.factors.push_back({ f.i_kind, f.i_value, f.f_multiplier, f.i_composer_plays,
+                                          f.i_composer_enjoyed, f.i_genre_plays, f.i_genre_enjoyed });
+                }
+                if (e->p_recent != nullptr)
+                    for (size_t i = 0; i < e->p_recent->i_nb_items; ++i)
+                        w.recent.push_back({ e->p_recent->p_items[i].i_timestamp,
+                                             e->p_recent->p_items[i].i_action,
+                                             e->p_recent->p_items[i].f_fraction });
+                vlc_ml_radio_explanation_release(e);
+            },
+            [guard, text, rating](quint64, Ctx& ctx) {
+                if (!guard)
+                    return;
+                if (!ctx.why.ok)
+                {
+                    text->setText(RadioSession::tr("The library knows nothing about this piece yet."));
+                    return;
+                }
+                text->setText(whyHtml(ctx.why));
+                rating->setCurrentIndex(ctx.why.ratedStars);
+            });
+    };
+    connect(save, &QPushButton::clicked, dialog, [this, rating, media, load]() {
+        const int stars = rating->currentIndex();
+        struct SetCtx {};
+        m_mediaLib->runOnMLThread<SetCtx>(this,
+            [=](vlc_medialibrary_t* ml, SetCtx&) { vlc_ml_media_set_rating(ml, media, stars); },
+            [load](quint64, SetCtx&) { load(); }, RadioQueue);
+    });
+    load();
+    dialog->show();
 }

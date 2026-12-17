@@ -552,6 +552,46 @@ medialibrary::RadioContext MediaLibrary::radioContext( int device )
 
 namespace
 {
+/* The C list of play events; NULL when out of memory */
+vlc_ml_play_event_list_t* makeEventList( const std::vector<medialibrary::PlayEventInfo>& events )
+{
+    auto* list = static_cast<vlc_ml_play_event_list_t*>( calloc( 1,
+            sizeof( vlc_ml_play_event_list_t ) + events.size() * sizeof( vlc_ml_play_event_t ) ) );
+    if ( list == nullptr )
+        return nullptr;
+    list->i_nb_items = events.size();
+    for ( size_t i = 0; i < events.size(); ++i )
+    {
+        const auto& e = events[i];
+        auto& o = list->p_items[i];
+        o.i_id = e.id;
+        o.i_media_id = e.mediaId;
+        o.i_work_id = e.workId;
+        o.i_station_id = e.stationId;
+        o.i_timestamp = e.timestamp;
+        o.i_local_hour = e.localHour;
+        o.i_weekday = e.weekday;
+        o.i_month = e.month;
+        o.i_weather = e.weather;
+        o.i_warmth = e.warmth;
+        o.i_device = e.device;
+        o.i_action = static_cast<int>( e.action );
+        o.f_fraction = e.fraction;
+        o.psz_media_title = strdup( e.mediaTitle.c_str() );
+        o.psz_work_title = strdup( e.workTitle.c_str() );
+        if ( o.psz_media_title == nullptr || o.psz_work_title == nullptr )
+        {
+            list->i_nb_items = i + 1;
+            vlc_ml_play_event_list_release( list );
+            return nullptr;
+        }
+    }
+    return list;
+}
+}
+
+namespace
+{
 /* One CSV field: quoted when it holds a comma, a quote or a line break */
 void csvField( std::string& line, const std::string& text )
 {
@@ -751,6 +791,7 @@ int MediaLibrary::Control( int query, va_list args )
         case VLC_ML_STATIONS_LIST:
         case VLC_ML_EXPORT_PLAY_HISTORY:
         case VLC_ML_IMPORT_PLAY_HISTORY:
+        case VLC_ML_RADIO_EXPLAIN:
         case VLC_ML_GET_WORK_COMPOSER:
         case VLC_ML_RADIO_NEXT:
         case VLC_ML_RADIO_ANOTHER_VERSION:
@@ -965,6 +1006,60 @@ int MediaLibrary::Control( int query, va_list args )
                         static_cast<float>( fraction ),
                         radioContext( device ) ) ? VLC_SUCCESS : VLC_EGENERIC;
         }
+        case VLC_ML_RADIO_EXPLAIN:
+        {
+            auto priorityAccess = m_ml->acquirePriorityAccess();
+
+            auto work = va_arg( args, int64_t );
+            auto media = va_arg( args, int64_t );
+            auto device = va_arg( args, int );
+            auto out = va_arg( args, vlc_ml_radio_explanation_t** );
+            auto e = m_ml->radioExplain( work, media, radioContext( device ) );
+            if ( !e.found )
+                return VLC_EGENERIC;
+            auto* o = static_cast<vlc_ml_radio_explanation_t*>( calloc( 1, sizeof *o ) );
+            if ( o == nullptr )
+                return VLC_ENOMEM;
+            o->psz_title = strdup( e.title.c_str() );
+            o->psz_composer = strdup( e.composer.c_str() );
+            o->psz_genre = strdup( e.genre.c_str() );
+            o->f_stars = e.stars;
+            o->i_rated_stars = e.ratedStars;
+            o->b_never_played = e.neverPlayed;
+            o->i_nb_recordings = e.nbRecordings;
+            o->f_score_weight = e.scoreWeight;
+            o->f_average_weight = e.averageWeight;
+            o->f_context_factor = e.contextFactor;
+            o->i_finished = e.nbFinished;
+            o->i_skipped = e.nbSkipped;
+            o->i_thumbs_up = e.nbThumbsUp;
+            o->i_thumbs_down = e.nbThumbsDown;
+            o->i_last_played = e.lastPlayed;
+            o->p_recent = makeEventList( e.recent );
+            o->p_factors = static_cast<vlc_ml_radio_factor_t*>( calloc(
+                    e.factors.size() + 1, sizeof( vlc_ml_radio_factor_t ) ) );
+            if ( o->psz_title == nullptr || o->psz_composer == nullptr ||
+                 o->psz_genre == nullptr || o->p_recent == nullptr ||
+                 o->p_factors == nullptr )
+            {
+                vlc_ml_radio_explanation_release( o );
+                return VLC_ENOMEM;
+            }
+            o->i_nb_factors = e.factors.size();
+            for ( size_t i = 0; i < e.factors.size(); ++i )
+            {
+                auto& f = o->p_factors[i];
+                f.i_kind = e.factors[i].kind;
+                f.i_value = e.factors[i].value;
+                f.f_multiplier = e.factors[i].multiplier;
+                f.i_composer_plays = e.factors[i].composerPlays;
+                f.i_composer_enjoyed = e.factors[i].composerEnjoyed;
+                f.i_genre_plays = e.factors[i].genrePlays;
+                f.i_genre_enjoyed = e.factors[i].genreEnjoyed;
+            }
+            *out = o;
+            return VLC_SUCCESS;
+        }
         case VLC_ML_PLAY_EVENTS_OF_WORK:
         case VLC_ML_PLAY_EVENTS_OF_MEDIA:
         {
@@ -976,37 +1071,9 @@ int MediaLibrary::Control( int query, va_list args )
             auto events = query == VLC_ML_PLAY_EVENTS_OF_WORK ?
                         m_ml->playEventsForWork( id, limit ) :
                         m_ml->playEventsForMedia( id, limit );
-            auto* list = static_cast<vlc_ml_play_event_list_t*>( calloc( 1,
-                    sizeof( vlc_ml_play_event_list_t ) + events.size() * sizeof( vlc_ml_play_event_t ) ) );
+            auto* list = makeEventList( events );
             if ( list == nullptr )
                 return VLC_ENOMEM;
-            list->i_nb_items = events.size();
-            for ( size_t i = 0; i < events.size(); ++i )
-            {
-                const auto& e = events[i];
-                auto& o = list->p_items[i];
-                o.i_id = e.id;
-                o.i_media_id = e.mediaId;
-                o.i_work_id = e.workId;
-                o.i_station_id = e.stationId;
-                o.i_timestamp = e.timestamp;
-                o.i_local_hour = e.localHour;
-                o.i_weekday = e.weekday;
-                o.i_month = e.month;
-                o.i_weather = e.weather;
-                o.i_warmth = e.warmth;
-                o.i_device = e.device;
-                o.i_action = static_cast<int>( e.action );
-                o.f_fraction = e.fraction;
-                o.psz_media_title = strdup( e.mediaTitle.c_str() );
-                o.psz_work_title = strdup( e.workTitle.c_str() );
-                if ( o.psz_media_title == nullptr || o.psz_work_title == nullptr )
-                {
-                    list->i_nb_items = i + 1;
-                    vlc_ml_play_event_list_release( list );
-                    return VLC_ENOMEM;
-                }
-            }
             *out = list;
             return VLC_SUCCESS;
         }

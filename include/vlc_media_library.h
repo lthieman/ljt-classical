@@ -557,6 +557,40 @@ typedef struct vlc_ml_radio_pick_t
     int64_t* p_media_ids; /**< The movements, in playing order */
 } vlc_ml_radio_pick_t;
 
+/** How one circumstance (time of day, weather...) changes the odds of a piece */
+typedef struct vlc_ml_radio_factor_t
+{
+    uint8_t i_kind; /**< 0 time of day, 1 weekday/weekend, 2 season, 3 weather, 4 temperature, 5 device */
+    uint8_t i_value; /**< Its state now (time of day: 1 night, 2 morning, 3 afternoon, 4 evening;
+                          weekend: 1 weekday, 2 weekend; season: 1 winter, 2 spring, 3 summer,
+                          4 autumn; weather and temperature as in vlc_ml_play_event_t) */
+    double f_multiplier; /**< Odds multiplier of this circumstance alone */
+    unsigned i_composer_plays; /**< Plays of this composer's pieces in this circumstance... */
+    unsigned i_composer_enjoyed; /**< ...and in how many they were enjoyed */
+    unsigned i_genre_plays;
+    unsigned i_genre_enjoyed;
+} vlc_ml_radio_factor_t;
+
+/** Why the radio plays a piece as often as it does. Free with vlc_ml_radio_explanation_release() */
+typedef struct vlc_ml_radio_explanation_t
+{
+    char* psz_title;
+    char* psz_composer; /**< "" when unknown */
+    char* psz_genre;    /**< "" when unknown */
+    float f_stars;       /**< The recording's score, 1 to 5, with fractions */
+    uint8_t i_rated_stars; /**< Stars given by hand, 0 for none */
+    bool b_never_played;
+    unsigned i_nb_recordings;
+    double f_score_weight;   /**< What the score alone makes the piece worth... */
+    double f_average_weight; /**< ...and an average piece of the library */
+    double f_context_factor; /**< All circumstances together, 0.5 to 2; 1 when none matter */
+    unsigned i_finished, i_skipped, i_thumbs_up, i_thumbs_down;
+    int64_t i_last_played; /**< Seconds since the epoch, 0 if never */
+    vlc_ml_play_event_list_t* p_recent; /**< The latest events, newest first */
+    size_t i_nb_factors;
+    vlc_ml_radio_factor_t* p_factors;
+} vlc_ml_radio_explanation_t;
+
 /* Opaque medialibrary pointer, to be used by any non-medialibrary module */
 typedef struct vlc_medialibrary_t vlc_medialibrary_t;
 /* "Private" medialibrary pointer, to be used by the core & medialibrary modules */
@@ -854,6 +888,7 @@ enum vlc_ml_control
     VLC_ML_RADIO_ANOTHER_VERSION, /**< arg1: work id; arg2: id of any movement of the recording to move away from; arg3(out): vlc_ml_radio_pick_t**; fails when there is no other recording */
     VLC_ML_EXPORT_PLAY_HISTORY, /**< arg1: const char* path of the CSV file to write (UTF-8, comma separated, one line per event, oldest first); can fail */
     VLC_ML_IMPORT_PLAY_HISTORY, /**< arg1: const char* path of a file written by the export; arg2(out): vlc_ml_import_result_t*; events already in the history are skipped; can fail */
+    VLC_ML_RADIO_EXPLAIN,       /**< arg1: work id (0 for a track without a work); arg2: id of any movement of the recording; arg3: a vlc_ml_listening_device_t (int); arg4(out): vlc_ml_radio_explanation_t**; fails when the piece is unknown */
 };
 
 /**
@@ -1225,6 +1260,7 @@ VLC_API void vlc_ml_bookmark_list_release( vlc_ml_bookmark_list_t* p_list );
 VLC_API void vlc_ml_play_event_list_release( vlc_ml_play_event_list_t* p_list );
 VLC_API void vlc_ml_station_list_release( vlc_ml_station_list_t* p_list );
 VLC_API void vlc_ml_radio_pick_release( vlc_ml_radio_pick_t* p_pick );
+VLC_API void vlc_ml_radio_explanation_release( vlc_ml_radio_explanation_t* p_explanation );
 
 static inline vlc_ml_query_params_t vlc_ml_query_params_create(void)
 {
@@ -1566,6 +1602,20 @@ vlc_ml_radio_next( vlc_medialibrary_t* p_ml, int64_t i_station_id,
     vlc_ml_radio_pick_t* res = NULL;
     if ( vlc_ml_control( p_ml, VLC_ML_RADIO_NEXT, i_station_id, i_previous_work_id,
                          i_previous_media_id, (int)device, &res ) != VLC_SUCCESS )
+        return NULL;
+    return res;
+}
+
+/** Why a piece is played as often as it is, or NULL if it is unknown. Free with
+ * vlc_ml_radio_explanation_release() */
+static inline vlc_ml_radio_explanation_t*
+vlc_ml_radio_explain( vlc_medialibrary_t* p_ml, int64_t i_work_id,
+                      int64_t i_media_id, vlc_ml_listening_device_t device )
+{
+    assert( p_ml != NULL );
+    vlc_ml_radio_explanation_t* res = NULL;
+    if ( vlc_ml_control( p_ml, VLC_ML_RADIO_EXPLAIN, i_work_id, i_media_id,
+                         (int)device, &res ) != VLC_SUCCESS )
         return NULL;
     return res;
 }

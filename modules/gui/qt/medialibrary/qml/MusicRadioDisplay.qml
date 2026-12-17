@@ -257,6 +257,10 @@ Widgets.PageExt {
                         onClicked: root.radio.thumbUp()
                     }
                     Widgets.ButtonExt {
+                        text: qsTr("Why this piece?")
+                        onClicked: root.radio.whyThisPiece()
+                    }
+                    Widgets.ButtonExt {
                         text: qsTr("Stop radio")
                         onClicked: root.radio.stop()
                     }

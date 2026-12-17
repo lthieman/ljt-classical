@@ -126,6 +126,35 @@ check("event remembers where it was played, and no weather without the lookup",
       ev is not None and ev[0][7] == 2 and ev[0][8] == 0, str(ev))
 check("event keeps the media title", ev is not None and ev[0][5] != "", str(ev))
 
+# --- why this piece
+class Factor(ctypes.Structure):
+    _fields_ = [("kind", ctypes.c_uint8), ("value", ctypes.c_uint8), ("mult", ctypes.c_double),
+                ("c_plays", ctypes.c_uint), ("c_enjoyed", ctypes.c_uint),
+                ("g_plays", ctypes.c_uint), ("g_enjoyed", ctypes.c_uint)]
+class Explanation(ctypes.Structure):
+    _fields_ = [("title", ctypes.c_char_p), ("composer", ctypes.c_char_p), ("genre", ctypes.c_char_p),
+                ("stars", ctypes.c_float), ("rated", ctypes.c_uint8), ("never", ctypes.c_bool),
+                ("recordings", ctypes.c_uint), ("score_w", ctypes.c_double),
+                ("avg_w", ctypes.c_double), ("ctx", ctypes.c_double),
+                ("finished", ctypes.c_uint), ("skipped", ctypes.c_uint),
+                ("up", ctypes.c_uint), ("down", ctypes.c_uint), ("last", ctypes.c_int64),
+                ("recent", ctypes.c_void_p), ("nb_factors", ctypes.c_size_t),
+                ("factors", ctypes.POINTER(Factor))]
+core.vlc_ml_radio_explanation_release.argtypes = [ctypes.c_void_p]
+why = ctypes.POINTER(Explanation)()
+rc = ctl("VLC_ML_RADIO_EXPLAIN", ctypes.c_int64(0), ctypes.c_int64(mid), ctypes.c_int(1), ctypes.byref(why))
+check("explain a piece", rc == 0 and bool(why), str(rc))
+if rc == 0 and why:
+    e = why.contents
+    check("explain: title, rating, history and weights",
+          e.title and e.rated == 4 and e.skipped == 1 and 1 <= e.stars <= 5 and e.score_w > 0
+          and e.avg_w > 0 and 0.5 <= e.ctx <= 2 and e.recordings >= 1 and e.last > 0,
+          str((e.title, e.rated, e.skipped, e.stars, e.score_w, e.avg_w, e.ctx, e.last)))
+    core.vlc_ml_radio_explanation_release(why)
+why2 = ctypes.POINTER(Explanation)()
+check("explain an unknown piece fails",
+      ctl("VLC_ML_RADIO_EXPLAIN", ctypes.c_int64(0), ctypes.c_int64(99999), ctypes.c_int(1), ctypes.byref(why2)) != 0)
+
 # --- export
 out = os.path.join(prof, "history.csv")
 check("export the history", ctl("VLC_ML_EXPORT_PLAY_HISTORY", out.encode()) == 0)

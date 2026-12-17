@@ -495,6 +495,18 @@ void vlc_ml_radio_pick_release( vlc_ml_radio_pick_t* pick )
     free( pick );
 }
 
+void vlc_ml_radio_explanation_release( vlc_ml_radio_explanation_t* e )
+{
+    if ( e == NULL )
+        return;
+    free( e->psz_title );
+    free( e->psz_composer );
+    free( e->psz_genre );
+    vlc_ml_play_event_list_release( e->p_recent );
+    free( e->p_factors );
+    free( e );
+}
+
 void* vlc_ml_get( vlc_medialibrary_t* p_ml, int i_query, ... )
 {
     assert( p_ml != NULL );

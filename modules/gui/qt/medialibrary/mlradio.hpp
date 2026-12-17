@@ -89,6 +89,10 @@ public:
     Q_INVOKABLE void thumbUp();
     Q_INVOKABLE void thumbDown();
     Q_INVOKABLE void anotherVersion();
+    /* Opens a window telling why the piece being played is played as often as it is,
+     * with the score, the circumstances and the history, and a way to set the
+     * rating by hand */
+    Q_INVOKABLE void whyThisPiece();
 
     bool active() const { return m_active; }
     QVariantList stations() const { return m_stations; }
