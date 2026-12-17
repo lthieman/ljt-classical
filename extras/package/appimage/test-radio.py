@@ -126,7 +126,29 @@ check("event remembers where it was played, and no weather without the lookup",
       ev is not None and ev[0][7] == 2 and ev[0][8] == 0, str(ev))
 check("event keeps the media title", ev is not None and ev[0][5] != "", str(ev))
 
-# --- why this piece
+# --- why this piece (needs a real recording: scan a small folder)
+import wave
+music = os.path.join(prof, "music")
+os.makedirs(music)
+with wave.open(os.path.join(music, "Sonata.wav"), "wb") as wf:
+    wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(8000)
+    wf.writeframes(b"\x00\x00" * 16000)
+ctl("VLC_ML_ADD_FOLDER", ("file://" + music).encode())
+real = 0
+for _ in range(120):
+    time.sleep(0.5)
+    pk = ctypes.c_void_p()
+    if ctl("VLC_ML_RADIO_NEXT", ctypes.c_int64(0), ctypes.c_int64(0), ctypes.c_int64(0),
+           ctypes.c_int(1), ctypes.byref(pk)) == 0 and pk.value:
+        real = ctypes.cast(pk, ctypes.POINTER(ctypes.c_int64 * 3)).contents[0]  # work id
+        class Pick(ctypes.Structure):
+            _fields_ = [("work", ctypes.c_int64), ("album", ctypes.c_int64), ("station", ctypes.c_int64),
+                        ("title", ctypes.c_char_p), ("nb", ctypes.c_size_t),
+                        ("ids", ctypes.POINTER(ctypes.c_int64))]
+        pick_s = ctypes.cast(pk, ctypes.POINTER(Pick)).contents
+        real_work, real_media = pick_s.work, pick_s.ids[0]
+        break
+check("a scanned recording can be picked", real != 0 or pk.value, "folder not scanned in time")
 class Factor(ctypes.Structure):
     _fields_ = [("kind", ctypes.c_uint8), ("value", ctypes.c_uint8), ("mult", ctypes.c_double),
                 ("c_plays", ctypes.c_uint), ("c_enjoyed", ctypes.c_uint),
@@ -141,16 +163,20 @@ class Explanation(ctypes.Structure):
                 ("recent", ctypes.c_void_p), ("nb_factors", ctypes.c_size_t),
                 ("factors", ctypes.POINTER(Factor))]
 core.vlc_ml_radio_explanation_release.argtypes = [ctypes.c_void_p]
-why = ctypes.POINTER(Explanation)()
-rc = ctl("VLC_ML_RADIO_EXPLAIN", ctypes.c_int64(0), ctypes.c_int64(mid), ctypes.c_int(1), ctypes.byref(why))
-check("explain a piece", rc == 0 and bool(why), str(rc))
-if rc == 0 and why:
-    e = why.contents
-    check("explain: title, rating, history and weights",
-          e.title and e.rated == 4 and e.skipped == 1 and 1 <= e.stars <= 5 and e.score_w > 0
-          and e.avg_w > 0 and 0.5 <= e.ctx <= 2 and e.recordings >= 1 and e.last > 0,
-          str((e.title, e.rated, e.skipped, e.stars, e.score_w, e.avg_w, e.ctx, e.last)))
-    core.vlc_ml_radio_explanation_release(why)
+if pk.value:
+    ctl("VLC_ML_RECORD_PLAY_EVENT", ctypes.c_int64(real_media), ctypes.c_int64(real_work), ctypes.c_int64(0),
+        ctypes.c_int(1), ctypes.c_double(1.0), ctypes.c_int(1))
+    why = ctypes.POINTER(Explanation)()
+    rc = ctl("VLC_ML_RADIO_EXPLAIN", ctypes.c_int64(real_work), ctypes.c_int64(real_media),
+             ctypes.c_int(1), ctypes.byref(why))
+    check("explain a piece", rc == 0 and bool(why), str(rc))
+    if rc == 0 and why:
+        e = why.contents
+        check("explain: title, score, history and weights",
+              e.title and e.finished == 1 and 1 <= e.stars <= 5 and e.score_w > 0 and e.avg_w > 0
+              and 0.5 <= e.ctx <= 2 and e.recordings >= 1 and e.last > 0 and not e.never,
+              str((e.title, e.finished, e.stars, e.score_w, e.avg_w, e.ctx, e.last, e.never)))
+        core.vlc_ml_radio_explanation_release(why)
 why2 = ctypes.POINTER(Explanation)()
 check("explain an unknown piece fails",
       ctl("VLC_ML_RADIO_EXPLAIN", ctypes.c_int64(0), ctypes.c_int64(99999), ctypes.c_int(1), ctypes.byref(why2)) != 0)
@@ -161,8 +187,8 @@ check("export the history", ctl("VLC_ML_EXPORT_PLAY_HISTORY", out.encode()) == 0
 raw = open(out, "rb").read() if os.path.exists(out) else b""
 lines = raw.decode("utf-8-sig", "replace").split("\r\n") if raw else []
 check("export: byte order mark, header and one line per event",
-      raw.startswith(b"\xef\xbb\xbf") and len(lines) == 4 and lines[0].startswith("time_utc,unix_time,")
-      and lines[3] == "", str(lines))
+      raw.startswith(b"\xef\xbb\xbf") and len(lines) == 5 and lines[0].startswith("time_utc,unix_time,")
+      and lines[4] == "", str(lines))
 check("export: the skip carries action, station, device",
       any(",skipped,0.400," in l and ",desktop" not in l and ",web_app," in l for l in lines), str(lines))
 check("export: no leftover partial file", not os.path.exists(out + ".part"))
@@ -176,7 +202,7 @@ class ImportResult(ctypes.Structure):
 res = ImportResult()
 check("import the same file: nothing new",
       ctl("VLC_ML_IMPORT_PLAY_HISTORY", out.encode(), ctypes.byref(res)) == 0
-      and (res.added, res.dups, res.rejected) == (0, 2, 0), str((res.added, res.dups, res.rejected)))
+      and (res.added, res.dups, res.rejected) == (0, 3, 0), str((res.added, res.dups, res.rejected)))
 extra = os.path.join(prof, "more.csv")
 with open(extra, "wb") as fh:
     fh.write(b"\xef\xbb\xbfunix_time,action,fraction_heard,work_title,composer,device\r\n"
