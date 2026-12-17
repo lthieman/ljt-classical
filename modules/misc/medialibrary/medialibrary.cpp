@@ -1017,7 +1017,7 @@ int MediaLibrary::Control( int query, va_list args )
             auto e = m_ml->radioExplain( work, media, radioContext( device ) );
             if ( !e.found )
                 return VLC_EGENERIC;
-            auto* o = static_cast<vlc_ml_radio_explanation_t*>( calloc( 1, sizeof *o ) );
+            auto* o = static_cast<vlc_ml_radio_explanation_t*>( calloc( 1, sizeof( vlc_ml_radio_explanation_t ) ) );
             if ( o == nullptr )
                 return VLC_ENOMEM;
             o->psz_title = strdup( e.title.c_str() );
