@@ -14,7 +14,7 @@
 
 #include <algorithm>
 
-#include <QSpinBox>
+#include <QComboBox>
 #include <QDateTime>
 #include <QDialog>
 #include <QLabel>
@@ -747,11 +747,14 @@ void RadioSession::whyThisPiece()
 
     auto* rateRow = new QHBoxLayout;
     rateRow->addWidget(new QLabel(tr("Your rating of this recording:")));
-    /* a spin box rather than a drop-down: every value is always in view */
-    auto* rating = new QSpinBox;
-    rating->setRange(0, 5);
-    rating->setSpecialValueText(tr("None (let the radio decide)"));
-    rating->setSuffix(tr(" stars (1 to 5)"));
+    auto* rating = new QComboBox;
+    rating->addItem(tr("None (let the radio decide)"));
+    /* plain text per item: a plural form (%n) came out blank in the list */
+    rating->addItem(tr("1 star"));
+    rating->addItem(tr("2 stars"));
+    rating->addItem(tr("3 stars"));
+    rating->addItem(tr("4 stars"));
+    rating->addItem(tr("5 stars"));
     rateRow->addWidget(rating, 1);
     auto* save = new QPushButton(tr("Save the rating"));
     rateRow->addWidget(save);
@@ -807,11 +810,11 @@ void RadioSession::whyThisPiece()
                     return;
                 }
                 text->setText(whyHtml(ctx.why));
-                rating->setValue(ctx.why.ratedStars);
+                rating->setCurrentIndex(ctx.why.ratedStars);
             });
     };
     connect(save, &QPushButton::clicked, dialog, [this, rating, media, load]() {
-        const int stars = rating->value();
+        const int stars = rating->currentIndex();
         struct SetCtx {};
         m_mediaLib->runOnMLThread<SetCtx>(this,
             [=](vlc_medialibrary_t* ml, SetCtx&) { vlc_ml_media_set_rating(ml, media, stars); },
