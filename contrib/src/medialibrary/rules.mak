@@ -1,7 +1,7 @@
 # LJT-Classical: build our fork (works, composers, categories) instead of upstream.
 # MEDIALIBRARY_VERSION is a commit of https://github.com/lthieman/medialibrary;
 # when bumping it, update SHA512SUMS (sha512sum of the GitHub archive tarball).
-MEDIALIBRARY_VERSION := 49dba8524fa85b6765445708c35493bf8de8570a
+MEDIALIBRARY_VERSION := cd9d18168d1ff3b5d9eca2b9f872e96a8f50cac0
 MEDIALIBRARY_URL := https://github.com/lthieman/medialibrary/archive/$(MEDIALIBRARY_VERSION).tar.gz
 
 ifndef HAVE_WINSTORE
