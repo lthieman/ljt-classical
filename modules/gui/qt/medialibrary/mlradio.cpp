@@ -782,8 +782,9 @@ void RadioSession::manageStations()
     const QStringList kinds = categoryNames();
     category->addItem(tr("Any kind of work"));
     category->addItems(kinds);
-    for (auto* row : { std::pair<QString, QComboBox*>{ tr("Genre:"), genre },
-                       { tr("Composer:"), composer }, { tr("Kind of work:"), category } })
+    const std::pair<QString, QComboBox*> rows[] = {
+        { tr("Genre:"), genre }, { tr("Composer:"), composer }, { tr("Kind of work:"), category } };
+    for (const auto& row : rows)
     {
         auto* h = new QHBoxLayout;
         auto* l = new QLabel(row.first);
