@@ -13,6 +13,10 @@ New: "Why this piece?"
   how much more or less likely it is than an average piece, and its history. The rating of the
   recording can be set by hand from the same window.
 
+Changed: the Radio page
+- The form for adding stations is now in a "Manage stations" window, opened from a button on the Radio
+  page. The same window lists the stations you added, with a Remove button each.
+
 Web app
 - Swiping up on the mini player bar opens the player, like tapping it.
 
