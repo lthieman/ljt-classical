@@ -13,6 +13,9 @@ New: "Why this piece?"
   how much more or less likely it is than an average piece, and its history. The rating of the
   recording can be set by hand from the same window.
 
+Web app
+- Swiping up on the mini player bar opens the player, like tapping it.
+
 ## 0.1.19 - 2026-12-16
 
 New: the radio learns from the circumstances
