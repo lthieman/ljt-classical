@@ -93,6 +93,8 @@ public:
      * with the score, the circumstances and the history, and a way to set the
      * rating by hand */
     Q_INVOKABLE void whyThisPiece();
+    /* Opens a window to add stations and to remove the ones added by hand */
+    Q_INVOKABLE void manageStations();
 
     bool active() const { return m_active; }
     QVariantList stations() const { return m_stations; }
@@ -113,6 +115,9 @@ signals:
     void messageChanged();
 
 private:
+    static QStringList categoryNames();
+    static QString describeStation(const QString& filterJson);
+
     struct Where { int piece = -1; int track = -1; };
 
     void onCurrentItemChanged();

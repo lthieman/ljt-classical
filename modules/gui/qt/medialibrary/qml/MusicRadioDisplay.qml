@@ -165,59 +165,14 @@ Widgets.PageExt {
                                     elide: Text.ElideRight
                                     text: qsTr("%1 pieces · %2 played").arg(card.modelData.pieces).arg(card.modelData.played)
                                 }
-                                Widgets.ButtonExt {
-                                    visible: !card.modelData.builtin
-                                    text: qsTr("Remove")
-                                    onClicked: root.radio.deleteStation(card.modelData.id)
-                                }
                             }
                         }
                     }
                 }
 
-                Widgets.SubtitleLabel {
-                    color: theme.accent
-                    Layout.fillWidth: true
-                    Layout.topMargin: VLCStyle.margin_normal
-                    font.pixelSize: VLCStyle.fontSize_xlarge
-                    text: qsTr("Add a station")
-                }
-
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: VLCStyle.margin_small
-
-                    Widgets.TextFieldExt {
-                        id: newName
-                        width: VLCStyle.dp(220, VLCStyle.scale)
-                        placeholderText: qsTr("Name")
-                    }
-                    Widgets.ComboBoxExt {
-                        id: newGenre
-                        implicitWidth: VLCStyle.dp(160, VLCStyle.scale)
-                        model: [qsTr("Any genre")].concat(root.radio.genres)
-                    }
-                    Widgets.ComboBoxExt {
-                        id: newComposer
-                        implicitWidth: VLCStyle.dp(200, VLCStyle.scale)
-                        model: [qsTr("Any composer")].concat(root.radio.composers)
-                    }
-                    Widgets.ComboBoxExt {
-                        id: newCategory
-                        implicitWidth: VLCStyle.dp(180, VLCStyle.scale)
-                        model: [qsTr("Any kind of work")].concat(root.categoryNames)
-                    }
-                    Widgets.ButtonExt {
-                        text: qsTr("Add")
-                        enabled: newName.text.trim().length > 0
-                        onClicked: {
-                            root.radio.createStation(newName.text,
-                                                     newGenre.currentIndex > 0 ? newGenre.currentText : "",
-                                                     newComposer.currentIndex > 0 ? newComposer.currentText : "",
-                                                     newCategory.currentIndex - 1)
-                            newName.text = ""
-                        }
-                    }
+                Widgets.ButtonExt {
+                    text: qsTr("Manage stations")
+                    onClicked: root.radio.manageStations()
                 }
 
                 Widgets.LabelExt {

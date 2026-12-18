@@ -17,6 +17,8 @@
 #include <QComboBox>
 #include <QDateTime>
 #include <QDialog>
+#include <QFrame>
+#include <QLineEdit>
 #include <QLabel>
 #include <QLocale>
 #include <QPointer>
@@ -177,6 +179,30 @@ void RadioSession::record(const RadioPiece& piece, int action, double frac)
                                      VLC_ML_DEVICE_DESKTOP);
         },
         [](quint64, Ctx&) {}, RadioQueue);
+}
+
+QStringList RadioSession::categoryNames()
+{
+    return { tr("Symphonies"), tr("Concertos"), tr("Chamber music"), tr("Sonatas"),
+             tr("Piano and solo pieces"), tr("Variations"), tr("Orchestral"), tr("Vocal"),
+             tr("Sacred and choral"), tr("Opera and ballet"), tr("Other") };
+}
+
+QString RadioSession::describeStation(const QString& filterJson)
+{
+    const QJsonObject f = QJsonDocument::fromJson(filterJson.toUtf8()).object();
+    QStringList parts;
+    if (f.contains("genre"))
+        parts << f.value("genre").toString();
+    if (f.contains("composer"))
+        parts << f.value("composer").toString();
+    if (f.contains("category"))
+    {
+        const int c = f.value("category").toInt(-1);
+        if (c >= 0 && c < categoryNames().size())
+            parts << categoryNames().at(c);
+    }
+    return parts.isEmpty() ? tr("The whole library") : parts.join(QString::fromUtf8(" \u00B7 "));
 }
 
 void RadioSession::refreshStations()
@@ -719,6 +745,123 @@ QString whyHtml(const Why& w)
     h += "</p>";
     return h;
 }
+}
+
+void RadioSession::manageStations()
+{
+    static QPointer<QDialog> open;
+    if (open)
+    {
+        open->raise();
+        open->activateWindow();
+        return;
+    }
+    auto* dialog = new QDialog();
+    open = dialog;
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(tr("Manage stations"));
+    dialog->resize(520, 520);
+    auto* layout = new QVBoxLayout(dialog);
+
+    auto* ownTitle = new QLabel(tr("<b>Your own stations</b>"));
+    layout->addWidget(ownTitle);
+    auto* ownBox = new QVBoxLayout;
+    layout->addLayout(ownBox);
+
+    auto* line = new QFrame;
+    line->setFrameShape(QFrame::HLine);
+    layout->addWidget(line);
+
+    layout->addWidget(new QLabel(tr("<b>Add a station</b>")));
+    auto* name = new QLineEdit;
+    name->setPlaceholderText(tr("Name"));
+    layout->addWidget(name);
+    auto* genre = new QComboBox;
+    auto* composer = new QComboBox;
+    auto* category = new QComboBox;
+    const QStringList kinds = categoryNames();
+    category->addItem(tr("Any kind of work"));
+    category->addItems(kinds);
+    for (auto* row : { std::pair<QString, QComboBox*>{ tr("Genre:"), genre },
+                       { tr("Composer:"), composer }, { tr("Kind of work:"), category } })
+    {
+        auto* h = new QHBoxLayout;
+        auto* l = new QLabel(row.first);
+        l->setMinimumWidth(100);
+        h->addWidget(l);
+        h->addWidget(row.second, 1);
+        layout->addLayout(h);
+    }
+    auto* add = new QPushButton(tr("Add the station"));
+    add->setEnabled(false);
+    layout->addWidget(add, 0, Qt::AlignRight);
+    connect(name, &QLineEdit::textChanged, dialog,
+            [add](const QString& t) { add->setEnabled(!t.trimmed().isEmpty()); });
+
+    auto* status = new QLabel(message());
+    status->setWordWrap(true);
+    layout->addWidget(status);
+    layout->addStretch(1);
+    auto* close = new QPushButton(tr("Close"));
+    layout->addWidget(close, 0, Qt::AlignRight);
+    connect(close, &QPushButton::clicked, dialog, &QDialog::close);
+
+    auto fillChoices = [this, genre, composer]() {
+        const QString g = genre->currentText(), c = composer->currentText();
+        genre->clear();
+        genre->addItem(tr("Any genre"));
+        genre->addItems(m_genres);
+        composer->clear();
+        composer->addItem(tr("Any composer"));
+        composer->addItems(m_composers);
+        if (int i = genre->findText(g); i > 0)
+            genre->setCurrentIndex(i);
+        if (int i = composer->findText(c); i > 0)
+            composer->setCurrentIndex(i);
+    };
+    auto fillStations = [this, ownBox, dialog]() {
+        while (QLayoutItem* it = ownBox->takeAt(0))
+        {
+            delete it->widget();
+            delete it;
+        }
+        bool any = false;
+        for (const QVariant& v : std::as_const(m_stations))
+        {
+            const QVariantMap m = v.toMap();
+            if (m.value("builtin").toBool())
+                continue;
+            any = true;
+            const qint64 id = m.value("id").toLongLong();
+            auto* row = new QWidget;
+            auto* h = new QHBoxLayout(row);
+            h->setContentsMargins(0, 0, 0, 0);
+            auto* l = new QLabel(QString("<b>%1</b><br>%2").arg(m.value("name").toString().toHtmlEscaped(),
+                                 describeStation(m.value("filter").toString()).toHtmlEscaped()));
+            h->addWidget(l, 1);
+            auto* remove = new QPushButton(tr("Remove"));
+            h->addWidget(remove);
+            connect(remove, &QPushButton::clicked, dialog, [this, id]() { deleteStation(id); });
+            ownBox->addWidget(row);
+        }
+        if (!any)
+            ownBox->addWidget(new QLabel(tr("You haven't added any stations yet.")));
+    };
+    connect(this, &RadioSession::choicesChanged, dialog, fillChoices);
+    connect(this, &RadioSession::stationsChanged, dialog, fillStations);
+    connect(this, &RadioSession::messageChanged, dialog, [this, status]() { status->setText(message()); });
+    connect(add, &QPushButton::clicked, dialog, [this, name, genre, composer, category]() {
+        createStation(name->text(),
+                      genre->currentIndex() > 0 ? genre->currentText() : QString(),
+                      composer->currentIndex() > 0 ? composer->currentText() : QString(),
+                      category->currentIndex() - 1);
+        name->clear();
+    });
+    fillChoices();
+    fillStations();
+    refreshChoices();
+    refreshStations();
+    dialog->show();
 }
 
 void RadioSession::whyThisPiece()
