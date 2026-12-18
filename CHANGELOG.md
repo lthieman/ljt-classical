@@ -4,7 +4,7 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 <https://github.com/lthieman/ljt-classical/releases>. (The changelog of upstream VLC is in
 [NEWS](NEWS).)
 
-## Unreleased
+## 0.1.20 - 2026-12-18
 
 New: "Why this piece?"
 - A button in the Radio tab (desktop) and next to the radio controls (web app) tells why the piece
@@ -19,6 +19,8 @@ Changed: the Radio page
 
 Web app
 - Swiping up on the mini player bar opens the player, like tapping it.
+- The composer of a work is passed to the phone's media session as the album, so a car's display can
+  show it (a car shows only title, artist and album over Bluetooth). Music without a composer is unchanged.
 
 ## 0.1.19 - 2026-12-16
 
