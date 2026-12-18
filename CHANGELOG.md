@@ -4,6 +4,12 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 <https://github.com/lthieman/ljt-classical/releases>. (The changelog of upstream VLC is in
 [NEWS](NEWS).)
 
+## Unreleased
+
+Changed: the web app's Radio page
+- Like the desktop app, the web app has a "Manage stations" button instead of the add-station form on
+  the page. It opens a sheet that lists the stations you added, with Remove, and the form to add one.
+
 ## 0.1.21 - 2026-12-18
 
 This release contains everything that was meant for 0.1.20, which was tagged but not released: its

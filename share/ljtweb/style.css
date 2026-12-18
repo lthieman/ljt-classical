@@ -169,6 +169,17 @@ body.ctx-open .ctx input { -webkit-user-select: text !important; user-select: te
 .station-form input, .station-form select { padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--separator);
   background: var(--panel); color: var(--fg); font-size: 1rem; max-width: 100%; }
 
+/* manage stations */
+.radio-manage { padding: 0 var(--gap); margin: 18px 0 0; }
+.btn.manage { display: inline-flex; align-items: center; gap: 10px; }
+.btn.manage svg { width: 22px; height: 22px; fill: currentColor; }
+.own-stations { list-style: none; margin: 0; padding: 0 var(--gap); }
+.own-stations li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0;
+  border-bottom: 1px solid var(--separator); }
+.own-stations .t { font-weight: 600; }
+.own-stations .cs { color: var(--fg2); font-size: .85rem; }
+#manage-body { padding-bottom: 32px; }
+
 /* why this piece */
 #why-body { padding: 12px var(--gap) 32px; }
 #why-body h3 { margin: 18px 0 4px; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }

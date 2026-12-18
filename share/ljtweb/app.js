@@ -27,6 +27,7 @@ const ICONS = {
   up: '<path d="M1 21h4V9H1zm22-11a2 2 0 0 0-2-2h-6.3l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.2 1 7.6 7.6C7.2 8 7 8.5 7 9v10a2 2 0 0 0 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73z"/>',
   down2: '<path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2a2 2 0 0 0 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5a2 2 0 0 0-2-2zm4 0v12h4V3z"/>',
   swap: '<path d="M6.99 11 3 15l3.99 4v-3H14v-2H6.99zM21 9l-3.99-4v3H10v2h7.01v3z"/>',
+  radio: '<path d="M3.24 6.15C2.51 6.43 2 7.17 2 8v12c0 1.1.89 2 2 2h16c1.11 0 2-.9 2-2V8c0-1.11-.89-2-2-2H8.3l8.26-3.34L15.88 1 3.24 6.15zM7 20c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm13-8h-2v-2h-2v2H4V8h16v4z"/>',
   info: '<path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>',
 };
 function icon(name) {
@@ -856,7 +857,7 @@ function renderQueue() {
 }
 
 /* the sheets */
-const sheets = ['player', 'queue', 'why-sheet'];
+const sheets = ['player', 'queue', 'why-sheet', 'manage-sheet'];
 function openSheet(id) { sheets.forEach(s => { $(s).hidden = s !== id; }); renderQueue(); }
 function closeSheets() { sheets.forEach(s => { $(s).hidden = true; }); }
 
@@ -944,6 +945,38 @@ function describeStation(filterText) {
 }
 const STATION_KINDS = ['Symphonies', 'Concertos', 'Chamber music', 'Sonatas', 'Piano and solo pieces', 'Variations',
                        'Orchestral', 'Vocal', 'Sacred and choral', 'Opera and ballet', 'Other'];
+/* the sheet that lists the stations you added, with Remove, and the form that adds one */
+let stationsChanged = false;
+async function manageStations() {
+  $('manage-sheet').hidden = false;
+  const body = $('manage-body');
+  const draw = async () => {
+    try {
+      await refreshCaps();
+      if (!caps.playlists) {
+        body.replaceChildren(h('p', { class: 'radio-intro' }, 'Adding stations from here is switched off. It can be turned on in the ' +
+          'LJT-Classical preferences, under Web.'));
+        return;
+      }
+      const own = (await apiFull('api/radio/stations')).items.filter(s => !s.builtin);
+      const changed = async () => { stationsChanged = true; await draw(); };
+      body.replaceChildren(
+        h('h2', { class: 'radio-head' }, 'Your own stations'),
+        own.length ? h('ul', { class: 'own-stations' }, own.map(s => h('li', {},
+          h('div', {}, h('div', { class: 't' }, s.name), h('div', { class: 'cs' }, describeStation(s.filter))),
+          h('button', { class: 'btn small', onclick: async () => {
+            if (!confirm(`Remove the station \u201C${s.name}\u201D?`)) return;
+            try { await post(`api/radio/remove?station=${s.id}`); await changed(); } catch (err) { toast(err.message); }
+          } }, 'Remove'))))
+          : h('p', { class: 'radio-intro' }, 'You haven\u2019t added any stations yet.'),
+        h('h2', { class: 'radio-head' }, 'Add a station'),
+        stationForm(changed));
+    } catch (e) { body.replaceChildren(h('p', {}, e.message)); }
+  };
+  body.replaceChildren(h('p', {}, 'Loading...'));
+  await draw();
+}
+
 /* the form that adds a station: a name and any of genre, composer, kind of work */
 function stationForm(done) {
   const name = h('input', { type: 'text', maxlength: '200', placeholder: 'Name', 'aria-label': 'Name of the station' });
@@ -983,8 +1016,6 @@ const view = {
   async radio() {
     this.title('LJT-Classical', false);
     const stations = (await apiFull('api/radio/stations')).items;
-    await refreshCaps();
-    const reload = () => { route(); };
     const cards = stations.map(s => {
       const playing = radio.on && radio.station === s.id;
       const card = h('div', { class: 'card station-card' + (playing ? ' playing' : ''), tabindex: 0, role: 'button',
@@ -994,12 +1025,6 @@ const view = {
         h('div', { class: 'ct' }, s.name),
         h('div', { class: 'cs' }, describeStation(s.filter)),
         h('div', { class: 'cs' }, `${plural(s.pieces || 0, 'piece', 'pieces')} \u00B7 ${s.played || 0} played`));
-      if (!s.builtin && caps.playlists)
-        card.append(h('button', { class: 'btn small', onclick: async e => {
-          e.stopPropagation();
-          if (!confirm(`Remove the station \u201C${s.name}\u201D?`)) return;
-          try { await post(`api/radio/remove?station=${s.id}`); reload(); } catch (err) { toast(err.message); }
-        } }, 'Remove'));
       return card;
     });
     return [
@@ -1007,10 +1032,8 @@ const view = {
          'and the radio learns what you like.'),
       h('h2', { class: 'radio-head' }, 'Your stations'),
       h('div', { class: 'grid' }, cards),
-      h('h2', { class: 'radio-head' }, 'Add a station'),
-      caps.playlists ? stationForm(reload)
-        : h('p', { class: 'radio-intro' }, 'Adding stations from here is switched off. It can be turned on in the ' +
-            'LJT-Classical preferences, under Web.'),
+      h('p', { class: 'radio-manage' },
+        h('button', { class: 'btn manage', onclick: manageStations }, icon('radio'), h('span', {}, 'Manage stations'))),
     ];
   },
   async listing(kind) {
@@ -1303,6 +1326,11 @@ function init() {
   $('another').addEventListener('click', radioAnother);
   setIcon($('why'), 'info');
   $('why').addEventListener('click', radioWhy);
+  setIcon($('manage-close'), 'down');
+  $('manage-close').addEventListener('click', () => {
+    $('manage-sheet').hidden = true; $('manage-body').replaceChildren();
+    if (stationsChanged) { stationsChanged = false; route(); }   // show the changed list behind
+  });
   setIcon($('why-close'), 'down');
   $('why-close').addEventListener('click', () => { $('why-sheet').hidden = true; $('why-body').replaceChildren(); });
 
