@@ -34,6 +34,68 @@ Widgets.PageExt {
         qsTr("Sonatas"), qsTr("Piano and solo pieces"), qsTr("Variations"), qsTr("Orchestral"),
         qsTr("Vocal"), qsTr("Sacred and choral"), qsTr("Opera and ballet"), qsTr("Other")]
 
+    // A small line drawing of a radio, in the colour of the text beside it
+    component RadioGlyph: Item {
+        id: glyph
+
+        property real size: VLCStyle.icon_normal
+        property color glyphColor: "white"
+        readonly property real line: Math.max(1, Math.round(size * 0.09))
+
+        implicitWidth: size * 1.4
+        implicitHeight: size
+        Layout.preferredWidth: implicitWidth
+        Layout.preferredHeight: implicitHeight
+
+        // the aerial
+        Rectangle {
+            x: glyph.size * 0.85
+            y: glyph.size * 0.02
+            width: glyph.line
+            height: glyph.size * 0.45
+            color: glyph.glyphColor
+            transformOrigin: Item.Bottom
+            rotation: 28
+        }
+        // the case
+        Rectangle {
+            y: glyph.size * 0.3
+            width: parent.width
+            height: glyph.size * 0.7
+            radius: glyph.size * 0.1
+            color: "transparent"
+            border.width: glyph.line
+            border.color: glyph.glyphColor
+        }
+        // the speaker
+        Rectangle {
+            x: glyph.size * 0.17
+            y: glyph.size * 0.65 - width / 2
+            width: glyph.size * 0.36
+            height: width
+            radius: width / 2
+            color: "transparent"
+            border.width: glyph.line
+            border.color: glyph.glyphColor
+        }
+        // the dial and the button
+        Rectangle {
+            x: glyph.size * 0.8
+            y: glyph.size * 0.52
+            width: glyph.size * 0.46
+            height: glyph.line
+            color: glyph.glyphColor
+        }
+        Rectangle {
+            x: glyph.size * 0.92
+            y: glyph.size * 0.72
+            width: glyph.size * 0.22
+            height: width
+            radius: width / 2
+            color: glyph.glyphColor
+        }
+    }
+
     // What a station plays, in words
     function describe(filterJson) {
         if (!filterJson)
@@ -171,8 +233,26 @@ Widgets.PageExt {
                 }
 
                 Widgets.ButtonExt {
+                    id: manageButton
+
                     text: qsTr("Manage stations")
                     onClicked: root.radio.manageStations()
+
+                    // the icon font has no radio, so the button draws its own next to the text
+                    contentItem: RowLayout {
+                        spacing: VLCStyle.margin_xsmall
+
+                        Item { Layout.fillWidth: true }
+                        RadioGlyph {
+                            size: manageButton.iconSize
+                            glyphColor: manageButton.color
+                        }
+                        Widgets.LabelExt {
+                            text: manageButton.text
+                            color: manageButton.color
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
                 }
 
                 Widgets.LabelExt {
