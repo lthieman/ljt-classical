@@ -4,7 +4,10 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 <https://github.com/lthieman/ljt-classical/releases>. (The changelog of upstream VLC is in
 [NEWS](NEWS).)
 
-## 0.1.20 - 2026-12-18
+## 0.1.21 - 2026-12-18
+
+This release contains everything that was meant for 0.1.20, which was tagged but not released: its
+automatic tests failed on the build machine, which cannot scan folders of music.
 
 New: "Why this piece?"
 - A button in the Radio tab (desktop) and next to the radio controls (web app) tells why the piece
