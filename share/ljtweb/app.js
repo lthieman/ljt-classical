@@ -823,7 +823,10 @@ function mediaSession(t) {
   if (!('mediaSession' in navigator)) return;
   const art = new URL(artUrl(t), location.href).href;
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: t.title, artist: t.sub.split(' – ')[0] || t.composer || '', album: t.sub.split(' – ')[1] || '',
+    /* a car shows only title, artist and album (Bluetooth has no field for a composer), so the
+       composer of a work goes in the album slot; music without a composer is passed as before */
+    title: t.title, artist: t.sub.split(' – ')[0] || t.composer || '',
+    album: t.composer || t.sub.split(' – ')[1] || '',
     artwork: [{ src: art, sizes: '512x512' }],
   });
   navigator.mediaSession.playbackState = active().paused ? 'paused' : 'playing';
