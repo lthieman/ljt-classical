@@ -77,6 +77,7 @@
 #include <QListWidget>
 #include <QSignalBlocker>
 #include <QCompleter>
+#include <QGraphicsOpacityEffect>
 #include <QFile>
 #include <QHash>
 #include <QLocale>
@@ -1165,12 +1166,22 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                 configBool( r.option, r.check );
             /* the position only matters when the weather is looked up */
             auto showPosition = [&ui]( bool on ) {
-                ui.latitudeLabel->setEnabled( on );
-                ui.latitudeSpin->setEnabled( on );
-                ui.longitudeLabel->setEnabled( on );
-                ui.longitudeSpin->setEnabled( on );
-                ui.cityLabel->setEnabled( on );
-                ui.cityEdit->setEnabled( on );
+                /* the style does not grey disabled fields clearly, so fade them as well */
+                const std::vector<QWidget*> parts = {
+                    ui.cityLabel, ui.cityEdit, ui.latitudeLabel, ui.latitudeSpin,
+                    ui.longitudeLabel, ui.longitudeSpin };
+                for( QWidget* w : parts )
+                {
+                    w->setEnabled( on );
+                    if( on )
+                        w->setGraphicsEffect( nullptr );
+                    else
+                    {
+                        auto* fade = new QGraphicsOpacityEffect( w );
+                        fade->setOpacity( 0.4 );
+                        w->setGraphicsEffect( fade );
+                    }
+                }
             };
             /* the position serves the weather lookup and the daylight */
             auto positionNeeded = [&ui, showPosition]() {
@@ -1258,6 +1269,7 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
             for( const auto& r : floats )
                 if( module_config_t* c = config_FindConfig( r.option ) )
                     r.spin->setValue( config_GetFloat( c->psz_name ) );
+            positionNeeded();
 
             connect( ui.exportButton, &QPushButton::clicked, this, [this]() {
                 vlc_medialibrary_t* ml = vlc_ml_instance_get( p_intf );
