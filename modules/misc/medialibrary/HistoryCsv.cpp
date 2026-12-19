@@ -142,6 +142,7 @@ const char* const actions[] = { "", "finished", "skipped", "thumb_up", "thumb_do
 const char* const weathers[] = { "", "clear", "cloudy", "fog", "rain", "snow", "storm" };
 const char* const warmths[] = { "", "freezing", "cold", "mild", "warm", "hot" };
 const char* const devices[] = { "", "desktop", "web_app" };
+const char* const moods[] = { "", "calm", "cheerful", "wistful", "dramatic", "energetic", "focus" };
 const char* const weekdays[] = { "Sunday", "Monday", "Tuesday", "Wednesday",
                                  "Thursday", "Friday", "Saturday" };
 }
@@ -203,6 +204,7 @@ bool parseHistoryCsv( const std::string& input,
         e.weather = indexOf( weathers, 7, get( "weather" ) );
         e.warmth = indexOf( warmths, 6, get( "temperature" ) );
         e.device = indexOf( devices, 3, get( "device" ) );
+        e.mood = indexOf( moods, 7, get( "mood" ) );
         e.workTitle = get( "work_title" );
         e.mediaTitle = get( "recording_title" );
         e.composer = get( "composer" );

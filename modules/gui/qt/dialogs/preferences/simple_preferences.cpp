@@ -1149,6 +1149,7 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                 { "ml-radio-ctx-season", ui.ctxSeasonCheck },
                 { "ml-radio-ctx-weather", ui.ctxWeatherCheck },
                 { "ml-radio-ctx-device", ui.ctxDeviceCheck },
+                { "ml-radio-ctx-mood", ui.ctxMoodCheck },
                 { "ml-radio-southern", ui.southernCheck },
                 { "ml-radio-weather", ui.weatherCheck },
             };

@@ -28,7 +28,20 @@ Widgets.PageExt {
     Component.onCompleted: {
         radio.refreshStations()
         radio.refreshChoices()
+        radio.refreshMood()
     }
+
+    // a mood lapses by itself after about three hours: notice when it has
+    Timer {
+        interval: 60000
+        running: root.visible
+        repeat: true
+        onTriggered: root.radio.refreshMood()
+    }
+
+    // the moods the radio can be told about, in the order of vlc_ml_radio_mood_t after "none"
+    readonly property var moodNames: [qsTr("Calm"), qsTr("Cheerful"), qsTr("Wistful"),
+        qsTr("Dramatic"), qsTr("Energetic"), qsTr("Focus")]
 
     readonly property var categoryNames: [qsTr("Symphonies"), qsTr("Concertos"), qsTr("Chamber music"),
         qsTr("Sonatas"), qsTr("Piano and solo pieces"), qsTr("Variations"), qsTr("Orchestral"),
@@ -145,6 +158,42 @@ Widgets.PageExt {
                     text: qsTr("Click a station and the music starts, one work after another. " +
                                "Give a piece a thumbs up or down, or skip it with Next, and the radio " +
                                "learns what you like. The buttons are in the player controls.")
+                }
+
+                Widgets.SubtitleLabel {
+                    color: theme.accent
+                    Layout.fillWidth: true
+                    Layout.topMargin: VLCStyle.margin_normal
+                    font.pixelSize: VLCStyle.fontSize_xlarge
+                    text: qsTr("Your mood")
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: VLCStyle.margin_small
+
+                    Repeater {
+                        model: root.moodNames
+
+                        Widgets.ButtonExt {
+                            required property int index
+                            required property string modelData
+
+                            text: modelData
+                            checked: root.radio.mood === index + 1
+                            // choosing the mood that is on switches it off
+                            onClicked: root.radio.setMood(checked ? 0 : index + 1)
+                        }
+                    }
+                }
+
+                Widgets.LabelExt {
+                    color: theme.fg.secondary
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: root.radio.mood > 0
+                          ? qsTr("The radio is learning what you like when you are in this mood. It lapses by itself after about three hours.")
+                          : qsTr("Optional. Tell the radio your mood and it learns which music you enjoy in it. It lapses by itself after about three hours.")
                 }
 
                 Widgets.SubtitleLabel {

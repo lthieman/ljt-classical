@@ -32,7 +32,8 @@
  *   POST /api/playlists/<id>/append?tracks=<id>,<id>,...   (at most 500)
  *   GET /api/radio/stations | next | another | why   (radio mode: what to play, and why)
  *   POST /api/radio/station?name=&genre=&composer=&category= | remove?station=
- *   POST /api/radio/event?media=&work=&station=&action=&percent= | rate?media=&stars=
+ *   POST /api/radio/event?media=&work=&station=&action=&percent= | rate?media=&stars= | mood?value=
+ *   GET /api/radio/mood   (the declared mood, 0 to 6, and the seconds before it lapses)
  *   GET /media/<track id>            audio, with Range support
  *   GET /art/<track id>[?size=small] artwork of a track
  *   GET /<anything else>             static files of the web app
@@ -1556,6 +1557,17 @@ static int ApiRadio(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
             int len = snprintf(body, sizeof (body), "{\"id\":%" PRId64 "}", id);
             return SendBody(tls, rq, 200, "OK", "application/json", body, len, NULL, true);
         }
+        if (!strcmp(what, "mood"))
+        {
+            /* the declared mood, 0 clears it; like a thumb it only tells the radio something */
+            unsigned value = query != NULL ? QueryNumber(query, "value", 99, 99) : 99;
+            if (value > VLC_ML_MOOD_FOCUS
+             || vlc_ml_radio_set_mood(ml, (vlc_ml_radio_mood_t)value) != VLC_SUCCESS)
+                return SendError(tls, rq, 400, "Bad Request", NULL);
+            static const char ok[] = "{\"ok\":true}";
+            return SendBody(tls, rq, 200, "OK", "application/json", ok,
+                            sizeof (ok) - 1, NULL, true);
+        }
         if (!strcmp(what, "rate"))
         {
             /* the stars of a recording, 0 clears them; like a thumb, it only tells the radio what the listener thinks */
@@ -1584,6 +1596,15 @@ static int ApiRadio(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
         static const char ok[] = "{\"ok\":true}";
         return SendBody(tls, rq, 200, "OK", "application/json", ok,
                         sizeof (ok) - 1, NULL, true);
+    }
+
+    if (!strcmp(what, "mood"))
+    {
+        int left = 0;
+        int mood = (int)vlc_ml_radio_get_mood(ml, &left);
+        char body[64];
+        int len = snprintf(body, sizeof (body), "{\"mood\":%d,\"left\":%d}", mood, left);
+        return SendBody(tls, rq, 200, "OK", "application/json", body, len, NULL, true);
     }
 
     if (strcmp(what, "stations") && strcmp(what, "next") && strcmp(what, "another")

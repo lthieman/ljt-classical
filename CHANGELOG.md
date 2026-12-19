@@ -6,6 +6,15 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 
 ## Unreleased
 
+New: tell the radio your mood
+- The Radio page (desktop and web app) has mood buttons: Calm, Cheerful, Wistful, Dramatic, Energetic and
+  Focus. Choose one and the radio notes, as it does for the time of day or the weather, which composers
+  and genres you finish or skip in that mood, and leans toward what you enjoy then. Choose it again to
+  switch it off. A mood lapses by itself after about three hours, so a forgotten one doesn't skew
+  later listening. It is optional, and can be switched off under Preferences > Radio.
+- The play history remembers the mood (database model 52: an existing library is upgraded, and a copy
+  of the old database is kept first). The exported CSV has a new `mood` column; older files still import.
+
 Changed: the web app's Radio page
 - Like the desktop app, the web app has a "Manage stations" button instead of the add-station form on
   the page. It opens a sheet that lists the stations you added, with Remove, and the form to add one.

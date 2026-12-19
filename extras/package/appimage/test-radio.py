@@ -39,7 +39,7 @@ class Event(ctypes.Structure):
     _fields_ = [("id", ctypes.c_int64), ("media", ctypes.c_int64), ("work", ctypes.c_int64),
                 ("station", ctypes.c_int64), ("ts", ctypes.c_int64),
                 ("hour", ctypes.c_uint8), ("weekday", ctypes.c_uint8), ("month", ctypes.c_uint8),
-                ("weather", ctypes.c_uint8), ("warmth", ctypes.c_uint8), ("device", ctypes.c_uint8),
+                ("weather", ctypes.c_uint8), ("warmth", ctypes.c_uint8), ("device", ctypes.c_uint8), ("mood", ctypes.c_uint8),
                 ("action", ctypes.c_int), ("fraction", ctypes.c_float),
                 ("media_title", ctypes.c_char_p), ("work_title", ctypes.c_char_p)]
 
@@ -74,7 +74,7 @@ def events(kind, ident, limit=10):
     n = ctypes.c_size_t.from_address(out.value).value
     res = [Event.from_address(out.value + 8 + i * ctypes.sizeof(Event)) for i in range(n)]
     snap = [(e.media, e.work, e.station, e.action, round(e.fraction, 2),
-             (e.media_title or b"").decode(), (e.work_title or b"").decode(), e.device, e.weather) for e in res]
+             (e.media_title or b"").decode(), (e.work_title or b"").decode(), e.device, e.weather, e.mood) for e in res]
     core.vlc_ml_play_event_list_release(ctypes.c_void_p(out.value))
     return snap
 
@@ -112,6 +112,19 @@ check("set rating 4", ctl("VLC_ML_MEDIA_SET_RATING", ctypes.c_int64(mid), ctypes
 check("rating 6 refused", ctl("VLC_ML_MEDIA_SET_RATING", ctypes.c_int64(mid), ctypes.c_int(6)) != 0 and rating() == 4)
 check("rating on a missing media refused", ctl("VLC_ML_MEDIA_SET_RATING", ctypes.c_int64(99999), ctypes.c_int(3)) != 0)
 
+# --- the declared mood
+def mood():
+    m, left = ctypes.c_int(-1), ctypes.c_int(-1)
+    rc = ctl("VLC_ML_RADIO_GET_MOOD", ctypes.byref(m), ctypes.byref(left))
+    return (m.value, left.value) if rc == 0 else None
+check("no mood to begin with", mood() == (0, 0), str(mood()))
+check("set a mood", ctl("VLC_ML_RADIO_SET_MOOD", ctypes.c_int(3)) == 0)
+mm = mood()
+check("the mood is kept, and lapses in about three hours",
+      mm is not None and mm[0] == 3 and 10700 <= mm[1] <= 10800, str(mm))
+check("a mood out of range is refused and changes nothing",
+      ctl("VLC_ML_RADIO_SET_MOOD", ctypes.c_int(9)) != 0 and mood()[0] == 3)
+
 # --- play events
 rc = ctl("VLC_ML_RECORD_PLAY_EVENT", ctypes.c_int64(mid), ctypes.c_int64(0), ctypes.c_int64(sid.value),
          ctypes.c_int(2), ctypes.c_double(0.4), ctypes.c_int(2))
@@ -125,6 +138,7 @@ check("events newest first, rating logged too",
 check("event remembers where it was played, and no weather without the lookup",
       ev is not None and ev[0][7] == 2 and ev[0][8] == 0, str(ev))
 check("event keeps the media title", ev is not None and ev[0][5] != "", str(ev))
+check("the event remembers the declared mood", events("VLC_ML_PLAY_EVENTS_OF_MEDIA", mid)[0][9] == 3)
 
 # --- why this piece (needs a real recording: scan a small folder)
 import wave
@@ -199,6 +213,7 @@ check("export: byte order mark, header and one line per event",
       and lines[-1] == "", str(lines))
 check("export: the skip carries action, station, device",
       any(",skipped,0.400," in l and ",desktop" not in l and ",web_app," in l for l in lines), str(lines))
+check("export: the mood is named", any(",wistful," in l for l in lines), str(lines))
 check("export: no leftover partial file", not os.path.exists(out + ".part"))
 check("export to an impossible place fails cleanly",
       ctl("VLC_ML_EXPORT_PLAY_HISTORY", os.path.join(prof, "no", "such", "dir", "h.csv").encode()) != 0)

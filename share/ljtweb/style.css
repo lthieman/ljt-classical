@@ -169,6 +169,10 @@ body.ctx-open .ctx input { -webkit-user-select: text !important; user-select: te
 .station-form input, .station-form select { padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--separator);
   background: var(--panel); color: var(--fg); font-size: 1rem; max-width: 100%; }
 
+/* mood */
+.moods { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px var(--gap) 0; }
+.btn.chip.on { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+
 /* manage stations */
 .radio-manage { padding: 0 var(--gap); margin: 18px 0 0; }
 .btn.manage { display: inline-flex; align-items: center; gap: 10px; }

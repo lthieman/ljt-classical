@@ -65,6 +65,7 @@ class RadioSession : public QObject
     Q_PROPERTY(bool active READ active NOTIFY activeChanged FINAL)
     Q_PROPERTY(QVariantList stations READ stations NOTIFY stationsChanged FINAL)
     /* what a station can be limited to (names), for the station editor */
+    Q_PROPERTY(int mood READ mood NOTIFY moodChanged FINAL)
     Q_PROPERTY(QStringList genres READ genres NOTIFY choicesChanged FINAL)
     Q_PROPERTY(QStringList composers READ composers NOTIFY choicesChanged FINAL)
     Q_PROPERTY(QString stationName READ stationName NOTIFY activeChanged FINAL)
@@ -80,6 +81,9 @@ public:
 
     Q_INVOKABLE void refreshStations();
     Q_INVOKABLE void refreshChoices();
+    /* The mood the listener declared (0 for none), which lapses by itself after about three hours */
+    Q_INVOKABLE void refreshMood();
+    Q_INVOKABLE void setMood(int mood);
     /* An empty genre / composer, or a negative category, means "any" */
     Q_INVOKABLE void createStation(const QString& name, const QString& genre,
                                    const QString& composer, int category);
@@ -98,6 +102,7 @@ public:
 
     bool active() const { return m_active; }
     QVariantList stations() const { return m_stations; }
+    int mood() const { return m_mood; }
     QStringList genres() const { return m_genres; }
     QStringList composers() const { return m_composers; }
     QString stationName() const { return m_stationName; }
@@ -110,6 +115,7 @@ signals:
     void activeChanged();
     void stationsChanged();
     void choicesChanged();
+    void moodChanged();
     void likedChanged();
     void pieceChanged();
     void messageChanged();
@@ -141,6 +147,7 @@ private:
     bool m_starting = false;
     bool m_fetching = false;
     QVariantList m_stations;
+    int m_mood = 0;
     QStringList m_genres;
     QStringList m_composers;
     qint64 m_station = 0;

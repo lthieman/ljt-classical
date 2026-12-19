@@ -45,7 +45,8 @@
      <item row="4" column="0" colspan="2"><widget class="QCheckBox" name="ctxSeasonCheck"><property name="text"><string>Learn from the season</string></property></widget></item>
      <item row="5" column="0" colspan="2"><widget class="QCheckBox" name="ctxWeatherCheck"><property name="text"><string>Learn from the weather (needs the weather lookup below)</string></property></widget></item>
      <item row="6" column="0" colspan="2"><widget class="QCheckBox" name="ctxDeviceCheck"><property name="text"><string>Learn from where the music is played (desktop or phone)</string></property></widget></item>
-     <item row="7" column="0" colspan="2"><widget class="QCheckBox" name="southernCheck"><property name="text"><string>I live in the southern hemisphere (the seasons are reversed)</string></property></widget></item>
+     <item row="7" column="0" colspan="2"><widget class="QCheckBox" name="ctxMoodCheck"><property name="text"><string>Learn from the mood you declare on the Radio page</string></property></widget></item>
+     <item row="8" column="0" colspan="2"><widget class="QCheckBox" name="southernCheck"><property name="text"><string>I live in the southern hemisphere (the seasons are reversed)</string></property></widget></item>
     </layout></widget></item>
    <item><widget class="QGroupBox" name="group5"><property name="title"><string>Weather</string></property><layout class="QGridLayout" name="grid5">
      <item row="0" column="0" colspan="2"><widget class="QCheckBox" name="weatherCheck"><property name="text"><string>Look up the weather</string></property><property name="toolTip"><string>Off by default. This is the only part of the radio that uses the internet.</string></property></widget></item>

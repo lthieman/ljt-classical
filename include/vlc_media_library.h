@@ -503,6 +503,21 @@ typedef enum vlc_ml_listening_device_t
     VLC_ML_DEVICE_WEBAPP, /**< The phone web app */
 } vlc_ml_listening_device_t;
 
+/** The moods the listener can declare to the radio */
+typedef enum vlc_ml_radio_mood_t
+{
+    VLC_ML_MOOD_NONE = 0,
+    VLC_ML_MOOD_CALM,
+    VLC_ML_MOOD_CHEERFUL,
+    VLC_ML_MOOD_WISTFUL,
+    VLC_ML_MOOD_DRAMATIC,
+    VLC_ML_MOOD_ENERGETIC,
+    VLC_ML_MOOD_FOCUS,
+} vlc_ml_radio_mood_t;
+
+/** How long a declared mood lasts, in seconds */
+#define VLC_ML_MOOD_LASTS 10800
+
 typedef struct vlc_ml_play_event_t
 {
     int64_t i_id;
@@ -516,6 +531,7 @@ typedef struct vlc_ml_play_event_t
     uint8_t i_weather; /**< What the weather was: 1 clear, 2 cloudy, 3 fog, 4 rain, 5 snow, 6 storm; 0 unknown */
     uint8_t i_warmth; /**< 1 freezing (below 0), 2 cold (below 10), 3 mild (below 20), 4 warm (below 28), 5 hot; 0 unknown */
     uint8_t i_device; /**< A vlc_ml_listening_device_t */
+    uint8_t i_mood; /**< The mood declared at the time, a vlc_ml_radio_mood_t; 0 for none */
     int i_action; /**< A vlc_ml_play_event_action_t */
     float f_fraction; /**< Share of the piece heard, 0 to 1 */
     char* psz_media_title; /**< Titles at the time of the event */
@@ -889,6 +905,8 @@ enum vlc_ml_control
     VLC_ML_EXPORT_PLAY_HISTORY, /**< arg1: const char* path of the CSV file to write (UTF-8, comma separated, one line per event, oldest first); can fail */
     VLC_ML_IMPORT_PLAY_HISTORY, /**< arg1: const char* path of a file written by the export; arg2(out): vlc_ml_import_result_t*; events already in the history are skipped; can fail */
     VLC_ML_RADIO_EXPLAIN,       /**< arg1: work id (0 for a track without a work); arg2: id of any movement of the recording; arg3: a vlc_ml_listening_device_t (int); arg4(out): vlc_ml_radio_explanation_t**; fails when the piece is unknown */
+    VLC_ML_RADIO_SET_MOOD,      /**< arg1: a vlc_ml_radio_mood_t (int), VLC_ML_MOOD_NONE to clear it; it lapses by itself after VLC_ML_MOOD_LASTS seconds; fails when out of range */
+    VLC_ML_RADIO_GET_MOOD,      /**< arg1(out): int* the mood now (VLC_ML_MOOD_NONE once it has lapsed); arg2(out): int* seconds before it lapses (0 when none) */
 };
 
 /**
@@ -1618,6 +1636,27 @@ vlc_ml_radio_explain( vlc_medialibrary_t* p_ml, int64_t i_work_id,
                          (int)device, &res ) != VLC_SUCCESS )
         return NULL;
     return res;
+}
+
+/** Declares the listener's mood to the radio (VLC_ML_MOOD_NONE clears it) */
+static inline int
+vlc_ml_radio_set_mood( vlc_medialibrary_t* p_ml, vlc_ml_radio_mood_t mood )
+{
+    assert( p_ml != NULL );
+    return vlc_ml_control( p_ml, VLC_ML_RADIO_SET_MOOD, (int)mood );
+}
+
+/** The declared mood and the seconds left before it lapses; VLC_ML_MOOD_NONE when none */
+static inline vlc_ml_radio_mood_t
+vlc_ml_radio_get_mood( vlc_medialibrary_t* p_ml, int* pi_seconds_left )
+{
+    assert( p_ml != NULL );
+    int mood = VLC_ML_MOOD_NONE, left = 0;
+    if ( vlc_ml_control( p_ml, VLC_ML_RADIO_GET_MOOD, &mood, &left ) != VLC_SUCCESS )
+        mood = VLC_ML_MOOD_NONE;
+    if ( pi_seconds_left != NULL )
+        *pi_seconds_left = left;
+    return (vlc_ml_radio_mood_t)mood;
 }
 
 /** Another recording of a work, or NULL if it has only one */

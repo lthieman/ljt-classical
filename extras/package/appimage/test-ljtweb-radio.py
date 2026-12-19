@@ -80,6 +80,17 @@ if pick:
     s, b = req(f"/api/radio/rate?media={media}&stars=0", "POST")
     d = json.loads(req(f"/api/radio/why?work={work}&media={media}")[1])
     check("clearing the rating", s == 200 and d["rated"] == 0, str(d))
+# the declared mood
+s, b = req("/api/radio/mood"); d = json.loads(b) if s == 200 else {}
+check("mood: none at first", s == 200 and d.get("mood") == 0 and d.get("left") == 0, b)
+s, _ = req("/api/radio/mood?value=5", "POST"); check("mood: set", s == 200, s)
+s, b = req("/api/radio/mood"); d = json.loads(b) if s == 200 else {}
+check("mood: kept, lapses in about three hours", d.get("mood") == 5 and 10700 <= d.get("left", 0) <= 10800, b)
+s, _ = req("/api/radio/mood?value=7", "POST"); check("mood: out of range is refused", s == 400, s)
+s, _ = req("/api/radio/mood", "POST"); check("mood: no value is refused", s == 400, s)
+s, b = req("/api/radio/mood"); check("mood: still the same after a refusal", json.loads(b).get("mood") == 5, b)
+s, _ = req("/api/radio/mood?value=0", "POST"); check("mood: cleared", s == 200, s)
+s, b = req("/api/radio/mood"); check("mood: none again", json.loads(b).get("mood") == 0, b)
 s, b = req("/api/radio/why?work=0&media=999999"); check("why: unknown piece", s == 200 and json.loads(b) == {"found": False}, b)
 s, b = req("/api/radio/why?work=abc"); check("why: bad id is refused", s == 400, s)
 print("\nall passed" if not fails else f"\n{len(fails)} failed")

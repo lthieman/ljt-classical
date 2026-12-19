@@ -534,6 +534,7 @@ void MediaLibrary::applyRadioTuning()
     t.contextSeason = var_InheritBool( obj, "ml-radio-ctx-season" );
     t.contextWeather = var_InheritBool( obj, "ml-radio-ctx-weather" );
     t.contextDevice = var_InheritBool( obj, "ml-radio-ctx-device" );
+    t.contextMood = var_InheritBool( obj, "ml-radio-ctx-mood" );
     t.southernHemisphere = var_InheritBool( obj, "ml-radio-southern" );
     m_ml->setRadioTuning( t );
 }
@@ -547,7 +548,32 @@ medialibrary::RadioContext MediaLibrary::radioContext( int device )
     m_radioWeather->current( c.weather, c.warmth );
     if ( device >= VLC_ML_DEVICE_UNKNOWN && device <= VLC_ML_DEVICE_WEBAPP )
         c.device = static_cast<uint8_t>( device );
+    c.mood = static_cast<uint8_t>( radioMood() );
     return c;
+}
+
+int MediaLibrary::radioMood( int* left )
+{
+    const int mood = m_mood.load();
+    const int64_t remaining = m_moodUntil.load() - static_cast<int64_t>( time( nullptr ) );
+    if ( mood == VLC_ML_MOOD_NONE || remaining <= 0 )
+    {
+        if ( left != nullptr )
+            *left = 0;
+        return VLC_ML_MOOD_NONE;
+    }
+    if ( left != nullptr )
+        *left = static_cast<int>( remaining );
+    return mood;
+}
+
+bool MediaLibrary::setRadioMood( int mood )
+{
+    if ( mood < VLC_ML_MOOD_NONE || mood > VLC_ML_MOOD_FOCUS )
+        return false;
+    m_moodUntil = static_cast<int64_t>( time( nullptr ) ) + VLC_ML_MOOD_LASTS;
+    m_mood = mood;
+    return true;
 }
 
 namespace
@@ -575,6 +601,7 @@ vlc_ml_play_event_list_t* makeEventList( const std::vector<medialibrary::PlayEve
         o.i_weather = e.weather;
         o.i_warmth = e.warmth;
         o.i_device = e.device;
+        o.i_mood = e.mood;
         o.i_action = static_cast<int>( e.action );
         o.f_fraction = e.fraction;
         o.psz_media_title = strdup( e.mediaTitle.c_str() );
@@ -627,6 +654,7 @@ const char* actionName( medialibrary::PlayEventAction a )
 const char* const weatherNames[] = { "", "clear", "cloudy", "fog", "rain", "snow", "storm" };
 const char* const warmthNames[] = { "", "freezing", "cold", "mild", "warm", "hot" };
 const char* const deviceNames[] = { "", "desktop", "web_app" };
+const char* const moodNames[] = { "", "calm", "cheerful", "wistful", "dramatic", "energetic", "focus" };
 const char* const weekdayNames[] = { "Sunday", "Monday", "Tuesday", "Wednesday",
                                      "Thursday", "Friday", "Saturday" };
 
@@ -692,7 +720,7 @@ bool MediaLibrary::exportPlayHistory( const char* path )
     bool ok = fputs( "\xEF\xBB\xBF", f ) >= 0;
     ok = ok && fputs( "time_utc,unix_time,local_hour,weekday,month,action,"
                       "fraction_heard,station,composer,work_title,recording_title,"
-                      "weather,temperature,device,event_id,station_id,"
+                      "weather,temperature,device,mood,event_id,station_id,"
                       "work_id,media_id\r\n", f ) >= 0;
     for ( const auto& e : events )
     {
@@ -735,6 +763,8 @@ bool MediaLibrary::exportPlayHistory( const char* path )
         line += nameOf( warmthNames, e.warmth );
         line += ',';
         line += nameOf( deviceNames, e.device );
+        line += ',';
+        line += nameOf( moodNames, e.mood );
         line += ',' + std::to_string( e.id );
         line += ',' + std::to_string( e.stationId );
         line += ',' + std::to_string( e.workId );
@@ -1160,6 +1190,20 @@ int MediaLibrary::Control( int query, va_list args )
                 return VLC_EGENERIC;
             *out = strdup( composer->name().c_str() );
             return *out != nullptr ? VLC_SUCCESS : VLC_ENOMEM;
+        }
+        case VLC_ML_RADIO_SET_MOOD:
+        {
+            auto mood = va_arg( args, int );
+            return setRadioMood( mood ) ? VLC_SUCCESS : VLC_EINVAL;
+        }
+        case VLC_ML_RADIO_GET_MOOD:
+        {
+            auto outMood = va_arg( args, int* );
+            auto outLeft = va_arg( args, int* );
+            if ( outMood == nullptr || outLeft == nullptr )
+                return VLC_EINVAL;
+            *outMood = radioMood( outLeft );
+            return VLC_SUCCESS;
         }
         case VLC_ML_EXPORT_PLAY_HISTORY:
         {
@@ -3441,6 +3485,7 @@ vlc_module_begin()
     add_bool( "ml-radio-ctx-season", true, N_("Learn from the season"), nullptr )
     add_bool( "ml-radio-ctx-weather", true, N_("Learn from the weather"), nullptr )
     add_bool( "ml-radio-ctx-device", true, N_("Learn from where the music is played"), nullptr )
+    add_bool( "ml-radio-ctx-mood", true, N_("Learn from the mood you declare"), nullptr )
     add_bool( "ml-radio-southern", false, N_("I live in the southern hemisphere"), nullptr )
     add_bool( "ml-radio-weather", false, N_("Look up the weather"), N_("Asks open-meteo.com for the weather at the location below, about every half hour while the radio plays. The service is sent the location, rounded to about 11 km, and nothing else.") )
     add_float_with_range( "ml-radio-latitude", 0.f, -90.f, 90.f, N_("Latitude"), nullptr )

@@ -36,6 +36,7 @@ The history itself lives in the media library database (`ml.db` in
 | `weather` | `clear`, `cloudy`, `fog`, `rain`, `snow` or `storm`; blank unless the weather lookup was on |
 | `temperature` | `freezing` (below 0 °C), `cold` (below 10), `mild` (below 20), `warm` (below 28) or `hot`; blank unless the weather lookup was on |
 | `device` | Where it was played: `desktop` or `web_app` (the phone or browser app); blank if unknown |
+| `mood` | The mood the listener had declared: `calm`, `cheerful`, `wistful`, `dramatic`, `energetic` or `focus`; blank for none. Files from before this column was added import without it |
 | `event_id` | The event's number in the database |
 | `station_id`, `work_id`, `media_id` | Database numbers of the station, work and recording; 0 when there is none |
 
@@ -78,7 +79,7 @@ matter) and unknown columns are ignored.
 ## Example
 
 ```
-time_utc,unix_time,local_hour,weekday,month,action,fraction_heard,station,composer,work_title,recording_title,weather,temperature,device,event_id,station_id,work_id,media_id
-2026-12-16T21:14:05Z,1797455645,16,Wednesday,12,finished,1.000,Baroque,"Bach, Johann Sebastian",Brandenburg Concerto No. 3,I. Allegro,rain,cold,desktop,41,2,17,203
-2026-12-16T21:20:11Z,1797456011,16,Wednesday,12,skipped,0.080,Baroque,Telemann,Overture in D,I. Ouverture,rain,cold,web_app,42,2,23,311
+time_utc,unix_time,local_hour,weekday,month,action,fraction_heard,station,composer,work_title,recording_title,weather,temperature,device,mood,event_id,station_id,work_id,media_id
+2026-12-16T21:14:05Z,1797455645,16,Wednesday,12,finished,1.000,Baroque,"Bach, Johann Sebastian",Brandenburg Concerto No. 3,I. Allegro,rain,cold,desktop,calm,41,2,17,203
+2026-12-16T21:20:11Z,1797456011,16,Wednesday,12,skipped,0.080,Baroque,Telemann,Overture in D,I. Ouverture,rain,cold,web_app,,42,2,23,311
 ```

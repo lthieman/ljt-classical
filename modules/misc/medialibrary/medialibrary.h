@@ -37,6 +37,7 @@
 #include <vlc_cxx_helpers.hpp>
 #include <vlc_preparser.h>
 
+#include <atomic>
 #include <cstdarg>
 #include <type_traits>
 
@@ -155,6 +156,9 @@ public:
     /* What the radio knows of the circumstances: the weather when the user
      * allows it, and where the music is played */
     medialibrary::RadioContext radioContext( int device );
+    /* The declared mood, VLC_ML_MOOD_NONE once it has lapsed; seconds left in *left */
+    int radioMood( int* left = nullptr );
+    bool setRadioMood( int mood );
     int List( int query, const vlc_ml_query_params_t* params, va_list args );
     void* Get( int query, va_list args );
 
@@ -193,6 +197,9 @@ private:
     vlc_medialibrary_module_t* m_vlc_ml;
     std::unique_ptr<medialibrary::IMediaLibrary> m_ml;
     std::unique_ptr<RadioWeather> m_radioWeather;
+    /* The mood the listener declared, and when it lapses (seconds since the epoch) */
+    std::atomic<int> m_mood{ 0 };
+    std::atomic<int64_t> m_moodUntil{ 0 };
 
     vlc::threads::mutex m_mutex;
     bool m_initialized = false; /* protected by m_mutex */

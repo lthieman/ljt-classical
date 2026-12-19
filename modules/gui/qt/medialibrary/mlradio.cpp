@@ -232,6 +232,35 @@ void RadioSession::refreshStations()
         });
 }
 
+void RadioSession::refreshMood()
+{
+    struct Ctx { int mood = 0; };
+    m_mediaLib->runOnMLThread<Ctx>(this,
+        [](vlc_medialibrary_t* ml, Ctx& ctx) { ctx.mood = int(vlc_ml_radio_get_mood(ml, nullptr)); },
+        [this](quint64, Ctx& ctx) {
+            if (ctx.mood != m_mood)
+            {
+                m_mood = ctx.mood;
+                emit moodChanged();
+            }
+        });
+}
+
+void RadioSession::setMood(int mood)
+{
+    struct Ctx { int ok = 0; };
+    m_mediaLib->runOnMLThread<Ctx>(this,
+        [mood](vlc_medialibrary_t* ml, Ctx& ctx) {
+            ctx.ok = vlc_ml_radio_set_mood(ml, vlc_ml_radio_mood_t(mood)) == VLC_SUCCESS;
+        },
+        [this, mood](quint64, Ctx& ctx) {
+            if (!ctx.ok)
+                return;
+            m_mood = mood;
+            emit moodChanged();
+        }, RadioQueue);
+}
+
 void RadioSession::refreshChoices()
 {
     struct Ctx { QStringList genres, composers; };
@@ -645,6 +674,11 @@ QString circumstanceName(const WhyFactor& f)
     {
         const char* v[] = { "", QT_TRANSLATE_NOOP("RadioSession", "when it is freezing"), QT_TRANSLATE_NOOP("RadioSession", "when it is cold"), QT_TRANSLATE_NOOP("RadioSession", "when it is mild"), QT_TRANSLATE_NOOP("RadioSession", "when it is warm"), QT_TRANSLATE_NOOP("RadioSession", "when it is hot") };
         return f.value >= 1 && f.value <= 5 ? RadioSession::tr(v[f.value]) : QString();
+    }
+    case 6:
+    {
+        const char* v[] = { "", QT_TRANSLATE_NOOP("RadioSession", "when you are in a calm mood"), QT_TRANSLATE_NOOP("RadioSession", "when you are in a cheerful mood"), QT_TRANSLATE_NOOP("RadioSession", "when you are in a wistful mood"), QT_TRANSLATE_NOOP("RadioSession", "when you are in a dramatic mood"), QT_TRANSLATE_NOOP("RadioSession", "when you are in an energetic mood"), QT_TRANSLATE_NOOP("RadioSession", "when you want to focus") };
+        return f.value >= 1 && f.value <= 6 ? RadioSession::tr(v[f.value]) : QString();
     }
     default:
         return f.value == 2 ? RadioSession::tr("on the phone or in the browser")

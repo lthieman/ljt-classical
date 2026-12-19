@@ -34,7 +34,7 @@ audio or video file, but the library and interface are reorganised around classi
 - **Radio mode.** Pick a station (the whole library, a genre, a composer, a kind of work) and the
   music starts, one work after another, with no playlist to build. It learns from what you
   finish, skip and like, and from the circumstances: the time of day, the day of the week, the
-  season, and optionally the weather. All of this stays on your computer. The only thing that
+  season, optionally the weather, and the mood you tell it you are in. All of this stays on your computer. The only thing that
   uses the internet is the optional weather lookup, which is **off by default**: when you switch
   it on in Preferences > Radio, it sends open-meteo.com the position you entered, rounded to
   about 11 km, and nothing else. The listening history can be exported to and imported from a CSV

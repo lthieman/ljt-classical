@@ -299,6 +299,8 @@ const WHY_TIME = ['', 'at night', 'in the morning', 'in the afternoon', 'in the 
 const WHY_SEASON = ['', 'in winter', 'in spring', 'in summer', 'in autumn'];
 const WHY_WEATHER = ['', 'when it is clear', 'when it is cloudy', 'when it is foggy', 'when it rains', 'when it snows', 'in a storm'];
 const WHY_WARMTH = ['', 'when it is freezing', 'when it is cold', 'when it is mild', 'when it is warm', 'when it is hot'];
+const WHY_MOOD = ['', 'when you are in a calm mood', 'when you are in a cheerful mood', 'when you are in a wistful mood',
+                  'when you are in a dramatic mood', 'when you are in an energetic mood', 'when you want to focus'];
 function whyCircumstance(f) {
   switch (f.kind) {
     case 0: return WHY_TIME[f.value] || '';
@@ -306,6 +308,7 @@ function whyCircumstance(f) {
     case 2: return WHY_SEASON[f.value] || '';
     case 3: return WHY_WEATHER[f.value] || '';
     case 4: return WHY_WARMTH[f.value] || '';
+    case 6: return WHY_MOOD[f.value] || '';
     default: return f.value === 2 ? 'on the phone or in the browser' : 'on the computer';
   }
 }
@@ -945,6 +948,28 @@ function describeStation(filterText) {
 }
 const STATION_KINDS = ['Symphonies', 'Concertos', 'Chamber music', 'Sonatas', 'Piano and solo pieces', 'Variations',
                        'Orchestral', 'Vocal', 'Sacred and choral', 'Opera and ballet', 'Other'];
+/* the mood chips: tell the radio how you feel and it learns what you enjoy then; it lapses by itself */
+const MOODS = ['Calm', 'Cheerful', 'Wistful', 'Dramatic', 'Energetic', 'Focus'];
+async function moodChips() {
+  let now = 0;
+  try { now = (await fetchJson('api/radio/mood')).mood || 0; } catch (e) { /* the chips still work */ }
+  const note = h('p', { class: 'radio-intro' });
+  const row = h('div', { class: 'moods', role: 'group', 'aria-label': 'Your mood' });
+  const draw = () => {
+    row.replaceChildren(...MOODS.map((name, i) => h('button', {
+      class: 'btn chip' + (now === i + 1 ? ' on' : ''), 'aria-pressed': String(now === i + 1),
+      onclick: async () => {
+        const next = now === i + 1 ? 0 : i + 1;      // the mood that is on switches it off
+        try { await post(`api/radio/mood?value=${next}`); now = next; draw(); } catch (e) { toast(e.message); }
+      } }, name)));
+    note.textContent = now > 0
+      ? 'The radio is learning what you like when you are in this mood. It lapses by itself after about three hours.'
+      : 'Optional. Tell the radio your mood and it learns which music you enjoy in it. It lapses by itself after about three hours.';
+  };
+  draw();
+  return h('div', {}, h('h2', { class: 'radio-head' }, 'Your mood'), row, note);
+}
+
 /* the sheet that lists the stations you added, with Remove, and the form that adds one */
 let stationsChanged = false;
 async function manageStations() {
@@ -1021,6 +1046,7 @@ const view = {
   async radio() {
     this.title('LJT-Classical', false);
     const stations = (await apiFull('api/radio/stations')).items;
+    const mood = await moodChips();
     const cards = stations.map(s => {
       const playing = radio.on && radio.station === s.id;
       const card = h('div', { class: 'card station-card' + (playing ? ' playing' : ''), tabindex: 0, role: 'button',
@@ -1035,6 +1061,7 @@ const view = {
     return [
       h('p', { class: 'radio-intro' }, 'Pick a station and the music starts. Give a piece a thumbs up or down, or skip it, ' +
          'and the radio learns what you like.'),
+      mood,
       h('h2', { class: 'radio-head' }, 'Your stations'),
       h('div', { class: 'grid' }, cards),
       h('p', { class: 'radio-manage' },
