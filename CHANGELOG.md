@@ -4,7 +4,7 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 <https://github.com/lthieman/ljt-classical/releases>. (The changelog of upstream VLC is in
 [NEWS](NEWS).)
 
-## Unreleased
+## 0.1.22 - 2026-12-19
 
 New: a city picker for the position
 - Preferences > Radio > Position and weather has a "Find your city" box: type a name (accents are
