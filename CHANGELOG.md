@@ -9,6 +9,8 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 Changed: the web app's Radio page
 - Like the desktop app, the web app has a "Manage stations" button instead of the add-station form on
   the page. It opens a sheet that lists the stations you added, with Remove, and the form to add one.
+- Removing the station that is playing now ends the radio, as on the desktop: the pieces already in the
+  queue play out and no more are added. Before, the web radio went on asking for pieces from it.
 
 ## 0.1.21 - 2026-12-18
 

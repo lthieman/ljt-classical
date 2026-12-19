@@ -966,7 +966,12 @@ async function manageStations() {
           h('div', {}, h('div', { class: 't' }, s.name), h('div', { class: 'cs' }, describeStation(s.filter))),
           h('button', { class: 'btn small', onclick: async () => {
             if (!confirm(`Remove the station \u201C${s.name}\u201D?`)) return;
-            try { await post(`api/radio/remove?station=${s.id}`); await changed(); } catch (err) { toast(err.message); }
+            try {
+              await post(`api/radio/remove?station=${s.id}`);
+              /* as on the desktop: the radio ends, the pieces already queued play out */
+              if (radio.on && radio.station === s.id) { radio.on = false; radio.fetching = null; render(); save(); }
+              await changed();
+            } catch (err) { toast(err.message); }
           } }, 'Remove'))))
           : h('p', { class: 'radio-intro' }, 'You haven\u2019t added any stations yet.'),
         h('h2', { class: 'radio-head' }, 'Add a station'),
