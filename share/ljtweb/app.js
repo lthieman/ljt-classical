@@ -299,6 +299,14 @@ const WHY_TIME = ['', 'at night', 'in the morning', 'in the afternoon', 'in the 
 const WHY_SEASON = ['', 'in winter', 'in spring', 'in summer', 'in autumn'];
 const WHY_WEATHER = ['', 'when it is clear', 'when it is cloudy', 'when it is foggy', 'when it rains', 'when it snows', 'in a storm'];
 const WHY_WARMTH = ['', 'when it is freezing', 'when it is cold', 'when it is mild', 'when it is warm', 'when it is hot'];
+const WHY_DAYLIGHT = ['', 'at night', 'at dawn', 'in daylight', 'at dusk'];
+const WHY_CHURCH = ['', 'in Advent', 'at Christmas', 'in Lent', 'in Holy Week', 'in Eastertide'];
+const WHY_HOLIDAY = ['', "on New Year's Day", 'on Martin Luther King Jr. Day', "on Presidents' Day", 'on Memorial Day',
+  'on Juneteenth', 'on Independence Day', 'on Labor Day', 'on Columbus Day', 'on Veterans, Remembrance or Armistice Day',
+  'on Thanksgiving', 'on Christmas Day', 'on Canada Day', 'on Canadian Thanksgiving', 'on Victoria Day', 'on Good Friday',
+  'on Easter Monday', 'on Boxing Day', 'on the early May bank holiday', 'on the spring bank holiday',
+  'on the summer bank holiday', 'on May Day', 'on Ascension Day', 'on Whit Monday', 'on German Unity Day',
+  'on Bastille Day', 'on the Assumption', "on All Saints' Day", 'on Australia Day', 'on Anzac Day', "on the King's Birthday"];
 const WHY_MOOD = ['', 'when you are in a calm mood', 'when you are in a cheerful mood', 'when you are in a wistful mood',
                   'when you are in a dramatic mood', 'when you are in an energetic mood', 'when you want to focus'];
 function whyCircumstance(f) {
@@ -309,6 +317,9 @@ function whyCircumstance(f) {
     case 3: return WHY_WEATHER[f.value] || '';
     case 4: return WHY_WARMTH[f.value] || '';
     case 6: return WHY_MOOD[f.value] || '';
+    case 7: return WHY_DAYLIGHT[f.value] || '';
+    case 8: return WHY_CHURCH[f.value] || '';
+    case 9: return WHY_HOLIDAY[f.value] || '';
     default: return f.value === 2 ? 'on the phone or in the browser' : 'on the computer';
   }
 }
@@ -351,8 +362,13 @@ function whyView(d, media) {
     out.push(h('p', {}, 'Together (never more than double or half): ', h('b', {}, times(d.context))));
   }
 
+  if (d.momentumEvents > 0 && Math.abs(d.momentum - 1000) >= 5) {
+    out.push(h('h3', {}, 'This sitting'));
+    out.push(h('p', {}, `What the last ${d.momentumEvents} pieces did: `, h('b', {}, times(d.momentum))));
+  }
+
   out.push(h('h3', {}, 'So'));
-  out.push(h('p', {}, 'Right now this piece is about ', h('b', {}, times(d.scoreWeight * d.context / avg)),
+  out.push(h('p', {}, 'Right now this piece is about ', h('b', {}, times(d.scoreWeight * d.context * (d.momentum || 1000) / (avg * 1000))),
     ' as likely to be chosen as an average piece.'));
 
   out.push(h('h3', {}, 'History'));

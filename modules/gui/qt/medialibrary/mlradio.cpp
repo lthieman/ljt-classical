@@ -13,6 +13,7 @@
 #include "mlradio.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include <QComboBox>
 #include <QDateTime>
@@ -634,7 +635,8 @@ struct Why
 {
     bool ok = false;
     QString title, composer, genre;
-    double stars = 0, scoreWeight = 0, averageWeight = 1, contextFactor = 1;
+    double stars = 0, scoreWeight = 0, averageWeight = 1, contextFactor = 1, momentum = 1;
+    unsigned momentumEvents = 0;
     int ratedStars = 0;
     bool neverPlayed = true;
     unsigned recordings = 1, finished = 0, skipped = 0, thumbsUp = 0, thumbsDown = 0;
@@ -679,6 +681,21 @@ QString circumstanceName(const WhyFactor& f)
     {
         const char* v[] = { "", QT_TRANSLATE_NOOP("RadioSession", "when you are in a calm mood"), QT_TRANSLATE_NOOP("RadioSession", "when you are in a cheerful mood"), QT_TRANSLATE_NOOP("RadioSession", "when you are in a wistful mood"), QT_TRANSLATE_NOOP("RadioSession", "when you are in a dramatic mood"), QT_TRANSLATE_NOOP("RadioSession", "when you are in an energetic mood"), QT_TRANSLATE_NOOP("RadioSession", "when you want to focus") };
         return f.value >= 1 && f.value <= 6 ? RadioSession::tr(v[f.value]) : QString();
+    }
+    case 7:
+    {
+        const char* v[] = { "", QT_TRANSLATE_NOOP("RadioSession", "at night"), QT_TRANSLATE_NOOP("RadioSession", "at dawn"), QT_TRANSLATE_NOOP("RadioSession", "in daylight"), QT_TRANSLATE_NOOP("RadioSession", "at dusk") };
+        return f.value >= 1 && f.value <= 4 ? RadioSession::tr(v[f.value]) : QString();
+    }
+    case 8:
+    {
+        const char* v[] = { "", QT_TRANSLATE_NOOP("RadioSession", "in Advent"), QT_TRANSLATE_NOOP("RadioSession", "at Christmas"), QT_TRANSLATE_NOOP("RadioSession", "in Lent"), QT_TRANSLATE_NOOP("RadioSession", "in Holy Week"), QT_TRANSLATE_NOOP("RadioSession", "in Eastertide") };
+        return f.value >= 1 && f.value <= 5 ? RadioSession::tr(v[f.value]) : QString();
+    }
+    case 9:
+    {
+        const char* v[] = { "", QT_TRANSLATE_NOOP("RadioSession", "on New Year's Day"), QT_TRANSLATE_NOOP("RadioSession", "on Martin Luther King Jr. Day"), QT_TRANSLATE_NOOP("RadioSession", "on Presidents' Day"), QT_TRANSLATE_NOOP("RadioSession", "on Memorial Day"), QT_TRANSLATE_NOOP("RadioSession", "on Juneteenth"), QT_TRANSLATE_NOOP("RadioSession", "on Independence Day"), QT_TRANSLATE_NOOP("RadioSession", "on Labor Day"), QT_TRANSLATE_NOOP("RadioSession", "on Columbus Day"), QT_TRANSLATE_NOOP("RadioSession", "on Veterans, Remembrance or Armistice Day"), QT_TRANSLATE_NOOP("RadioSession", "on Thanksgiving"), QT_TRANSLATE_NOOP("RadioSession", "on Christmas Day"), QT_TRANSLATE_NOOP("RadioSession", "on Canada Day"), QT_TRANSLATE_NOOP("RadioSession", "on Canadian Thanksgiving"), QT_TRANSLATE_NOOP("RadioSession", "on Victoria Day"), QT_TRANSLATE_NOOP("RadioSession", "on Good Friday"), QT_TRANSLATE_NOOP("RadioSession", "on Easter Monday"), QT_TRANSLATE_NOOP("RadioSession", "on Boxing Day"), QT_TRANSLATE_NOOP("RadioSession", "on the early May bank holiday"), QT_TRANSLATE_NOOP("RadioSession", "on the spring bank holiday"), QT_TRANSLATE_NOOP("RadioSession", "on the summer bank holiday"), QT_TRANSLATE_NOOP("RadioSession", "on May Day"), QT_TRANSLATE_NOOP("RadioSession", "on Ascension Day"), QT_TRANSLATE_NOOP("RadioSession", "on Whit Monday"), QT_TRANSLATE_NOOP("RadioSession", "on German Unity Day"), QT_TRANSLATE_NOOP("RadioSession", "on Bastille Day"), QT_TRANSLATE_NOOP("RadioSession", "on the Assumption"), QT_TRANSLATE_NOOP("RadioSession", "on All Saints' Day"), QT_TRANSLATE_NOOP("RadioSession", "on Australia Day"), QT_TRANSLATE_NOOP("RadioSession", "on Anzac Day"), QT_TRANSLATE_NOOP("RadioSession", "on the King's Birthday") };
+        return f.value >= 1 && f.value <= 30 ? RadioSession::tr(v[f.value]) : QString();
     }
     default:
         return f.value == 2 ? RadioSession::tr("on the phone or in the browser")
@@ -751,7 +768,11 @@ QString whyHtml(const Why& w)
     }
     h += "</p>";
 
-    const double overall = w.scoreWeight * w.contextFactor / std::max(w.averageWeight, 1e-9);
+    if (w.momentumEvents > 0 && std::abs(w.momentum - 1.0) >= 0.005)
+        h += "<p><b>" + RadioSession::tr("This sitting") + "</b><br>" +
+             RadioSession::tr("What the last %1 pieces did: <b>%2</b>").arg(w.momentumEvents).arg(times(w.momentum)) + "</p>";
+
+    const double overall = w.scoreWeight * w.contextFactor * w.momentum / std::max(w.averageWeight, 1e-9);
     h += "<p><b>" + RadioSession::tr("So") + "</b><br>" +
          RadioSession::tr("Right now this piece is about <b>%1</b> as likely to be chosen as an average piece.").arg(times(overall)) + "</p>";
 
@@ -961,6 +982,8 @@ void RadioSession::whyThisPiece()
                 w.scoreWeight = e->f_score_weight;
                 w.averageWeight = e->f_average_weight;
                 w.contextFactor = e->f_context_factor;
+                w.momentum = e->f_momentum_factor;
+                w.momentumEvents = e->i_momentum_events;
                 w.finished = e->i_finished;
                 w.skipped = e->i_skipped;
                 w.thumbsUp = e->i_thumbs_up;

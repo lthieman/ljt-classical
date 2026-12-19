@@ -1635,12 +1635,14 @@ static int ApiRadio(intf_thread_t *intf, vlc_tls_t *tls, const request_t *rq,
         JsonString(&ms, e->psz_genre);
         vlc_memstream_printf(&ms, ",\"stars\":%lld,\"rated\":%u,\"never\":%s,\"recordings\":%u,"
                              "\"scoreWeight\":%lld,\"averageWeight\":%lld,\"context\":%lld,"
+                             "\"momentum\":%lld,\"momentumEvents\":%u,"
                              "\"finished\":%u,\"skipped\":%u,\"up\":%u,\"down\":%u,\"last\":%" PRId64
                              ",\"factors\":[",
                              MILLI((double)e->f_stars), (unsigned)e->i_rated_stars,
                              e->b_never_played ? "true" : "false", e->i_nb_recordings,
                              MILLI(e->f_score_weight), MILLI(e->f_average_weight),
-                             MILLI(e->f_context_factor), e->i_finished, e->i_skipped,
+                             MILLI(e->f_context_factor), MILLI(e->f_momentum_factor),
+                             e->i_momentum_events, e->i_finished, e->i_skipped,
                              e->i_thumbs_up, e->i_thumbs_down, e->i_last_played);
         for (size_t i = 0; i < e->i_nb_factors; i++)
         {

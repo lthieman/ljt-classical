@@ -1150,6 +1150,9 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                 { "ml-radio-ctx-weather", ui.ctxWeatherCheck },
                 { "ml-radio-ctx-device", ui.ctxDeviceCheck },
                 { "ml-radio-ctx-mood", ui.ctxMoodCheck },
+                { "ml-radio-ctx-daylight", ui.ctxDaylightCheck },
+                { "ml-radio-ctx-church", ui.ctxChurchCheck },
+                { "ml-radio-ctx-holiday", ui.ctxHolidayCheck },
                 { "ml-radio-southern", ui.southernCheck },
                 { "ml-radio-weather", ui.weatherCheck },
             };
@@ -1162,8 +1165,15 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                 ui.longitudeLabel->setEnabled( on );
                 ui.longitudeSpin->setEnabled( on );
             };
-            connect( ui.weatherCheck, &QAbstractButton::toggled, this, showPosition );
-            showPosition( ui.weatherCheck->isChecked() );
+            /* the position serves the weather lookup and the daylight */
+            auto positionNeeded = [&ui, showPosition]() {
+                showPosition( ui.weatherCheck->isChecked() || ui.ctxDaylightCheck->isChecked() );
+            };
+            connect( ui.weatherCheck, &QAbstractButton::toggled, this, positionNeeded );
+            connect( ui.ctxDaylightCheck, &QAbstractButton::toggled, this, positionNeeded );
+            positionNeeded();
+            configGeneric<StringListConfigControl>( "ml-radio-country", ui.countryLabel, ui.countryCombo );
+            configGeneric<IntegerListConfigControl>( "ml-radio-momentum", ui.momentumLabel, ui.momentumCombo );
             for( const auto& r : ints )
             {
                 configGeneric<IntegerConfigControl>( r.option, r.label, r.spin );

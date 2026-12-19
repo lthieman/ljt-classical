@@ -576,7 +576,7 @@ typedef struct vlc_ml_radio_pick_t
 /** How one circumstance (time of day, weather...) changes the odds of a piece */
 typedef struct vlc_ml_radio_factor_t
 {
-    uint8_t i_kind; /**< 0 time of day, 1 weekday/weekend, 2 season, 3 weather, 4 temperature, 5 device */
+    uint8_t i_kind; /**< 0 time of day, 1 weekday/weekend, 2 season, 3 weather, 4 temperature, 5 device, 6 mood, 7 daylight (1 night, 2 dawn, 3 day, 4 dusk), 8 church year (1 Advent, 2 Christmas, 3 Lent, 4 Holy Week, 5 Eastertide), 9 public holiday */
     uint8_t i_value; /**< Its state now (time of day: 1 night, 2 morning, 3 afternoon, 4 evening;
                           weekend: 1 weekday, 2 weekend; season: 1 winter, 2 spring, 3 summer,
                           4 autumn; weather and temperature as in vlc_ml_play_event_t) */
@@ -600,6 +600,8 @@ typedef struct vlc_ml_radio_explanation_t
     double f_score_weight;   /**< What the score alone makes the piece worth... */
     double f_average_weight; /**< ...and an average piece of the library */
     double f_context_factor; /**< All circumstances together, 0.5 to 2; 1 when none matter */
+    double f_momentum_factor; /**< What the last pieces of this sitting do to the odds, 0.67 to 1.5; 1 when nothing */
+    unsigned i_momentum_events; /**< How many recent events that rests on */
     unsigned i_finished, i_skipped, i_thumbs_up, i_thumbs_down;
     int64_t i_last_played; /**< Seconds since the epoch, 0 if never */
     vlc_ml_play_event_list_t* p_recent; /**< The latest events, newest first */

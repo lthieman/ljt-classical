@@ -180,6 +180,7 @@ class Explanation(ctypes.Structure):
                 ("stars", ctypes.c_float), ("rated", ctypes.c_uint8), ("never", ctypes.c_bool),
                 ("recordings", ctypes.c_uint), ("score_w", ctypes.c_double),
                 ("avg_w", ctypes.c_double), ("ctx", ctypes.c_double),
+                ("momentum", ctypes.c_double), ("momentum_events", ctypes.c_uint),
                 ("finished", ctypes.c_uint), ("skipped", ctypes.c_uint),
                 ("up", ctypes.c_uint), ("down", ctypes.c_uint), ("last", ctypes.c_int64),
                 ("recent", ctypes.c_void_p), ("nb_factors", ctypes.c_size_t),
@@ -196,7 +197,8 @@ if pk.value:
         e = why.contents
         check("explain: title, score, history and weights",
               e.title and e.finished == 1 and 1 <= e.stars <= 5 and e.score_w > 0 and e.avg_w > 0
-              and 0.5 <= e.ctx <= 2 and e.recordings >= 1 and e.last > 0 and not e.never,
+              and 0.5 <= e.ctx <= 2 and e.recordings >= 1 and e.last > 0 and not e.never
+              and 0.66 <= e.momentum <= 1.51 and e.momentum_events >= 0,
               str((e.title, e.finished, e.stars, e.score_w, e.avg_w, e.ctx, e.last, e.never)))
         core.vlc_ml_radio_explanation_release(why)
 why2 = ctypes.POINTER(Explanation)()

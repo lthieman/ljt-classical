@@ -6,6 +6,19 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 
 ## Unreleased
 
+New: the radio learns from more of the moment, and from the sitting
+- Daylight: night, dawn, day or dusk where you are, worked out on your computer from the date and the
+  position you enter under Preferences > Radio (the same position as for the weather; it is not sent
+  anywhere unless you also switch the weather lookup on). It works alongside the time of day.
+- The church year: Advent, Christmas, Lent, Holy Week and Eastertide, worked out from the calendar.
+- Public holidays: those of the United States, Canada, the United Kingdom, Germany, France or Australia,
+  as you choose under Preferences > Radio; none by default.
+- These are worked out from the time of each play, so the history you already have counts at once.
+- The sitting: what the last pieces you listened to (within the last hour and a half) did to the odds of the
+  next. Leaning toward what you have been enjoying is the default; the other choices are off, or to vary,
+  away from what keeps coming. It never changes the odds by more than half again.
+- Each of them has its switch under Preferences > Radio, and "Why this piece?" names them when they count.
+
 New: tell the radio your mood
 - The Radio page (desktop and web app) has mood buttons: Calm, Cheerful, Wistful, Dramatic, Energetic and
   Focus. Choose one and the radio notes, as it does for the time of day or the weather, which composers

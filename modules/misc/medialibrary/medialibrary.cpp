@@ -535,6 +535,14 @@ void MediaLibrary::applyRadioTuning()
     t.contextWeather = var_InheritBool( obj, "ml-radio-ctx-weather" );
     t.contextDevice = var_InheritBool( obj, "ml-radio-ctx-device" );
     t.contextMood = var_InheritBool( obj, "ml-radio-ctx-mood" );
+    t.contextDaylight = var_InheritBool( obj, "ml-radio-ctx-daylight" );
+    t.contextChurchYear = var_InheritBool( obj, "ml-radio-ctx-church" );
+    t.contextHoliday = var_InheritBool( obj, "ml-radio-ctx-holiday" );
+    char* country = var_InheritString( obj, "ml-radio-country" );
+    t.country = country != nullptr ? country : "";
+    free( country );
+    const auto momentum = var_InheritInteger( obj, "ml-radio-momentum" );
+    t.momentum = static_cast<uint8_t>( momentum >= 0 && momentum <= 2 ? momentum : 1 );
     t.southernHemisphere = var_InheritBool( obj, "ml-radio-southern" );
     m_ml->setRadioTuning( t );
 }
@@ -549,6 +557,9 @@ medialibrary::RadioContext MediaLibrary::radioContext( int device )
     if ( device >= VLC_ML_DEVICE_UNKNOWN && device <= VLC_ML_DEVICE_WEBAPP )
         c.device = static_cast<uint8_t>( device );
     c.mood = static_cast<uint8_t>( radioMood() );
+    /* where the listener is, for the daylight; (0, 0) means not told */
+    c.latitude = var_InheritFloat( VLC_OBJECT( m_vlc_ml ), "ml-radio-latitude" );
+    c.longitude = var_InheritFloat( VLC_OBJECT( m_vlc_ml ), "ml-radio-longitude" );
     return c;
 }
 
@@ -1039,6 +1050,7 @@ int MediaLibrary::Control( int query, va_list args )
         case VLC_ML_RADIO_EXPLAIN:
         {
             auto priorityAccess = m_ml->acquirePriorityAccess();
+            applyRadioTuning();
 
             auto work = va_arg( args, int64_t );
             auto media = va_arg( args, int64_t );
@@ -1060,6 +1072,8 @@ int MediaLibrary::Control( int query, va_list args )
             o->f_score_weight = e.scoreWeight;
             o->f_average_weight = e.averageWeight;
             o->f_context_factor = e.contextFactor;
+            o->f_momentum_factor = e.momentumFactor;
+            o->i_momentum_events = e.momentumEvents;
             o->i_finished = e.nbFinished;
             o->i_skipped = e.nbSkipped;
             o->i_thumbs_up = e.nbThumbsUp;
@@ -3458,6 +3472,14 @@ static void Close( vlc_object_t* obj )
 #define ML_VERBOSE _( "Extra verbose media library logs" )
 #define ML_NETWORK_DISCOVERY N_( "Discover network shares" )
 
+static const char* const radio_country_values[] = { "", "US", "CA", "GB", "DE", "FR", "AU" };
+static const char* const radio_country_texts[] = {
+    N_("None"), N_("United States"), N_("Canada"), N_("United Kingdom"),
+    N_("Germany"), N_("France"), N_("Australia") };
+static const int radio_momentum_values[] = { 0, 1, 2 };
+static const char* const radio_momentum_texts[] = {
+    N_("Off"), N_("Lean toward what I have been enjoying"), N_("Vary, away from what keeps coming") };
+
 vlc_module_begin()
     set_shortname(N_("media library"))
     set_description(N_( "Organize your media" ))
@@ -3486,6 +3508,13 @@ vlc_module_begin()
     add_bool( "ml-radio-ctx-weather", true, N_("Learn from the weather"), nullptr )
     add_bool( "ml-radio-ctx-device", true, N_("Learn from where the music is played"), nullptr )
     add_bool( "ml-radio-ctx-mood", true, N_("Learn from the mood you declare"), nullptr )
+    add_bool( "ml-radio-ctx-daylight", true, N_("Learn from daylight (night, dawn, day, dusk)"), N_("Worked out on this computer from the date and the position below; nothing is looked up. Needs the position.") )
+    add_bool( "ml-radio-ctx-church", true, N_("Learn from the church year"), N_("Advent, Christmas, Lent, Holy Week and Eastertide, worked out from the calendar.") )
+    add_bool( "ml-radio-ctx-holiday", true, N_("Learn from public holidays"), N_("Those of the country below, worked out from the calendar.") )
+    add_string( "ml-radio-country", "", N_("Country for public holidays"), nullptr )
+        change_string_list( radio_country_values, radio_country_texts )
+    add_integer( "ml-radio-momentum", 1, N_("The sitting so far"), N_("What the last pieces of this sitting do to the odds of the next, never by more than half again.") )
+        change_integer_list( radio_momentum_values, radio_momentum_texts )
     add_bool( "ml-radio-southern", false, N_("I live in the southern hemisphere"), nullptr )
     add_bool( "ml-radio-weather", false, N_("Look up the weather"), N_("Asks open-meteo.com for the weather at the location below, about every half hour while the radio plays. The service is sent the location, rounded to about 11 km, and nothing else.") )
     add_float_with_range( "ml-radio-latitude", 0.f, -90.f, 90.f, N_("Latitude"), nullptr )

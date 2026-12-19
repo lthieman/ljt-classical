@@ -65,7 +65,8 @@ if pick:
     check("why: found, with the numbers the page needs",
           s == 200 and d["found"] and d["title"] and 1000 <= d["stars"] <= 5000 and d["never"] is True
           and d["scoreWeight"] > 0 and d["averageWeight"] > 0 and isinstance(d["factors"], list)
-          and isinstance(d["recent"], list), str(d))
+          and isinstance(d["recent"], list) and 660 <= d["momentum"] <= 1510
+          and d["momentumEvents"] >= 0, str(d))
     s, b = req(f"/api/radio/event?media={media}&work={work}&station=0&action=finished&percent=100", "POST")
     check("an event is recorded", s == 200, s)
     s, b = req(f"/api/radio/rate?media={media}&stars=5", "POST")

@@ -46,9 +46,19 @@
      <item row="5" column="0" colspan="2"><widget class="QCheckBox" name="ctxWeatherCheck"><property name="text"><string>Learn from the weather (needs the weather lookup below)</string></property></widget></item>
      <item row="6" column="0" colspan="2"><widget class="QCheckBox" name="ctxDeviceCheck"><property name="text"><string>Learn from where the music is played (desktop or phone)</string></property></widget></item>
      <item row="7" column="0" colspan="2"><widget class="QCheckBox" name="ctxMoodCheck"><property name="text"><string>Learn from the mood you declare on the Radio page</string></property></widget></item>
-     <item row="8" column="0" colspan="2"><widget class="QCheckBox" name="southernCheck"><property name="text"><string>I live in the southern hemisphere (the seasons are reversed)</string></property></widget></item>
+     <item row="8" column="0" colspan="2"><widget class="QCheckBox" name="ctxDaylightCheck"><property name="text"><string>Learn from daylight: night, dawn, day and dusk (needs the position below)</string></property></widget></item>
+     <item row="9" column="0" colspan="2"><widget class="QCheckBox" name="ctxChurchCheck"><property name="text"><string>Learn from the church year: Advent, Christmas, Lent, Holy Week and Easter</string></property></widget></item>
+     <item row="10" column="0" colspan="2"><widget class="QCheckBox" name="ctxHolidayCheck"><property name="text"><string>Learn from public holidays</string></property></widget></item>
+     <item row="11" column="0"><widget class="QLabel" name="countryLabel"><property name="text"><string>Country for the public holidays:</string></property></widget></item>
+     <item row="11" column="1"><widget class="QComboBox" name="countryCombo"/></item>
+     <item row="12" column="0" colspan="2"><widget class="QCheckBox" name="southernCheck"><property name="text"><string>I live in the southern hemisphere (the seasons are reversed)</string></property></widget></item>
     </layout></widget></item>
-   <item><widget class="QGroupBox" name="group5"><property name="title"><string>Weather</string></property><layout class="QGridLayout" name="grid5">
+   <item><widget class="QGroupBox" name="groupSitting"><property name="title"><string>This sitting</string></property><layout class="QGridLayout" name="gridSitting">
+     <item row="0" column="0" colspan="2"><widget class="QLabel" name="sittingNoteLabel"><property name="text"><string>What the last pieces you listened to do to the odds of the next: after pieces you finished or liked in a genre or a kind of work, that genre or kind is a little likelier, or after a run of the same, something different is. It never changes the odds by more than half again.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+     <item row="1" column="0"><widget class="QLabel" name="momentumLabel"><property name="text"><string>The sitting so far:</string></property></widget></item>
+     <item row="1" column="1"><widget class="QComboBox" name="momentumCombo"/></item>
+    </layout></widget></item>
+   <item><widget class="QGroupBox" name="group5"><property name="title"><string>Position and weather</string></property><layout class="QGridLayout" name="grid5">
      <item row="0" column="0" colspan="2"><widget class="QCheckBox" name="weatherCheck"><property name="text"><string>Look up the weather</string></property><property name="toolTip"><string>Off by default. This is the only part of the radio that uses the internet.</string></property></widget></item>
      <item row="1" column="0" colspan="2"><widget class="QLabel" name="weatherNoteLabel"><property name="text"><string>While the radio plays, about every half hour, the computer asks open-meteo.com for the weather at the position below. The service is sent that position, rounded to about 11 km, and nothing else: no account, no name, nothing about your music. Nothing is asked when this is off.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
      <item row="2" column="0"><widget class="QLabel" name="latitudeLabel"><property name="text"><string>Latitude (north is positive):</string></property></widget></item>
