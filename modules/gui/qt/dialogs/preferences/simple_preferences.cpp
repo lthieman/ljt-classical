@@ -76,6 +76,11 @@
 #include <QRandomGenerator>
 #include <QListWidget>
 #include <QSignalBlocker>
+#include <QCompleter>
+#include <QFile>
+#include <QHash>
+#include <QLocale>
+#include <memory>
 
 #ifdef _WIN32
 # include <winsock2.h>
@@ -1164,6 +1169,8 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
                 ui.latitudeSpin->setEnabled( on );
                 ui.longitudeLabel->setEnabled( on );
                 ui.longitudeSpin->setEnabled( on );
+                ui.cityLabel->setEnabled( on );
+                ui.cityEdit->setEnabled( on );
             };
             /* the position serves the weather lookup and the daylight */
             auto positionNeeded = [&ui, showPosition]() {
@@ -1172,6 +1179,66 @@ SPrefsPanel::SPrefsPanel( qt_intf_t *_p_intf, QWidget *_parent,
             connect( ui.weatherCheck, &QAbstractButton::toggled, this, positionNeeded );
             connect( ui.ctxDaylightCheck, &QAbstractButton::toggled, this, positionNeeded );
             positionNeeded();
+            /* the city picker: a list inside the program (data/cities.tsv, from
+             * GeoNames), searched as you type; choosing a city fills in the position */
+            {
+                struct City { double lat, lon; };
+                auto cities = std::make_shared<QHash<QString, City>>();
+                QStringList names;
+                QFile file( QStringLiteral( ":/data/cities.tsv" ) );
+                if( file.open( QIODevice::ReadOnly ) )
+                {
+                    QHash<QString, QString> countries;
+                    const QByteArray all = file.readAll();
+                    for( const QByteArray& line : all.split( '\n' ) )
+                    {
+                        const QList<QByteArray> f = line.split( '\t' );
+                        if( f.size() < 6 )
+                            continue;
+                        const QString code = QString::fromLatin1( f[2] );
+                        auto it = countries.find( code );
+                        if( it == countries.end() )
+                        {
+                            QString cn = QLocale::territoryToString( QLocale::codeToTerritory( code ) );
+                            it = countries.insert( code, cn.isEmpty() ? code : cn );
+                        }
+                        const QString where = ( f[3].isEmpty() ? QString() : QString::fromLatin1( f[3] ) + ", " ) + *it;
+                        const City c = { f[4].toDouble(), f[5].toDouble() };
+                        const QString name = QString::fromUtf8( f[0] ) + ", " + where;
+                        if( !cities->contains( name ) )
+                            names << name;
+                        cities->insert( name, c );
+                        if( !f[1].isEmpty() ) /* also findable by the plain spelling */
+                        {
+                            const QString plain = QString::fromUtf8( f[1] ) + ", " + where;
+                            if( !cities->contains( plain ) )
+                                names << plain;
+                            cities->insert( plain, c );
+                        }
+                    }
+                }
+                if( names.isEmpty() )
+                {
+                    ui.cityLabel->hide();
+                    ui.cityEdit->hide();
+                }
+                else
+                {
+                    auto* completer = new QCompleter( names, ui.cityEdit );
+                    completer->setCaseSensitivity( Qt::CaseInsensitive );
+                    completer->setFilterMode( Qt::MatchContains );
+                    completer->setMaxVisibleItems( 12 );
+                    ui.cityEdit->setCompleter( completer );
+                    connect( completer, QOverload<const QString&>::of( &QCompleter::activated ), this,
+                             [cities, &ui]( const QString& text ) {
+                        auto it = cities->constFind( text );
+                        if( it == cities->constEnd() )
+                            return;
+                        ui.latitudeSpin->setValue( it->lat );
+                        ui.longitudeSpin->setValue( it->lon );
+                    } );
+                }
+            }
             configGeneric<StringListConfigControl>( "ml-radio-country", ui.countryLabel, ui.countryCombo );
             configGeneric<IntegerListConfigControl>( "ml-radio-momentum", ui.momentumLabel, ui.momentumCombo );
             for( const auto& r : ints )

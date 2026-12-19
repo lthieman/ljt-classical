@@ -37,7 +37,7 @@ audio or video file, but the library and interface are reorganised around classi
   season, daylight, the church year, public holidays, optionally the weather, and the mood you tell it you are in; and it follows the sitting, leaning a little toward what you have been enjoying. All of this stays on your computer. The only thing that
   uses the internet is the optional weather lookup, which is **off by default**: when you switch
   it on in Preferences > Radio, it sends open-meteo.com the position you entered, rounded to
-  about 11 km, and nothing else. The listening history can be exported to and imported from a CSV
+  about 11 km, and nothing else. To set that position without looking up coordinates, Preferences > Radio has a city picker; its list of cities is inside the program (from [GeoNames](https://www.geonames.org/), CC BY 4.0), so choosing a city asks the internet nothing. The listening history can be exported to and imported from a CSV
   file ([format](doc/radio-history-format.md)). "Why this piece?" explains why the piece that is
   playing is played as often as it is, and lets you set its rating by hand.
 - **Its own identity:** name, icons and artwork are LJT-Classical's, and it uses its own

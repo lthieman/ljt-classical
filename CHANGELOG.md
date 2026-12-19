@@ -6,6 +6,12 @@ Notable changes in each release of LJT-Classical. Releases and downloads:
 
 ## Unreleased
 
+New: a city picker for the position
+- Preferences > Radio > Position and weather has a "Find your city" box: type a name (accents are
+  optional) and choose one of about 34,000 cities with 15,000 or more people; it fills in the latitude
+  and longitude. The list is inside the program (from GeoNames, CC BY 4.0, made by
+  extras/geonames/make-cities.py), so nothing is looked up on the internet. The number boxes still work.
+
 New: the radio learns from more of the moment, and from the sitting
 - Daylight: night, dawn, day or dusk where you are, worked out on your computer from the date and the
   position you enter under Preferences > Radio (the same position as for the weather; it is not sent

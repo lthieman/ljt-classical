@@ -847,6 +847,7 @@ libqt_plugin_la_RES = \
 	pixmaps/icons/add.svg \
 	pixmaps/icons/ic_album_cover.svg \
 	pixmaps/icons/ic_aspect_ratio.svg \
+	data/cities.tsv \
 	pixmaps/icons/atob.svg \
 	pixmaps/icons/ic_audiosub.svg \
 	pixmaps/icons/back.svg \
